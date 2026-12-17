@@ -72,15 +72,52 @@ def test_trip_detail_not_found_returns_404(client, register_user):
     assert body["error"]["code"] == "ERR_NOT_FOUND"
 
 
-def test_trip_detail_wrong_user_returns_403(client, register_user):
+def test_trip_detail_other_user_can_read_but_not_owner(client, register_user):
     _, owner_headers = register_user()
     _, other_headers = register_user()
     trip_id = _create_trip(client, owner_headers, [{"lat": 1.0, "lng": 2.0}], name="Owner Check")
 
     resp = client.get(f"/trips/{trip_id}", headers=other_headers)
 
-    assert resp.status_code == 403
-    assert resp.json()["error"]["code"] == "ERR_FORBIDDEN"
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["success"] is True
+    assert data["trip"]["is_owner"] is False
+    assert data["trip"]["name"] == "Owner Check"
+
+
+def test_trip_chat_empty(client, register_user):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers, [{"lat": 1.0, "lng": 2.0}], name="Chat Trip")
+    resp = client.get(f"/trips/{trip_id}/chat", headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["success"] is True
+    assert resp.json()["messages"] == []
+
+
+def test_trip_chat_post_and_list(client, register_user):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers, [{"lat": 1.0, "lng": 2.0}], name="Chat Trip")
+    resp = client.post(f"/trips/{trip_id}/chat", headers=headers, json={"text": "Hello chat"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["success"] is True
+    assert len(data["messages"]) == 1
+    assert data["messages"][0]["text"] == "Hello chat"
+    assert "author_name" in data["messages"][0]
+
+
+def test_trip_chat_other_user_read_only(client, register_user):
+    _, owner_headers = register_user()
+    _, other_headers = register_user()
+    trip_id = _create_trip(client, owner_headers, [{"lat": 1.0, "lng": 2.0}], name="Chat Trip")
+    # read is allowed
+    resp = client.get(f"/trips/{trip_id}/chat", headers=other_headers)
+    assert resp.status_code == 200
+    assert resp.json()["success"] is True
+    # post is still forbidden for non-owner
+    resp2 = client.post(f"/trips/{trip_id}/chat", headers=other_headers, json={"text": "hi"})
+    assert resp2.status_code == 403
 
 
 def test_many_sequential_requests_do_not_exhaust_connection_pool(client, register_user):

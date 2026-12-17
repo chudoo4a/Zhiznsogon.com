@@ -138,3 +138,13 @@ def test_parse_route_too_large_returns_413(client, register_user, monkeypatch):
 
     assert resp.status_code == 413
     assert resp.json()["error"]["code"] == "ERR_VALIDATION"
+
+
+def test_parse_route_empty_file_returns_400(client, register_user):
+    _, headers = register_user()
+    resp = client.post(
+        "/routes/parse",
+        headers=headers,
+        files={"file": ("walk.gpx", b"", "application/gpx+xml")},
+    )
+    assert resp.status_code == 400

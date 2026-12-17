@@ -111,6 +111,25 @@ def validate_file_bytes(file_bytes: bytes) -> None:
         )
 
 
+def validate_image_magic_bytes(file_bytes: bytes) -> None:
+    """Basic magic bytes check for common image formats (JPEG, PNG, GIF, WebP)."""
+    if not file_bytes:
+        raise MediaError(ErrorCodes.INVALID_FORMAT, "Файл слишком мал для изображения")
+    # JPEG
+    if len(file_bytes) >= 3 and file_bytes[:3] == b"\xff\xd8\xff":
+        return
+    # PNG
+    if len(file_bytes) >= 8 and file_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        return
+    # GIF
+    if len(file_bytes) >= 6 and file_bytes[:6] in (b"GIF87a", b"GIF89a"):
+        return
+    # WebP: RIFF....WEBP
+    if len(file_bytes) >= 12 and file_bytes[:4] == b"RIFF" and file_bytes[8:12] == b"WEBP":
+        return
+    raise MediaError(ErrorCodes.INVALID_FORMAT, "Файл не является поддерживаемым изображением (JPEG/PNG/GIF/WebP)")
+
+
 def save_upload(file_bytes: bytes, file_name: str, subdir: Optional[str] = None) -> str:
     """Save bytes to the upload directory and return the stored relative path."""
     validate_file_bytes(file_bytes)

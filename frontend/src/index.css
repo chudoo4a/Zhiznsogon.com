@@ -1,0 +1,19 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+body {
+  margin: 0;
+  padding: 16px;
+}
+a { color: #6a1b9a; }
+
+/* Leaflet attribution: less intrusive */
+.leaflet-control-attribution {
+  font-size: 10px !important;
+  opacity: 0.5;
+  max-width: 65%;
+}
+.leaflet-control-attribution a {
+  color: inherit;
+}

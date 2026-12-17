@@ -1,0 +1,38 @@
+# Example Nginx config for P3 (variant A): serve SPA + proxy API
+# Adjust paths and server_name.
+
+server {
+    listen 80;
+    server_name your-domain.example;
+
+    # Frontend build (Vite)
+    root /var/www/travel-website/frontend/dist;
+    index index.html;
+
+    # Security headers (minimal)
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # API proxy
+    location /health { proxy_pass http://127.0.0.1:8000/health; }
+    location /auth/ { proxy_pass http://127.0.0.1:8000/auth/; }
+    location /trips { proxy_pass http://127.0.0.1:8000/trips; }
+    location /trips/ { proxy_pass http://127.0.0.1:8000/trips/; }
+    location /media/ { proxy_pass http://127.0.0.1:8000/media/; }
+    location /routes/ { proxy_pass http://127.0.0.1:8000/routes/; }
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Optional: rate limit for auth/upload (configure limit_req_zone in http{})
+    # limit_req zone=authburst burst=10 nodelay;
+}

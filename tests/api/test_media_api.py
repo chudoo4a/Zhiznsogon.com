@@ -5,7 +5,7 @@ import io
 import pytest
 from PIL import ExifTags, Image
 
-from core.database import get_media_by_trip
+from core.database import get_media_by_id, get_media_by_trip
 from media.storage import resolve_stored_path
 
 
@@ -49,7 +49,7 @@ def test_upload_media_file_with_trip_and_coordinates(client, register_user, uplo
     resp = client.post(
         "/media/upload",
         headers=headers,
-        files={"file": ("../../my photo.jpg", b"fake-jpeg-bytes", "image/jpeg")},
+        files={"file": ("../../my photo.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 20, "image/jpeg")},
         data={
             "trip_id": trip_id,
             "lat": "55.7558",
@@ -69,18 +69,22 @@ def test_upload_media_file_with_trip_and_coordinates(client, register_user, uplo
     assert media["coordinate_lat"] == pytest.approx(55.7558)
     assert media["coordinate_lng"] == pytest.approx(37.6173)
     assert media["altitude"] == pytest.approx(150.5)
-    assert media["file_path"].startswith("uploads/")
-    assert ".." not in media["file_path"]
+    assert "file_path" not in media
 
-    stored = resolve_stored_path(media["file_path"])
+    db_media = get_media_by_id(media["id"])
+    assert db_media is not None
+    assert db_media.file_path.startswith("uploads/")
+    assert ".." not in db_media.file_path
+
+    stored = resolve_stored_path(db_media.file_path)
     assert stored is not None and stored.is_file()
     assert stored.parent == upload_dir.resolve()
-    assert stored.read_bytes() == b"fake-jpeg-bytes"
+    assert stored.read_bytes() == b"\xff\xd8\xff\xe0" + b"\x00" * 20
     assert stored.name.endswith("_my photo.jpg")
 
     records = get_media_by_trip(trip_id)
     assert len(records) == 1
-    assert records[0].file_path == media["file_path"]
+    assert records[0].id == media["id"]
 
 
 def test_upload_media_infers_video_type(client, register_user, upload_dir):
@@ -96,7 +100,7 @@ def test_upload_media_infers_video_type(client, register_user, upload_dir):
     media = resp.json()["media"]
     assert media["media_type"] == "video"
     assert media["trip_id"] is None
-    assert media["file_path"].startswith("uploads/")
+    assert "file_path" not in media
 
 
 def test_upload_media_rejects_unknown_type(client, register_user, upload_dir):
@@ -188,7 +192,7 @@ def test_create_media_metadata_entry_uses_token_user(client, register_user):
     assert media["user_id"] == user["id"]
     assert media["trip_id"] == trip_id
     assert media["file_name"] == "photo_001.jpg"
-    assert media["file_path"] == "/uploads/photo_001.jpg"
+    assert "file_path" not in media
 
 
 def test_create_media_rejects_user_id_field(client, register_user):
@@ -308,8 +312,10 @@ def test_list_trip_media_and_ownership(client, register_user, upload_dir):
     assert {m["file_name"] for m in media} == {"first.jpg", "second.jpg"}
     assert all(m["coordinate_lat"] is not None for m in media)
 
-    # Чужой пользователь не видит галерею поездки
-    assert client.get(f"/trips/{trip_id}/media", headers=other_headers).status_code == 403
+    # Чужой авторизованный пользователь может просматривать галерею поездки (read-only)
+    resp_other = client.get(f"/trips/{trip_id}/media", headers=other_headers)
+    assert resp_other.status_code == 200
+    assert resp_other.json()["success"] is True
     # Без токена — 401
     assert client.get(f"/trips/{trip_id}/media").status_code == 401
     # Несуществующая поездка — 404
@@ -428,3 +434,153 @@ def test_download_metadata_only_media_file_returns_404(client, register_user, up
     resp = client.get(f"/media/{media_id}/file", headers=headers)
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "ERR_NOT_FOUND"
+
+
+def test_download_file_has_security_headers(client, register_user, upload_dir):
+    _, headers = register_user()
+    # JPEG magic bytes
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 10
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("test.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    r2 = client.get(f"/media/{media_id}/file", headers=headers)
+    assert r2.status_code == 200
+    assert r2.headers.get("X-Content-Type-Options") == "nosniff"
+    assert "Content-Disposition" in r2.headers
+
+
+def test_get_media_thumb_success(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    r2 = client.get(f"/media/{media_id}/thumb", headers=headers)
+    assert r2.status_code == 200
+    assert r2.headers.get("content-type", "").startswith("image/jpeg")
+    assert r2.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def test_get_media_file_with_token_query(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    token = headers.get("Authorization", "").replace("Bearer ", "")
+    r2 = client.get(f"/media/{media_id}/file?token={token}")
+    assert r2.status_code == 200
+    assert r2.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def test_get_media_thumb_with_token_query(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    token = headers.get("Authorization", "").replace("Bearer ", "")
+    r2 = client.get(f"/media/{media_id}/thumb?token={token}")
+    assert r2.status_code == 200
+    assert r2.headers.get("content-type", "").startswith("image/jpeg")
+
+
+def test_get_media_thumb_requires_auth(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    media_id = resp.json()["media"]["id"]
+    r2 = client.get(f"/media/{media_id}/thumb")
+    assert r2.status_code == 401
+
+
+def test_delete_media_success(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    r2 = client.delete(f"/media/{media_id}", headers=headers)
+    assert r2.status_code == 200
+    assert r2.json().get("success") is True
+    # file gone / record gone
+    r3 = client.get(f"/media/{media_id}/file", headers=headers)
+    assert r3.status_code == 404
+
+
+def test_delete_media_requires_auth(client, register_user):
+    _, headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    media_id = resp.json()["media"]["id"]
+    r2 = client.delete(f"/media/{media_id}")
+    assert r2.status_code == 401
+
+
+def test_delete_media_forbidden_other_user(client, register_user):
+    _, owner_headers = register_user()
+    _, other_headers = register_user()
+    jpeg = _jpeg_with_exif()
+    resp = client.post(
+        "/media/upload",
+        headers=owner_headers,
+        files={"file": ("photo.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    media_id = resp.json()["media"]["id"]
+    r2 = client.delete(f"/media/{media_id}", headers=other_headers)
+    assert r2.status_code == 403
+
+
+def test_delete_media_not_found(client, register_user):
+    _, headers = register_user()
+    r2 = client.delete("/media/missing-id", headers=headers)
+    assert r2.status_code == 404
+
+
+def test_list_trip_media_pagination(client, register_user):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+    for i in range(3):
+        r = client.post(
+            "/media",
+            headers=headers,
+            json={"file_name": f"f{i}.jpg", "media_type": "photo", "trip_id": trip_id},
+        )
+        assert r.status_code == 200
+    r1 = client.get(f"/trips/{trip_id}/media?limit=2&offset=0", headers=headers)
+    assert r1.status_code == 200
+    assert len(r1.json()["media"]) == 2
+    r2 = client.get(f"/trips/{trip_id}/media?limit=2&offset=2", headers=headers)
+    assert r2.status_code == 200
+    assert len(r2.json()["media"]) >= 1

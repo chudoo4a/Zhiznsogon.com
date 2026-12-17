@@ -120,6 +120,31 @@ def test_login_wrong_password_returns_401(client, register_user):
     assert resp.json()["error"]["code"] == "ERR_UNAUTHORIZED"
 
 
+def test_patch_me_updates_profile(client, register_user):
+    user, headers = register_user()
+    resp = client.patch(
+        "/auth/me",
+        headers=headers,
+        json={"display_name": "New Name", "home_lat": 55.75, "home_lng": 37.61},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["success"] is True
+    assert data["user"]["display_name"] == "New Name"
+    assert data["user"]["home_lat"] == pytest.approx(55.75)
+    assert data["user"]["home_lng"] == pytest.approx(37.61)
+
+
+def test_patch_me_clears_home_coords(client, register_user):
+    user, headers = register_user()
+    client.patch("/auth/me", headers=headers, json={"home_lat": 1.0, "home_lng": 2.0})
+    resp = client.patch("/auth/me", headers=headers, json={"home_lat": None, "home_lng": None})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["user"]["home_lat"] is None
+    assert data["user"]["home_lng"] is None
+
+
 def test_login_unknown_user_returns_401(client):
     resp = client.post(
         "/auth/login",

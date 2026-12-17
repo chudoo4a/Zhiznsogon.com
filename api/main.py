@@ -18,11 +18,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Optional
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from core.auth import (
@@ -36,6 +38,8 @@ from core.database import (
     clear_media_coordinates,
     create_media as db_create_media,
     create_trip as db_create_trip,
+    create_trip_chat_message,
+    create_trip_event,
     create_user,
     get_media_by_id,
     get_media_by_trip,
@@ -45,8 +49,14 @@ from core.database import (
     get_user_by_id,
     get_user_by_username,
     init_db,
+    list_trip_chat_messages,
+    list_trip_events,
     remove_session,
+    get_session,
+    list_users_with_home_location,
     update_media_coordinates,
+    update_trip as db_update_trip,
+    update_user_profile,
 )
 from core.error_handling import (
     ErrorCodes,
@@ -66,8 +76,10 @@ from media.storage import (
     resolve_stored_path,
     sanitize_filename,
     save_upload,
+    validate_image_magic_bytes,
     validate_media_type,
 )
+from media.thumbnails import make_thumbnail_bytes
 from routes.parsers import detect_route_format, parse_route
 
 from api.schemas import (
@@ -79,11 +91,15 @@ from api.schemas import (
     MediaUpdateRequest,
     RegisterRequest,
     RouteParseResponse,
+    TripChatListResponse,
+    TripChatMessageCreate,
     TripCreateRequest,
     TripListResponse,
     TripResponse,
     TripSummaryResponse,
+    TripUpdateRequest,
     UserResponse,
+    UserUpdateRequest,
 )
 
 logger = logging.getLogger("travel_website.api")
@@ -142,6 +158,19 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     lifespan=lifespan,
+)
+
+# CORS for Vite dev server (and optional prod origins via env)
+_cors_origins_env = os.getenv("TRAVEL_CORS_ORIGINS", "")
+_cors_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
+if not _cors_origins:
+    _cors_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -255,12 +284,16 @@ async def get_current_user(
 # ============ Serialization helpers ============
 
 def _user_dict(user: UserModel) -> dict:
+    has_avatar = bool(getattr(user, "avatar_path", None))
     return {
         "id": user.id,
         "email": user.email,
         "username": user.username,
         "display_name": user.display_name,
         "created_at": user.created_at,
+        "avatar_url": f"/auth/avatar?uid={user.id}" if has_avatar else None,
+        "home_lat": getattr(user, "home_lat", None),
+        "home_lng": getattr(user, "home_lng", None),
     }
 
 
@@ -283,38 +316,61 @@ def _trip_detail_dict(trip) -> dict:
 
 
 def _media_dict(media) -> dict:
+    mid = media.id
     return {
-        "id": media.id,
+        "id": mid,
         "trip_id": media.trip_id,
         "user_id": media.user_id,
         "file_name": media.file_name,
-        "file_path": media.file_path,
         "media_type": media.media_type,
         "coordinate_lat": media.coordinate_lat,
         "coordinate_lng": media.coordinate_lng,
         "altitude": media.altitude,
         "taken_at": media.taken_at,
+        "file_url": f"/media/{mid}/file",
+        "thumb_url": f"/media/{mid}/thumb",
     }
 
 
-def _require_owned_trip(trip_id: str, user: UserModel) -> None:
-    """Validate that the trip exists and belongs to the current user."""
+def _require_trip_exists(trip_id: str) -> object:
+    """Validate that the trip exists (read access)."""
     trip = get_trip_by_id(trip_id)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
+    return trip
+
+
+def _require_owned_trip(trip_id: str, user: UserModel):
+    """Validate that the trip exists and belongs to the current user."""
+    trip = _require_trip_exists(trip_id)
     if trip.user_id != user.id:
         raise ForbiddenError("У вас нет доступа к этому путешествию")
+    return trip
 
 
 # ============ Health check ============
 
 @app.get("/health")
-async def health_check() -> dict:
+async def health_check():
     """Health check for deployment monitoring."""
+    try:
+        session = get_session()
+        session.execute(text("SELECT 1"))
+        db_status = "connected"
+    except Exception:
+        db_status = "disconnected"
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "database": db_status,
+            },
+        )
     return {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "database": "connected",
+        "database": db_status,
     }
 
 
@@ -376,6 +432,116 @@ async def get_me(current_user: UserModel = Depends(get_current_user)) -> dict:
     return {"success": True, "user": _user_dict(current_user)}
 
 
+@app.get("/users/locations")
+async def list_user_locations(current_user: UserModel = Depends(get_current_user)) -> dict:
+    """List users with home location set (for map)."""
+    users = list_users_with_home_location()
+    items = []
+    for u in users:
+        items.append({
+            "id": u.id,
+            "display_name": u.display_name,
+            "username": u.username,
+            "avatar_url": f"/auth/avatar?uid={u.id}" if getattr(u, "avatar_path", None) else None,
+            "home_lat": u.home_lat,
+            "home_lng": u.home_lng,
+            "is_me": u.id == current_user.id,
+        })
+    return {"success": True, "users": items}
+
+
+@app.patch("/auth/me", response_model=UserResponse)
+async def update_me(
+    payload: UserUpdateRequest,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    """Update current user's profile (display_name, home coordinates)."""
+    updated = update_user_profile(
+        user_id=current_user.id,
+        display_name=payload.display_name if "display_name" in payload.model_fields_set else None,
+        home_lat=payload.home_lat if "home_lat" in payload.model_fields_set else ...,
+        home_lng=payload.home_lng if "home_lng" in payload.model_fields_set else ...,
+    )
+    if updated is None:
+        raise NotFoundError("User", current_user.id)
+    return {"success": True, "user": _user_dict(updated)}
+
+
+@app.post("/auth/me/avatar", response_model=UserResponse)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    """Upload and set current user's avatar (image only)."""
+    filename = file.filename or ""
+    media_type = infer_media_type(filename, file.content_type)
+    if media_type != "photo":
+        raise TravelError(code=ErrorCodes.FORMAT_UNSUPPORTED, message="Аватар должен быть изображением", status=400)
+    limit = get_max_upload_bytes()
+    try:
+        content = await file.read(limit + 1)
+    finally:
+        await file.close()
+    if not content:
+        raise TravelError(code=ErrorCodes.UPLOAD_FAILED, message="Пустой файл", status=400)
+    if len(content) > limit:
+        raise TravelError(code=ErrorCodes.UPLOAD_FAILED, message="Файл слишком большой", status=413)
+    validate_image_magic_bytes(content)
+    old_path = current_user.avatar_path
+    stored_path = save_upload(content, filename)
+    updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path)
+    if old_path and old_path != stored_path:
+        try:
+            delete_stored_file(old_path)
+        except Exception as e:
+            logger.warning("Failed to delete old avatar for user_id=%s: %s", current_user.id, e)
+    if updated is None:
+        raise NotFoundError("User", current_user.id)
+    return {"success": True, "user": _user_dict(updated)}
+
+
+@app.get("/auth/me/avatar")
+async def get_my_avatar(
+    current_user: UserModel = Depends(get_current_user),
+):
+    """Return current user's avatar image."""
+    if not current_user.avatar_path:
+        raise NotFoundError("Avatar", current_user.id)
+    path = resolve_stored_path(current_user.avatar_path)
+    if path is None or not path.is_file():
+        raise NotFoundError("AvatarFile", current_user.id)
+    media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=60"})
+
+
+@app.get("/auth/avatar")
+async def get_avatar_by_uid(
+    uid: str = Query(...),
+    token: Optional[str] = Query(default=None),
+):
+    """Return avatar by user id (requires auth; only own avatar allowed)."""
+    if token:
+        try:
+            payload = decode_access_token(token)
+            requester = get_user_by_id(payload["sub"])
+        except Exception:
+            raise UnauthorizedError("Требуется авторизация")
+    else:
+        raise UnauthorizedError("Требуется авторизация")
+    if requester is None:
+        raise UnauthorizedError("Требуется авторизация")
+    if requester.id != uid:
+        raise ForbiddenError("Нет доступа к этому аватару")
+    user = get_user_by_id(uid)
+    if user is None or not user.avatar_path:
+        raise NotFoundError("Avatar", uid)
+    path = resolve_stored_path(user.avatar_path)
+    if path is None or not path.is_file():
+        raise NotFoundError("AvatarFile", uid)
+    media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=60"})
+
+
 # ============ TRIP ROUTES ============
 
 @app.post("/trips", response_model=TripResponse)
@@ -395,15 +561,33 @@ async def create_trip(
         route_points=route_points,
         route_format=payload.route_format,
     )
+    try:
+        create_trip_event(
+            trip_id=trip.id,
+            user_id=current_user.id,
+            event_type="created",
+            trip_name=trip.name,
+            message=f"добавил(а) новую поездку «{trip.name}»! Кто с нами? 🚀",
+        )
+    except Exception:
+        pass
     return {"success": True, "trip": _trip_detail_dict(trip)}
 
 
 @app.get("/trips", response_model=TripListResponse)
 async def list_trips(
     current_user: UserModel = Depends(get_current_user),
+    limit: int = 500,
+    offset: int = 0,
 ) -> dict:
     """List all trips of the authenticated user (without route_json)."""
-    trips = get_trips_by_user(user_id=current_user.id)
+    if limit < 1:
+        limit = 1
+    if limit > 1000:
+        limit = 1000
+    if offset < 0:
+        offset = 0
+    trips = get_trips_by_user(user_id=current_user.id, limit=limit, offset=offset)
     return {
         "success": True,
         "trips": [_trip_summary_dict(trip) for trip in trips],
@@ -415,13 +599,131 @@ async def get_trip(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
 ) -> dict:
-    """Get a specific trip (with route_json) if owned by the current user."""
+    """Get a specific trip (readable by any authenticated user)."""
+    trip = get_trip_by_id(trip_id=trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    data = _trip_detail_dict(trip)
+    data["is_owner"] = trip.user_id == current_user.id
+    owner = get_user_by_id(trip.user_id)
+    data["owner_name"] = (owner.display_name or owner.username) if owner else None
+    return {"success": True, "trip": data}
+
+
+@app.put("/trips/{trip_id}", response_model=TripResponse)
+async def update_trip_endpoint(
+    trip_id: str,
+    payload: TripUpdateRequest,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    """Update a trip (name/description/route) if owned by the current user."""
     trip = get_trip_by_id(trip_id=trip_id)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
     if trip.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому путешествию")
-    return {"success": True, "trip": _trip_detail_dict(trip)}
+    route_points = None
+    if payload.route_points is not None:
+        route_points = []
+        for p in payload.route_points:
+            t = p.time
+            if hasattr(t, "isoformat"):
+                t = t.isoformat()
+            route_points.append({"lat": p.lat, "lng": p.lng, "elevation": p.elevation, "time": t})
+    try:
+        updated = db_update_trip(
+            trip_id=trip_id,
+            name=payload.name,
+            description=payload.description,
+            route_points=route_points,
+            route_format=payload.route_format,
+        )
+    except ValidationError as e:
+        raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message=str(e.message), status=422, metadata=e.metadata)
+    if updated is None:
+        raise NotFoundError("Trip", trip_id)
+    try:
+        changed = []
+        if payload.name is not None and payload.name != trip.name:
+            changed.append("название")
+        if payload.route_points is not None:
+            changed.append("маршрут")
+        if payload.description is not None and payload.description != (trip.description or ""):
+            changed.append("описание")
+        if "маршрут" in changed:
+            msg = f"обновил(а) маршрут в «{updated.name}» — зацените, что получилось! 🗺️"
+        elif "название" in changed:
+            msg = f"переименовал(а) поездку в «{updated.name}». Звучит бодро! ✨"
+        else:
+            msg = f"подкрутил(а) детали поездки «{updated.name}». Загляните! 👀"
+        create_trip_event(
+            trip_id=updated.id,
+            user_id=current_user.id,
+            event_type="updated",
+            trip_name=updated.name,
+            message=msg,
+        )
+    except Exception:
+        pass
+    return {"success": True, "trip": _trip_detail_dict(updated)}
+
+
+@app.get("/events/trips")
+async def get_trip_events(
+    q: str | None = None,
+    limit: int = 50,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    """List trip activity events (creation/updates), collapsing bursts."""
+    raw = list_trip_events(limit=max(limit, 50), q=q)
+    # collapse same user+trip+type within 15 minutes
+    collapsed = []
+    window_sec = 15 * 60
+    for e in raw:
+        if collapsed:
+            last, count = collapsed[-1]
+            same = (
+                last.user_id == e.user_id
+                and last.trip_id == e.trip_id
+                and last.event_type == e.event_type
+                and last.created_at is not None
+                and e.created_at is not None
+                and abs((last.created_at - e.created_at).total_seconds()) <= window_sec
+            )
+            if same:
+                collapsed[-1] = (last, count + 1)
+                continue
+        collapsed.append((e, 1))
+
+    user_cache: dict[str, str] = {}
+    items = []
+    for e, count in collapsed[:limit]:
+        uid = e.user_id
+        if uid not in user_cache:
+            u = get_user_by_id(uid)
+            user_cache[uid] = (u.display_name or u.username) if u else "Пользователь"
+        msg = e.message or ""
+        if count > 1:
+            if e.event_type == "media_added":
+                msg = f"добавил(а) новые фото в «{e.trip_name}» ({count} обновления) — зацените! 📸"
+            elif e.event_type == "updated":
+                msg = f"обновил(а) поездку «{e.trip_name}» несколько раз ({count}) — там явно что-то интересное! ✨"
+            elif e.event_type == "created":
+                msg = f"добавил(а) новую поездку «{e.trip_name}»!"
+            else:
+                msg = (msg or f"обновил(а) «{e.trip_name}»") + f" (x{count})"
+        items.append({
+            "id": e.id,
+            "trip_id": e.trip_id,
+            "user_id": e.user_id,
+            "user_name": user_cache[uid],
+            "event_type": e.event_type,
+            "trip_name": e.trip_name,
+            "message": msg,
+            "created_at": e.created_at.isoformat() if e.created_at else None,
+            "is_mine": uid == current_user.id,
+        })
+    return {"success": True, "events": items}
 
 
 # ============ ROUTE PARSING ROUTES ============
@@ -475,6 +777,62 @@ async def parse_route_file(
 
 # ============ MEDIA ROUTES ============
 
+@app.get("/trips/{trip_id}/chat", response_model=TripChatListResponse)
+async def list_trip_chat(
+    trip_id: str,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    trip = get_trip_by_id(trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    msgs = list_trip_chat_messages(trip_id)
+    user_ids = {m.user_id for m in msgs}
+    authors = {}
+    if user_ids:
+        users = get_session().query(UserModel).filter(UserModel.id.in_(list(user_ids))).all()
+        authors = {u.id: u.display_name for u in users}
+    result = []
+    for m in msgs:
+        result.append({
+            "id": m.id,
+            "trip_id": m.trip_id,
+            "user_id": m.user_id,
+            "text": m.text,
+            "created_at": m.created_at,
+            "author_name": authors.get(m.user_id, "Пользователь"),
+        })
+    logger.info("trip.chat.list user_id=%s trip_id=%s count=%d", current_user.id, trip_id, len(result))
+    return {"success": True, "messages": result}
+
+
+@app.post("/trips/{trip_id}/chat", response_model=TripChatListResponse)
+async def post_trip_chat(
+    trip_id: str,
+    payload: TripChatMessageCreate,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    _require_owned_trip(trip_id, current_user)
+    create_trip_chat_message(trip_id=trip_id, user_id=current_user.id, text=payload.text)
+    msgs = list_trip_chat_messages(trip_id)
+    user_ids = {m.user_id for m in msgs}
+    authors = {}
+    if user_ids:
+        users = get_session().query(UserModel).filter(UserModel.id.in_(list(user_ids))).all()
+        authors = {u.id: u.display_name for u in users}
+    result = []
+    for m in msgs:
+        result.append({
+            "id": m.id,
+            "trip_id": m.trip_id,
+            "user_id": m.user_id,
+            "text": m.text,
+            "created_at": m.created_at,
+            "author_name": authors.get(m.user_id, "Пользователь"),
+        })
+    logger.info("trip.chat.post user_id=%s trip_id=%s", current_user.id, trip_id)
+    return {"success": True, "messages": result}
+
+
 @app.post("/media", response_model=MediaResponse)
 async def create_media_entry(
     payload: MediaCreateRequest,
@@ -525,6 +883,12 @@ async def upload_media(
         content = await file.read(limit + 1)
     finally:
         await file.close()
+    if not content:
+        raise TravelError(
+            code=ErrorCodes.UPLOAD_FAILED,
+            message="Пустой файл",
+            status=400,
+        )
     if len(content) > limit:
         raise TravelError(
             code=ErrorCodes.UPLOAD_FAILED,
@@ -533,8 +897,8 @@ async def upload_media(
             metadata={"limit": limit},
         )
 
-    # Geotags/capture time are read from metadata when not supplied by the client.
     if resolved_media_type == "photo":
+        validate_image_magic_bytes(content)
         exif = extract_exif_metadata(content)
         if lat is None:
             lat = exif.get("lat")
@@ -562,6 +926,17 @@ async def upload_media(
         delete_stored_file(stored_path)
         raise
     logger.info("RESULT media.upload ok user_id=%s media_id=%s trip_id=%s", current_user.id, media.id, media.trip_id)
+    if trip_id:
+        try:
+            t = get_trip_by_id(trip_id)
+            if t:
+                if resolved_media_type == "photo":
+                    msg = f"добавил(а) новые фото в «{t.name}» — зацените! 📸"
+                else:
+                    msg = f"добавил(а) новые файлы в «{t.name}» — загляните! 🎬"
+                create_trip_event(trip_id=trip_id, user_id=current_user.id, event_type="media_added", trip_name=t.name, message=msg)
+        except Exception:
+            pass
     return {"success": True, "media": _media_dict(media)}
 
 
@@ -569,29 +944,141 @@ async def upload_media(
 async def list_trip_media(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
+    limit: int = 500,
+    offset: int = 0,
 ) -> dict:
-    """List media attached to a trip owned by the current user."""
-    _require_owned_trip(trip_id, current_user)
-    items = get_media_by_trip(trip_id)
+    """List media attached to a trip (readable by any authenticated user)."""
+    trip = get_trip_by_id(trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    if limit < 1:
+        limit = 1
+    if limit > 1000:
+        limit = 1000
+    if offset < 0:
+        offset = 0
+    items = get_media_by_trip(trip_id, limit=limit, offset=offset)
     return {"success": True, "media": [_media_dict(item) for item in items]}
 
 
 @app.get("/media/{media_id}/file")
 async def download_media_file(
     media_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    request: Request,
+    token: Optional[str] = Query(default=None),
 ):
     """Download the stored file of a media entry owned by the current user."""
+    # Allow token via query param for <img>/<video> tags
+    if token:
+        try:
+            payload = decode_access_token(token)
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            user = None
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
+    else:
+        # Fallback to Bearer header
+        auth = request.headers.get("authorization") or request.headers.get("Authorization")
+        if not auth or not auth.lower().startswith("bearer "):
+            raise UnauthorizedError("Требуется авторизация")
+        try:
+            payload = decode_access_token(auth.split(" ", 1)[1].strip())
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            raise UnauthorizedError("Требуется авторизация")
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
     media = get_media_by_id(media_id)
     if media is None:
         raise NotFoundError("Media", media_id)
     if media.user_id != current_user.id:
-        raise ForbiddenError("У вас нет доступа к этому файлу")
+        if not media.trip_id:
+            raise ForbiddenError("У вас нет доступа к этому файлу")
+        trip = get_trip_by_id(media.trip_id)
+        if trip is None:
+            raise ForbiddenError("У вас нет доступа к этому файлу")
     path = resolve_stored_path(media.file_path)
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    return FileResponse(path, media_type=media_type)
+    safe_name = media.file_name.replace("\r", "_").replace("\n", "_").replace('"', "_")
+    # Basic ASCII fallback; keep it simple
+    try:
+        safe_name.encode("ascii")
+        cd = f'inline; filename="{safe_name}"'
+    except UnicodeEncodeError:
+        import urllib.parse
+        cd = f"inline; filename=\"file\"; filename*=UTF-8''{urllib.parse.quote(media.file_name)}"
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": cd,
+        },
+    )
+
+
+@app.get("/media/{media_id}/thumb")
+async def download_media_thumb(
+    media_id: str,
+    request: Request,
+    token: Optional[str] = Query(default=None),
+):
+    """Return a JPEG thumbnail for a photo owned by the current user."""
+    if token:
+        try:
+            payload = decode_access_token(token)
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            user = None
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
+    else:
+        auth = request.headers.get("authorization") or request.headers.get("Authorization")
+        if not auth or not auth.lower().startswith("bearer "):
+            raise UnauthorizedError("Требуется авторизация")
+        try:
+            payload = decode_access_token(auth.split(" ", 1)[1].strip())
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            raise UnauthorizedError("Требуется авторизация")
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
+    media = get_media_by_id(media_id)
+    if media is None:
+        raise NotFoundError("Media", media_id)
+    if media.user_id != current_user.id:
+        if not media.trip_id:
+            raise ForbiddenError("У вас нет доступа к этому файлу")
+        trip = get_trip_by_id(media.trip_id)
+        if trip is None:
+            raise ForbiddenError("У вас нет доступа к этому файлу")
+    if (media.media_type or "").lower() != "photo":
+        raise NotFoundError("MediaThumb", media_id)
+    path = resolve_stored_path(media.file_path)
+    if path is None or not path.is_file():
+        raise NotFoundError("MediaFile", media_id)
+    try:
+        data = path.read_bytes()
+    except OSError:
+        raise NotFoundError("MediaFile", media_id)
+    thumb = make_thumbnail_bytes(data, max_size=320, quality=75)
+    if thumb is None:
+        raise NotFoundError("MediaThumb", media_id)
+    return Response(
+        content=thumb,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.patch("/media/{media_id}", response_model=MediaResponse)
@@ -650,12 +1137,28 @@ async def delete_media(
     if media.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому файлу")
     try:
-        move_to_trash(media.file_path)
+        moved_ok = move_to_trash(media.file_path)
     except Exception as e:
-        logger.warning("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
+        logger.error("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
+        raise TravelError(
+            code=ErrorCodes.STORAGE_FAILED,
+            message="Не удалось переместить файл в корзину; удаление отменено",
+            status=500,
+        )
+    if moved_ok is False:
+        logger.error("media.delete move_to_trash returned False media_id=%s file_path=%s", media_id, media.file_path)
+        raise TravelError(
+            code=ErrorCodes.STORAGE_FAILED,
+            message="Не удалось переместить файл в корзину; удаление отменено",
+            status=500,
+        )
     from core.database import Repository
     repo = Repository(type(media))
-    repo.delete(media)
+    try:
+        repo.delete(media)
+    except IntegrityError as exc:
+        logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
+        raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
     logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
     return {"success": True, "deleted_id": media_id}
 
@@ -673,8 +1176,7 @@ def get_error_response(error: TravelError) -> dict:
 
 
 # Catch-all route for unmatched paths - returns standardized 404
-@app.get("/{path:path}", include_in_schema=False)
-@app.post("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], include_in_schema=False)
 async def catch_all_route(path: str, request: Request):
     """Handle unmatched routes with standardized error format."""
     method = request.method

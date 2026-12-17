@@ -30,6 +30,8 @@ _SECRET_FILE_NAME = ".jwt_secret"
 # Ephemeral fallback secret by default; set TRAVEL_JWT_SECRET in production.
 _EPHEMERAL_SECRET = secrets.token_urlsafe(48)
 
+# WARNING: remember=True issues tokens without exp (long-lived). Use only with caution.
+
 
 def _load_or_create_secret() -> str:
     """Return a JWT signing secret that survives backend restarts.
@@ -66,6 +68,11 @@ def _load_or_create_secret() -> str:
 
 
 JWT_SECRET = _load_or_create_secret()
+if os.getenv("TRAVEL_ENV", "").lower() in ("prod", "production"):
+    if not os.getenv("TRAVEL_JWT_SECRET"):
+        raise RuntimeError(
+            "TRAVEL_JWT_SECRET must be set in production (TRAVEL_ENV=production)."
+        )
 
 
 def _token_ttl() -> timedelta:
