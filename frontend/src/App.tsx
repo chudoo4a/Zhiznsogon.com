@@ -1,6 +1,7 @@
 import { Routes, Route, Link, Navigate } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
+import TripDetailPage from "./pages/TripDetailPage";
 import { useAuth } from "./contexts/AuthContext";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -35,6 +36,14 @@ export default function App() {
           element={
             <RequireAuth>
               <HomePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/trips/:id"
+          element={
+            <RequireAuth>
+              <TripDetailPage />
             </RequireAuth>
           }
         />

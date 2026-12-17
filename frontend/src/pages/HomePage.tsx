@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiFetch } from "../api/client";
 
 type TripSummary = {
@@ -75,7 +76,9 @@ export default function HomePage() {
         <ul style={{ paddingLeft: 20 }}>
           {trips.map((t) => (
             <li key={t.id} style={{ marginBottom: 8 }}>
-              <strong>{t.name}</strong>
+              <Link to={`/trips/${t.id}`}>
+                <strong>{t.name}</strong>
+              </Link>
               {t.description ? <span> — {t.description}</span> : null}
             </li>
           ))}
