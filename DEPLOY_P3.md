@@ -34,6 +34,9 @@
 
 ## Переменные окружения (backend)
 
-- `TRAVEL_DATABASE_URL`, `TRAVEL_JWT_SECRET`, `TRAVEL_CORS_ORIGINS`, `TRAVEL_MAX_UPLOAD_BYTES`, `TRAVEL_MAX_ROUTE_FILE_BYTES` и др. (см. код).
+- `TRAVEL_ENV=production` — включает fail-fast: требуется `TRAVEL_JWT_SECRET` (иначе запуск падает).
+- `TRAVEL_JWT_SECRET` — обязательна в production (длинный случайный секрет). Опционально `TRAVEL_JWT_SECRET_FILE`.
+- `TRAVEL_CORS_ORIGINS` — явно задайте список origin для продакшена (через запятую).
+- `TRAVEL_DATABASE_URL`, `TRAVEL_MAX_UPLOAD_BYTES`, `TRAVEL_MAX_ROUTE_FILE_BYTES` и др. (см. код).
 
 Остальное (WAF/rate limit на edge, централизованные логи/метрики, миграции БД/хранилища в прод-процессе) — инфраструктура/ops.
