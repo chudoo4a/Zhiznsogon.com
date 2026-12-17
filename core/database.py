@@ -451,9 +451,19 @@ def get_trip_by_id(trip_id: str) -> Optional[TripModel]:
     return repo.get(trip_id)
 
 
-def get_trips_by_user(user_id: str) -> list[TripModel]:
+def get_trips_by_user(user_id: str, limit: int = 500, offset: int = 0) -> list[TripModel]:
     repo = Repository(TripModel)
-    return repo.filter(user_id=user_id)
+    try:
+        return (
+            repo.session.query(TripModel)
+            .filter_by(user_id=user_id)
+            .order_by(TripModel.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+    except Exception:
+        return repo.filter(user_id=user_id)
 
 
 def create_media(

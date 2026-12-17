@@ -419,9 +419,17 @@ async def create_trip(
 @app.get("/trips", response_model=TripListResponse)
 async def list_trips(
     current_user: UserModel = Depends(get_current_user),
+    limit: int = 500,
+    offset: int = 0,
 ) -> dict:
     """List all trips of the authenticated user (without route_json)."""
-    trips = get_trips_by_user(user_id=current_user.id)
+    if limit < 1:
+        limit = 1
+    if limit > 1000:
+        limit = 1000
+    if offset < 0:
+        offset = 0
+    trips = get_trips_by_user(user_id=current_user.id, limit=limit, offset=offset)
     return {
         "success": True,
         "trips": [_trip_summary_dict(trip) for trip in trips],
