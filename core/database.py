@@ -549,6 +549,10 @@ def clear_media_coordinates(media_id: str) -> Optional[MediaModel]:
         metadata_json=json.dumps(meta),
     )
 
-def get_media_by_trip(trip_id: str) -> list[MediaModel]:
+def get_media_by_trip(trip_id: str, limit: int = 500, offset: int = 0) -> list[MediaModel]:
     repo = Repository(MediaModel)
-    return repo.filter(trip_id=trip_id)
+    try:
+        rows = repo.session.query(MediaModel).filter_by(trip_id=trip_id).offset(offset).limit(limit).all()
+        return rows
+    except Exception:
+        return repo.filter(trip_id=trip_id)

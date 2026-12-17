@@ -22,7 +22,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import IntegrityError
 
@@ -69,6 +69,7 @@ from media.storage import (
     save_upload,
     validate_media_type,
 )
+from media.thumbnails import make_thumbnail_bytes
 from routes.parsers import detect_route_format, parse_route
 
 from api.schemas import (
@@ -297,8 +298,9 @@ def _trip_detail_dict(trip) -> dict:
 
 
 def _media_dict(media) -> dict:
+    mid = media.id
     return {
-        "id": media.id,
+        "id": mid,
         "trip_id": media.trip_id,
         "user_id": media.user_id,
         "file_name": media.file_name,
@@ -308,6 +310,8 @@ def _media_dict(media) -> dict:
         "coordinate_lng": media.coordinate_lng,
         "altitude": media.altitude,
         "taken_at": media.taken_at,
+        "file_url": f"/media/{mid}/file",
+        "thumb_url": f"/media/{mid}/thumb",
     }
 
 
@@ -583,10 +587,18 @@ async def upload_media(
 async def list_trip_media(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
+    limit: int = 500,
+    offset: int = 0,
 ) -> dict:
     """List media attached to a trip owned by the current user."""
     _require_owned_trip(trip_id, current_user)
-    items = get_media_by_trip(trip_id)
+    if limit < 1:
+        limit = 1
+    if limit > 1000:
+        limit = 1000
+    if offset < 0:
+        offset = 0
+    items = get_media_by_trip(trip_id, limit=limit, offset=offset)
     return {"success": True, "media": [_media_dict(item) for item in items]}
 
 
@@ -606,6 +618,32 @@ async def download_media_file(
         raise NotFoundError("MediaFile", media_id)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return FileResponse(path, media_type=media_type)
+
+
+@app.get("/media/{media_id}/thumb")
+async def download_media_thumb(
+    media_id: str,
+    current_user: UserModel = Depends(get_current_user),
+):
+    """Return a JPEG thumbnail for a photo owned by the current user."""
+    media = get_media_by_id(media_id)
+    if media is None:
+        raise NotFoundError("Media", media_id)
+    if media.user_id != current_user.id:
+        raise ForbiddenError("У вас нет доступа к этому файлу")
+    if (media.media_type or "").lower() != "photo":
+        raise NotFoundError("MediaThumb", media_id)
+    path = resolve_stored_path(media.file_path)
+    if path is None or not path.is_file():
+        raise NotFoundError("MediaFile", media_id)
+    try:
+        data = path.read_bytes()
+    except OSError:
+        raise NotFoundError("MediaFile", media_id)
+    thumb = make_thumbnail_bytes(data, max_size=320, quality=75)
+    if thumb is None:
+        raise NotFoundError("MediaThumb", media_id)
+    return Response(content=thumb, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=60"})
 
 
 @app.patch("/media/{media_id}", response_model=MediaResponse)

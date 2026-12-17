@@ -159,6 +159,8 @@ class MediaPublic(BaseModel):
     coordinate_lng: Optional[float] = None
     altitude: Optional[float] = None
     taken_at: Optional[datetime] = None
+    file_url: Optional[str] = None
+    thumb_url: Optional[str] = None
 
 
 class MediaResponse(BaseModel):
