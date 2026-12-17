@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 
@@ -50,11 +50,26 @@ function MapClickHandler({
   return null;
 }
 
+function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, zoom);
+  }, [map, center[0], center[1], zoom]);
+  return null;
+}
+
+function safeMediaUrl(base: string, p?: string | null): string | null {
+  if (!p || typeof p !== "string") return null;
+  if (!p.startsWith("/") || p.startsWith("//")) return null;
+  return base + p;
+}
+
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -89,6 +104,19 @@ export default function TripDetailPage() {
     const file = e.target.files?.[0];
     if (!file || !id) return;
     setUploadError(null);
+    setActionError(null);
+    // Client-side validation
+    const maxSize = 25 * 1024 * 1024; // 25MB
+    if (file.size > maxSize) {
+      setUploadError("Файл слишком большой (макс. 25 МБ)");
+      e.target.value = "";
+      return;
+    }
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      setUploadError("Неподдерживаемый тип файла (нужны изображения или видео)");
+      e.target.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const form = new FormData();
@@ -107,7 +135,7 @@ export default function TripDetailPage() {
   async function onPickMap(lat: number, lng: number) {
     if (!bindMediaId) return;
     setBindBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       await apiFetch(`/media/${bindMediaId}`, {
         method: "PATCH",
@@ -116,14 +144,14 @@ export default function TripDetailPage() {
       setBindMediaId(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось привязать координаты");
+      setActionError(err instanceof Error ? err.message : "Не удалось привязать координаты");
     } finally {
       setBindBusy(false);
     }
   }
 
   async function onUnbind(mediaId: string) {
-    setError(null);
+    setActionError(null);
     try {
       await apiFetch(`/media/${mediaId}`, {
         method: "PATCH",
@@ -131,19 +159,19 @@ export default function TripDetailPage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось отвязать");
+      setActionError(err instanceof Error ? err.message : "Не удалось отвязать");
     }
   }
 
   async function onDeleteMedia(mediaId: string) {
-    setError(null);
+    setActionError(null);
     try {
       await apiFetch(`/media/${mediaId}`, { method: "DELETE" });
       if (bindMediaId === mediaId) setBindMediaId(null);
       setPendingDeleteId(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось удалить фото");
+      setActionError(err instanceof Error ? err.message : "Не удалось удалить фото");
     }
   }
 
@@ -181,10 +209,31 @@ export default function TripDetailPage() {
       return [Number(mediaWithCoords[0].coordinate_lat), Number(mediaWithCoords[0].coordinate_lng)];
     return [55.7558, 37.6173];
   }, [routePoints, mediaWithCoords]);
+  const mapZoom = routePoints.length > 0 || mediaWithCoords.length > 0 ? 10 : 5;
 
-  if (loading) return <p>Загрузка...</p>;
-  if (error) return <p style={{ color: "crimson" }}>{error}</p>;
-  if (!trip) return <p>Поездка не найдена.</p>;
+  if (loading) {
+    return (
+      <div>
+        <p>
+          <Link to="/">← К списку</Link>
+        </p>
+        <p>Загрузка...</p>
+      </div>
+    );
+  }
+  if (error || !trip) {
+    return (
+      <div>
+        <p>
+          <Link to="/">← К списку</Link>
+        </p>
+        <p style={{ color: "crimson" }}>{error || "Поездка не найдена."}</p>
+        <button type="button" onClick={() => void loadData()}>
+          Повторить
+        </button>
+      </div>
+    );
+  }
 
   const base = getApiBase();
 
@@ -196,6 +245,7 @@ export default function TripDetailPage() {
       <h2>{trip.name}</h2>
       {trip.description && <p>{trip.description}</p>}
       <p>Формат маршрута: {trip.route_format || "—"}</p>
+      {actionError && <p style={{ color: "crimson" }}>{actionError}</p>}
 
       <h3>Карта</h3>
       {bindMediaId && (
@@ -207,11 +257,12 @@ export default function TripDetailPage() {
         </p>
       )}
       <div style={{ height: 400, width: "100%", marginBottom: 16 }}>
-        <MapContainer center={center} zoom={routePoints.length > 0 || mediaWithCoords.length > 0 ? 10 : 5} style={{ height: "100%", width: "100%" }}>
+        <MapContainer center={center} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <MapController center={center} zoom={mapZoom} />
           <MapClickHandler bindMediaId={bindMediaId} onPick={onPickMap} />
           {routePoints.length > 1 && (
             <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
@@ -226,13 +277,14 @@ export default function TripDetailPage() {
                   const pos = e.target.getLatLng();
                   void (async () => {
                     try {
+                      setActionError(null);
                       await apiFetch(`/media/${m.id}`, {
                         method: "PATCH",
                         body: JSON.stringify({ lat: pos.lat, lng: pos.lng }),
                       });
                       await loadData();
                     } catch (err) {
-                      setError(err instanceof Error ? err.message : "Не удалось переместить маркер");
+                      setActionError(err instanceof Error ? err.message : "Не удалось переместить маркер");
                     }
                   })();
                 },
@@ -242,9 +294,9 @@ export default function TripDetailPage() {
                 <div>
                   <strong>{m.file_name}</strong>
                   <br />
-                  {m.thumb_url && (
+                  {safeMediaUrl(base, m.thumb_url) && (
                     <img
-                      src={`${base}${m.thumb_url}`}
+                      src={safeMediaUrl(base, m.thumb_url)!}
                       alt={m.file_name}
                       style={{ maxWidth: 200, display: "block", marginTop: 4 }}
                     />
@@ -271,9 +323,9 @@ export default function TripDetailPage() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {media.map((m) => (
             <div key={m.id} style={{ width: 200, border: "1px solid #ddd", padding: 6, borderRadius: 4 }}>
-              {m.thumb_url ? (
+              {safeMediaUrl(base, m.thumb_url) ? (
                 <img
-                  src={`${base}${m.thumb_url}`}
+                  src={safeMediaUrl(base, m.thumb_url)!}
                   alt={m.file_name}
                   style={{ width: 188, height: 188, objectFit: "cover", borderRadius: 4 }}
                 />
@@ -297,8 +349,8 @@ export default function TripDetailPage() {
                     Отвязать
                   </button>
                 )}
-                {m.file_url && (
-                  <a href={`${base}${m.file_url}`} target="_blank" rel="noreferrer">
+                {safeMediaUrl(base, m.file_url) && (
+                  <a href={safeMediaUrl(base, m.file_url)!} target="_blank" rel="noreferrer">
                     Открыть файл
                   </a>
                 )}
