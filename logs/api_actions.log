@@ -1,0 +1,5 @@
+2026-12-17 10:47:26,234 INFO API logger started
+2026-12-17 13:33:57,737 INFO API logger started
+2026-12-17 13:38:56,985 INFO ACTION media.update user_id=user_1 media_id=732a9c3f-552e-4be6-904f- clear=True lat=None lng=None
+2026-12-17 13:38:57,055 INFO RESULT media.update ok user_id=user_1 media_id=732a9c3f-552e-4be6-904f-
+2026-12-17 13:43:03,170 INFO API logger started

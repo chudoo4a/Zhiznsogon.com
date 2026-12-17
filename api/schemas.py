@@ -1,0 +1,185 @@
+"""Pydantic request/response schemas for the HTTP API.
+
+All incoming payloads are validated (types, ranges, lengths, formats).
+``user_id`` is deliberately absent from request schemas: it always comes
+from the authenticated JWT token.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+RouteFormatLiteral = Literal["gpx", "tcx", "kml", "ktm"]
+MediaTypeLiteral = Literal["photo", "video", "gopro"]
+
+
+class StrictModel(BaseModel):
+    """Base schema: reject unknown fields and trim strings."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+# ============ Auth ============
+
+class RegisterRequest(StrictModel):
+    email: EmailStr
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=72)
+    display_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def _password_byte_length(cls, value: str) -> str:
+        # bcrypt only uses the first 72 bytes; reject longer passwords
+        # instead of silently truncating them.
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Пароль не должен превышать 72 байта")
+        return value
+
+
+class LoginRequest(StrictModel):
+    # Accepts either username or email in the ``username`` field.
+    username: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=72)
+    remember_me: bool = False
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: EmailStr
+    username: str
+    display_name: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    success: bool = True
+    user: UserPublic
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserResponse(BaseModel):
+    success: bool = True
+    user: UserPublic
+
+
+# ============ Trips / routes ============
+
+class RoutePoint(StrictModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    elevation: Optional[float] = None
+    time: Optional[datetime] = None
+
+
+class TripCreateRequest(StrictModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=5000)
+    route_points: List[RoutePoint] = Field(default_factory=list, max_length=100_000)
+    route_format: RouteFormatLiteral = "gpx"
+
+
+class TripSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    name: str
+    description: Optional[str] = None
+    route_format: str
+    created_at: Optional[datetime] = None
+
+
+class TripDetail(TripSummary):
+    route_json: str
+    updated_at: Optional[datetime] = None
+
+
+class TripResponse(BaseModel):
+    success: bool = True
+    trip: TripDetail
+
+
+class TripSummaryResponse(BaseModel):
+    success: bool = True
+    trip: TripSummary
+
+
+class TripListResponse(BaseModel):
+    success: bool = True
+    trips: List[TripSummary]
+
+
+class RouteParseResponse(BaseModel):
+    success: bool = True
+    format: str
+    count: int
+    total_distance_km: float
+    points: List[RoutePoint]
+
+
+class MediaCreateRequest(StrictModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    media_type: MediaTypeLiteral = "photo"
+    trip_id: Optional[str] = None
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    altitude: Optional[float] = None
+    taken_at: Optional[datetime] = None
+
+
+class MediaUpdateRequest(StrictModel):
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    altitude: Optional[float] = None
+    clear_coordinates: bool = False
+
+    @field_validator("clear_coordinates")
+    @classmethod
+    def _validate_clear_coordinates(cls, value: bool) -> bool:
+        return value
+
+
+class MediaPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    trip_id: Optional[str] = None
+    user_id: str
+    file_name: str
+    file_path: str
+    media_type: str
+    coordinate_lat: Optional[float] = None
+    coordinate_lng: Optional[float] = None
+    altitude: Optional[float] = None
+    taken_at: Optional[datetime] = None
+
+
+class MediaResponse(BaseModel):
+    success: bool = True
+    media: MediaPublic
+
+
+class MediaListResponse(BaseModel):
+    success: bool = True
+    media: List[MediaPublic]
+
+
+# ============ Errors ============
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    status: int
+    metadata: Optional[dict] = None
+
+
+class ErrorResponse(BaseModel):
+    success: bool = False
+    error: ErrorDetail

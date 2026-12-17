@@ -1,17 +1,25 @@
 """Общие фикстуры и настройки для автотестов."""
 
-import pytest
 import os
-import json
-import uuid
-from datetime import datetime, timedelta
-
 import sys
-sys.path.insert(0, '/home/grodon/travel_website')
+import tempfile
+import uuid
+from pathlib import Path
 
-from core.database import init_db, create_user, create_trip, create_media, get_session
-from core.error_handling import AppError, ErrorCodes
-from core.shared_types import RouteModel, MediaMetadata, MapProviderConfig, MediaType, RouteFormat, Coordinate, Point, AppError
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from core.auth import hash_password
+from core.database import (
+    create_media,
+    create_trip,
+    create_user,
+    get_session,
+    init_db,
+)
 
 
 def _gen_username(base="testuser"):
@@ -21,28 +29,26 @@ def _gen_username(base="testuser"):
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_database():
-    """Настройка базы данных для сессии тестов."""
-    # Используем уникальное имя файла БД для каждой сессии
-    db_name = f"test_travel_{datetime.now().strftime('%Y%m%d%H%M%S')}.db"
-    
-    # Удаляем старую БД если существует
-    if os.path.exists(db_name):
-        os.remove(db_name)
-    
-    # Инициализируем БД
-    init_db(database_url=f"sqlite:///{db_name}")
-    
-    yield  # Тесты запускаются здесь
-    
-    # Убираем БД после завершения
-    if os.path.exists(db_name):
-        os.remove(db_name)
+    """Настройка отдельной временной базы данных для сессии тестов."""
+    db_path = Path(tempfile.gettempdir()) / f"test_travel_{uuid.uuid4().hex}.db"
+    if db_path.exists():
+        db_path.unlink()
+
+    test_db_url = f"sqlite:///{db_path.as_posix()}"
+    os.environ["TRAVEL_DATABASE_URL"] = test_db_url
+    os.environ.pop("TRAVEL_DB_RESET", None)
+    init_db(database_url=test_db_url)
+
+    yield
+
+    os.environ.pop("TRAVEL_DATABASE_URL", None)
+    if db_path.exists():
+        db_path.unlink()
 
 
 @pytest.fixture(scope="function")
 def db_session(setup_database):
     """Сессия базы данных для каждого теста."""
-    from core.database import get_session
     session = get_session()
     yield session
     session.rollback()
@@ -53,23 +59,35 @@ def test_user(db_session):
     """Создает тестового пользователя с уникальным именем."""
     username = _gen_username("testuser")
     user = create_user(
-        email=f"test_{username}@example.com",
+        email=f"{username}@example.com",
         username=username,
-        password_hash="testpass123",
-        display_name="Test User"
+        password_hash=hash_password("testpass123"),
+        display_name="Test User",
     )
     yield user
 
 
 @pytest.fixture
+def owned_user(db_session):
+    """Пользователь для тестов, работающих напрямую с БД (без API)."""
+    username = _gen_username("owner")
+    return create_user(
+        email=f"{username}@example.com",
+        username=username,
+        password_hash=hash_password("ownerpass123"),
+        display_name="Owner",
+    )
+
+
+@pytest.fixture
 def test_trip(db_session, test_user):
-    """Создает тестового путешествие."""
+    """Создает тестовое путешествие."""
     trip = create_trip(
         user_id=test_user.id,
         name="Test Trip",
         description="A test journey",
         route_points=[{"lat": 40.7128, "lng": -74.01}, {"lat": 34.0522, "lng": -118.2437}],
-        route_format="gpx"
+        route_format="gpx",
     )
     yield trip
 
@@ -84,6 +102,43 @@ def test_media(db_session, test_user, test_trip):
         media_type="photo",
         lat=40.7128,
         lng=-74.01,
-        altitude=10.5
+        altitude=10.5,
     )
     yield media
+
+
+@pytest.fixture
+def client():
+    """HTTP-клиент FastAPI (DB инициализирована session-фикстурой)."""
+    from fastapi.testclient import TestClient
+    from api.main import app
+
+    return TestClient(app)
+
+
+@pytest.fixture
+def register_user(client):
+    """Хелпер: регистрирует пользователя через API и возвращает (user, headers)."""
+    def _register(
+        username=None,
+        email=None,
+        password="password123",
+        display_name="API Test User",
+    ):
+        username = username or _gen_username("api")
+        email = email or f"{username}@example.com"
+        resp = client.post(
+            "/auth/register",
+            json={
+                "email": email,
+                "username": username,
+                "password": password,
+                "display_name": display_name,
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        headers = {"Authorization": f"Bearer {data['access_token']}"}
+        return data["user"], headers
+
+    return _register
