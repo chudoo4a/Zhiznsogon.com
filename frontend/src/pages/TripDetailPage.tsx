@@ -134,6 +134,18 @@ export default function TripDetailPage() {
     }
   }
 
+  async function onDeleteMedia(mediaId: string) {
+    if (!window.confirm("Удалить фото? Файл будет перемещён в корзину на сервере.")) return;
+    setError(null);
+    try {
+      await apiFetch(`/media/${mediaId}`, { method: "DELETE" });
+      if (bindMediaId === mediaId) setBindMediaId(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось удалить фото");
+    }
+  }
+
   const routePoints = useMemo<RoutePoint[]>(() => {
     if (!trip?.route_json) return [];
     try {
@@ -204,7 +216,27 @@ export default function TripDetailPage() {
             <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
           )}
           {mediaWithCoords.map((m) => (
-            <Marker key={m.id} position={[Number(m.coordinate_lat), Number(m.coordinate_lng)]}>
+            <Marker
+              key={m.id}
+              position={[Number(m.coordinate_lat), Number(m.coordinate_lng)]}
+              draggable
+              eventHandlers={{
+                dragend: (e) => {
+                  const pos = e.target.getLatLng();
+                  void (async () => {
+                    try {
+                      await apiFetch(`/media/${m.id}`, {
+                        method: "PATCH",
+                        body: JSON.stringify({ lat: pos.lat, lng: pos.lng }),
+                      });
+                      await loadData();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Не удалось переместить маркер");
+                    }
+                  })();
+                },
+              }}
+            >
               <Popup>
                 <div>
                   <strong>{m.file_name}</strong>
@@ -269,6 +301,9 @@ export default function TripDetailPage() {
                     Открыть файл
                   </a>
                 )}
+                <button type="button" onClick={() => void onDeleteMedia(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>
+                  Удалить
+                </button>
               </div>
             </div>
           ))}
