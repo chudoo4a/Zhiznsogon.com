@@ -1,6 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
+
+// Fix default marker icons in Vite
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
+delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
 
 type TripDetail = {
   id: string;
@@ -19,6 +32,8 @@ type MediaItem = {
   coordinate_lat?: number | null;
   coordinate_lng?: number | null;
 };
+
+type RoutePoint = { lat: number; lng: number };
 
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -71,6 +86,41 @@ export default function TripDetailPage() {
     }
   }
 
+  const routePoints = useMemo<RoutePoint[]>(() => {
+    if (!trip?.route_json) return [];
+    try {
+      const parsed = JSON.parse(trip.route_json);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((p: { lat?: number; lng?: number }) => ({
+          lat: Number(p.lat),
+          lng: Number(p.lng),
+        }))
+        .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    } catch {
+      return [];
+    }
+  }, [trip?.route_json]);
+
+  const mediaWithCoords = useMemo(
+    () =>
+      media.filter(
+        (m) =>
+          m.coordinate_lat != null &&
+          m.coordinate_lng != null &&
+          Number.isFinite(Number(m.coordinate_lat)) &&
+          Number.isFinite(Number(m.coordinate_lng))
+      ),
+    [media]
+  );
+
+  const center: [number, number] = useMemo(() => {
+    if (routePoints.length > 0) return [routePoints[0].lat, routePoints[0].lng];
+    if (mediaWithCoords.length > 0)
+      return [Number(mediaWithCoords[0].coordinate_lat), Number(mediaWithCoords[0].coordinate_lng)];
+    return [55.7558, 37.6173];
+  }, [routePoints, mediaWithCoords]);
+
   if (loading) return <p>Загрузка...</p>;
   if (error) return <p style={{ color: "crimson" }}>{error}</p>;
   if (!trip) return <p>Поездка не найдена.</p>;
@@ -85,6 +135,37 @@ export default function TripDetailPage() {
       <h2>{trip.name}</h2>
       {trip.description && <p>{trip.description}</p>}
       <p>Формат маршрута: {trip.route_format || "—"}</p>
+
+      <h3>Карта</h3>
+      <div style={{ height: 400, width: "100%", marginBottom: 16 }}>
+        <MapContainer center={center} zoom={routePoints.length > 0 || mediaWithCoords.length > 0 ? 10 : 5} style={{ height: "100%", width: "100%" }}>
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          {routePoints.length > 1 && (
+            <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
+          )}
+          {mediaWithCoords.map((m) => (
+            <Marker key={m.id} position={[Number(m.coordinate_lat), Number(m.coordinate_lng)]}>
+              <Popup>
+                <div>
+                  <strong>{m.file_name}</strong>
+                  <br />
+                  {m.thumb_url && (
+                    <img
+                      src={`${base}${m.thumb_url}`}
+                      alt={m.file_name}
+                      style={{ maxWidth: 200, display: "block", marginTop: 4 }}
+                    />
+                  )}
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+      </div>
+
       <h3>Фото ({media.length})</h3>
       <div style={{ marginBottom: 12 }}>
         <label>
