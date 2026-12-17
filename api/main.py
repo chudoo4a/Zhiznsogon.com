@@ -18,12 +18,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Optional
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from core.auth import (
@@ -47,7 +48,9 @@ from core.database import (
     get_user_by_username,
     init_db,
     remove_session,
+    get_session,
     update_media_coordinates,
+    update_trip as db_update_trip,
 )
 from core.error_handling import (
     ErrorCodes,
@@ -86,6 +89,7 @@ from api.schemas import (
     TripListResponse,
     TripResponse,
     TripSummaryResponse,
+    TripUpdateRequest,
     UserResponse,
 )
 
@@ -305,7 +309,6 @@ def _media_dict(media) -> dict:
         "trip_id": media.trip_id,
         "user_id": media.user_id,
         "file_name": media.file_name,
-        "file_path": media.file_path,
         "media_type": media.media_type,
         "coordinate_lat": media.coordinate_lat,
         "coordinate_lng": media.coordinate_lng,
@@ -328,12 +331,26 @@ def _require_owned_trip(trip_id: str, user: UserModel) -> None:
 # ============ Health check ============
 
 @app.get("/health")
-async def health_check() -> dict:
+async def health_check():
     """Health check for deployment monitoring."""
+    try:
+        session = get_session()
+        session.execute(text("SELECT 1"))
+        db_status = "connected"
+    except Exception:
+        db_status = "disconnected"
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "database": db_status,
+            },
+        )
     return {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "database": "connected",
+        "database": db_status,
     }
 
 
@@ -449,6 +466,41 @@ async def get_trip(
     if trip.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому путешествию")
     return {"success": True, "trip": _trip_detail_dict(trip)}
+
+
+@app.put("/trips/{trip_id}", response_model=TripResponse)
+async def update_trip_endpoint(
+    trip_id: str,
+    payload: TripUpdateRequest,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    """Update a trip (name/description/route) if owned by the current user."""
+    trip = get_trip_by_id(trip_id=trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    if trip.user_id != current_user.id:
+        raise ForbiddenError("У вас нет доступа к этому путешествию")
+    route_points = None
+    if payload.route_points is not None:
+        route_points = []
+        for p in payload.route_points:
+            t = p.time
+            if hasattr(t, "isoformat"):
+                t = t.isoformat()
+            route_points.append({"lat": p.lat, "lng": p.lng, "elevation": p.elevation, "time": t})
+    try:
+        updated = db_update_trip(
+            trip_id=trip_id,
+            name=payload.name,
+            description=payload.description,
+            route_points=route_points,
+            route_format=payload.route_format,
+        )
+    except ValidationError as e:
+        raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message=str(e.message), status=422, metadata=e.metadata)
+    if updated is None:
+        raise NotFoundError("Trip", trip_id)
+    return {"success": True, "trip": _trip_detail_dict(updated)}
 
 
 # ============ ROUTE PARSING ROUTES ============
@@ -620,9 +672,33 @@ async def list_trip_media(
 @app.get("/media/{media_id}/file")
 async def download_media_file(
     media_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    request: Request,
+    token: Optional[str] = Query(default=None),
 ):
     """Download the stored file of a media entry owned by the current user."""
+    # Allow token via query param for <img>/<video> tags
+    if token:
+        try:
+            payload = decode_access_token(token)
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            user = None
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
+    else:
+        # Fallback to Bearer header
+        auth = request.headers.get("authorization") or request.headers.get("Authorization")
+        if not auth or not auth.lower().startswith("bearer "):
+            raise UnauthorizedError("Требуется авторизация")
+        try:
+            payload = decode_access_token(auth.split(" ", 1)[1].strip())
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            raise UnauthorizedError("Требуется авторизация")
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
     media = get_media_by_id(media_id)
     if media is None:
         raise NotFoundError("Media", media_id)
@@ -632,12 +708,20 @@ async def download_media_file(
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    safe_name = media.file_name.replace("\r", "_").replace("\n", "_").replace('"', "_")
+    # Basic ASCII fallback; keep it simple
+    try:
+        safe_name.encode("ascii")
+        cd = f'inline; filename="{safe_name}"'
+    except UnicodeEncodeError:
+        import urllib.parse
+        cd = f"inline; filename=\"file\"; filename*=UTF-8''{urllib.parse.quote(media.file_name)}"
     return FileResponse(
         path,
         media_type=media_type,
         headers={
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'inline; filename="{media.file_name.replace(chr(34), "_")}"',
+            "Content-Disposition": cd,
         },
     )
 
@@ -645,9 +729,31 @@ async def download_media_file(
 @app.get("/media/{media_id}/thumb")
 async def download_media_thumb(
     media_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    request: Request,
+    token: Optional[str] = Query(default=None),
 ):
     """Return a JPEG thumbnail for a photo owned by the current user."""
+    if token:
+        try:
+            payload = decode_access_token(token)
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            user = None
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
+    else:
+        auth = request.headers.get("authorization") or request.headers.get("Authorization")
+        if not auth or not auth.lower().startswith("bearer "):
+            raise UnauthorizedError("Требуется авторизация")
+        try:
+            payload = decode_access_token(auth.split(" ", 1)[1].strip())
+            user = get_user_by_id(payload["sub"])
+        except Exception:
+            raise UnauthorizedError("Требуется авторизация")
+        if user is None:
+            raise UnauthorizedError("Требуется авторизация")
+        current_user = user
     media = get_media_by_id(media_id)
     if media is None:
         raise NotFoundError("Media", media_id)
@@ -731,12 +837,28 @@ async def delete_media(
     if media.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому файлу")
     try:
-        move_to_trash(media.file_path)
+        moved_ok = move_to_trash(media.file_path)
     except Exception as e:
-        logger.warning("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
+        logger.error("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
+        raise TravelError(
+            code=ErrorCodes.STORAGE_FAILED,
+            message="Не удалось переместить файл в корзину; удаление отменено",
+            status=500,
+        )
+    if moved_ok is False:
+        logger.error("media.delete move_to_trash returned False media_id=%s file_path=%s", media_id, media.file_path)
+        raise TravelError(
+            code=ErrorCodes.STORAGE_FAILED,
+            message="Не удалось переместить файл в корзину; удаление отменено",
+            status=500,
+        )
     from core.database import Repository
     repo = Repository(type(media))
-    repo.delete(media)
+    try:
+        repo.delete(media)
+    except IntegrityError as exc:
+        logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
+        raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
     logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
     return {"success": True, "deleted_id": media_id}
 
@@ -754,8 +876,7 @@ def get_error_response(error: TravelError) -> dict:
 
 
 # Catch-all route for unmatched paths - returns standardized 404
-@app.get("/{path:path}", include_in_schema=False)
-@app.post("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], include_in_schema=False)
 async def catch_all_route(path: str, request: Request):
     """Handle unmatched routes with standardized error format."""
     method = request.method
