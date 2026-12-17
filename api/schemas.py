@@ -55,6 +55,9 @@ class UserPublic(BaseModel):
     username: str
     display_name: str
     created_at: datetime
+    avatar_url: Optional[str] = None
+    home_lat: Optional[float] = None
+    home_lng: Optional[float] = None
 
 
 class AuthResponse(BaseModel):
@@ -62,6 +65,12 @@ class AuthResponse(BaseModel):
     user: UserPublic
     access_token: str
     token_type: str = "bearer"
+
+
+class UserUpdateRequest(StrictModel):
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    home_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    home_lng: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
 class UserResponse(BaseModel):
@@ -85,6 +94,13 @@ class TripCreateRequest(StrictModel):
     route_format: RouteFormatLiteral = "gpx"
 
 
+class TripUpdateRequest(StrictModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=5000)
+    route_points: Optional[List[RoutePoint]] = None
+    route_format: Optional[RouteFormatLiteral] = None
+
+
 class TripSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -99,6 +115,8 @@ class TripSummary(BaseModel):
 class TripDetail(TripSummary):
     route_json: str
     updated_at: Optional[datetime] = None
+    is_owner: bool = False
+    owner_name: Optional[str] = None
 
 
 class TripResponse(BaseModel):
@@ -140,11 +158,6 @@ class MediaUpdateRequest(StrictModel):
     altitude: Optional[float] = None
     clear_coordinates: bool = False
 
-    @field_validator("clear_coordinates")
-    @classmethod
-    def _validate_clear_coordinates(cls, value: bool) -> bool:
-        return value
-
 
 class MediaPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -153,7 +166,6 @@ class MediaPublic(BaseModel):
     trip_id: Optional[str] = None
     user_id: str
     file_name: str
-    file_path: str
     media_type: str
     coordinate_lat: Optional[float] = None
     coordinate_lng: Optional[float] = None
@@ -171,6 +183,28 @@ class MediaResponse(BaseModel):
 class MediaListResponse(BaseModel):
     success: bool = True
     media: List[MediaPublic]
+
+
+# ============ Chat ============
+
+class TripChatMessagePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    trip_id: str
+    user_id: str
+    text: str
+    created_at: Optional[datetime] = None
+    author_name: Optional[str] = None
+
+
+class TripChatMessageCreate(StrictModel):
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class TripChatListResponse(BaseModel):
+    success: bool = True
+    messages: List[TripChatMessagePublic]
 
 
 # ============ Errors ============

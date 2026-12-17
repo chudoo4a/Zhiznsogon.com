@@ -15,6 +15,9 @@ export type User = {
   username: string;
   display_name: string;
   created_at?: string;
+  home_lat?: number | null;
+  home_lng?: number | null;
+  avatar_url?: string | null;
 };
 
 type AuthState = {
@@ -22,6 +25,7 @@ type AuthState = {
   loading: boolean;
   error: string | null;
   login: (username: string, password: string) => Promise<void>;
+  register: (email: string, username: string, password: string, displayName: string) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
 };
@@ -63,8 +67,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ username, password }),
     });
     setAuthToken(data.access_token);
-    const me = await apiFetch<{ user: User }>("/auth/me");
-    setUser(me.user);
+    try {
+      const me = await apiFetch<{ user: User }>("/auth/me");
+      setUser(me.user);
+    } catch (e) {
+      setAuthToken(null);
+      throw e;
+    }
+  }, []);
+
+  const register = useCallback(async (email: string, username: string, password: string, displayName: string) => {
+    setError(null);
+    const data = await apiFetch<{ access_token: string }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email, username, password, display_name: displayName }),
+    });
+    setAuthToken(data.access_token);
+    try {
+      const me = await apiFetch<{ user: User }>("/auth/me");
+      setUser(me.user);
+    } catch (e) {
+      setAuthToken(null);
+      throw e;
+    }
   }, []);
 
   const logout = useCallback(() => {
@@ -73,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, error, login, logout, refreshMe }),
-    [user, loading, error, login, logout, refreshMe]
+    () => ({ user, loading, error, login, register, logout, refreshMe }),
+    [user, loading, error, login, register, logout, refreshMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

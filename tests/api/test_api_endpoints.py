@@ -76,6 +76,25 @@ def test_list_trips(client, register_user):
     assert "trips" in data
 
 
+def test_list_trips_pagination(client, register_user):
+    """Тест пагинации списка поездок."""
+    _, headers = register_user()
+    for i in range(3):
+        r = client.post(
+            "/trips",
+            headers=headers,
+            json={"name": f"Trip {i}", "route_points": [], "route_format": "gpx"},
+        )
+        assert r.status_code == 200
+    r1 = client.get("/trips?limit=2&offset=0", headers=headers)
+    assert r1.status_code == 200
+    assert len(r1.json()["trips"]) == 2
+    r2 = client.get("/trips?limit=2&offset=2", headers=headers)
+    assert r2.status_code == 200
+    # at least 1 more (we created 3)
+    assert len(r2.json()["trips"]) >= 1
+
+
 def test_get_trip(client, register_user):
     """Тест получения конкретной поездки."""
     _, headers = register_user()
@@ -100,7 +119,7 @@ def test_get_trip(client, register_user):
 
 
 def test_trip_owner_verification(client, register_user):
-    """Чужой пользователь не может получить доступ к поездке."""
+    """Чужой пользователь может просматривать поездку (read-only), но не является владельцем."""
     _, owner_headers = register_user()
     _, other_headers = register_user()
 
@@ -117,18 +136,22 @@ def test_trip_owner_verification(client, register_user):
     trip_id = create_response.json()["trip"]["id"]
 
     response = client.get(f"/trips/{trip_id}", headers=other_headers)
-    assert response.status_code == 403
+    assert response.status_code == 200
+    assert response.json()["trip"]["is_owner"] is False
 
-    # Подмена user_id в query-параметре не даёт доступа.
+    # Подмена user_id в query-параметре не даёт прав владельца.
     response = client.get(
         f"/trips/{trip_id}",
         headers=other_headers,
         params={"user_id": create_response.json()["trip"]["user_id"]},
     )
-    assert response.status_code == 403
+    assert response.status_code == 200
+    assert response.json()["trip"]["is_owner"] is False
 
     # Владелец доступ имеет.
-    assert client.get(f"/trips/{trip_id}", headers=owner_headers).status_code == 200
+    owner_resp = client.get(f"/trips/{trip_id}", headers=owner_headers)
+    assert owner_resp.status_code == 200
+    assert owner_resp.json()["trip"]["is_owner"] is True
 
 
 def test_register_duplicate_username(client):
@@ -168,3 +191,11 @@ def test_api_error_format(client):
     assert "success" in data
     assert "code" in data["error"]
     assert data["success"] is False
+
+
+def test_unknown_route_returns_404_json(client):
+    resp = client.put("/no-such-route-xyz")
+    assert resp.status_code == 404
+    data = resp.json()
+    assert data["success"] is False
+    assert "error" in data

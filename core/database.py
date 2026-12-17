@@ -65,6 +65,10 @@ class UserModel(Base):
     username = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
     display_name = Column(String, nullable=False)
+    # Profile extras (may be extended later)
+    avatar_path = Column(String, nullable=True)
+    home_lat = Column(Float, nullable=True)
+    home_lng = Column(Float, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(
         DateTime, default=_utcnow,
@@ -119,12 +123,36 @@ class MediaModel(Base):
     )
 
 
+class TripChatMessageModel(Base):
+    """Chat message attached to a trip (group chat for now)."""
+    __tablename__ = "trip_chat_messages"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripEventModel(Base):
+    """Activity/event log for trips (shown on start page)."""
+    __tablename__ = "trip_events"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String, nullable=False)  # created, updated
+    trip_name = Column(String, nullable=False)
+    message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
 # Create indexes after model definitions
 Index("ix_users_email", UserModel.email, unique=True)
 Index("ix_users_username", UserModel.username, unique=True)
 Index("ix_trips_user_id", TripModel.user_id)
 Index("ix_media_trip_id", MediaModel.trip_id)
 Index("ix_media_user_id", MediaModel.user_id)
+Index("ix_trip_chat_trip_id", TripChatMessageModel.trip_id)
+Index("ix_trip_chat_created_at", TripChatMessageModel.created_at)
 
 
 # === Engine & Session Management ===
@@ -233,6 +261,9 @@ def _create_tables_raw(db_path: str) -> None:
             username VARCHAR NOT NULL UNIQUE,
             password_hash VARCHAR NOT NULL,
             display_name VARCHAR NOT NULL,
+            avatar_path VARCHAR,
+            home_lat FLOAT,
+            home_lng FLOAT,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL
         )
@@ -274,12 +305,39 @@ def _create_tables_raw(db_path: str) -> None:
         )
     ''')
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS trip_chat_messages (
+            id VARCHAR NOT NULL PRIMARY KEY,
+            trip_id VARCHAR NOT NULL,
+            user_id VARCHAR NOT NULL,
+            text TEXT NOT NULL,
+            created_at DATETIME NOT NULL,
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ''')
+
     # Create indexes
     cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users (email)")
     cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trips_user_id ON trips (user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_media_trip_id ON media (trip_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_media_user_id ON media (user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_chat_trip_id ON trip_chat_messages (trip_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_chat_created_at ON trip_chat_messages (created_at)")
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_events ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "user_id VARCHAR NOT NULL, "
+        "event_type VARCHAR NOT NULL, "
+        "trip_name VARCHAR NOT NULL, "
+        "message TEXT, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_events_created_at ON trip_events (created_at)")
 
     conn.commit()
     conn.close()
@@ -419,6 +477,37 @@ def get_user_by_email(email: str) -> Optional[UserModel]:
     return matches[0] if matches else None
 
 
+def list_users_with_home_location() -> list[UserModel]:
+    session = get_session()
+    from sqlalchemy import and_
+    return session.query(UserModel).filter(and_(UserModel.home_lat.isnot(None), UserModel.home_lng.isnot(None))).all()
+
+
+def update_user_profile(
+    user_id: str,
+    display_name: Optional[str] = None,
+    home_lat: object = ...,  # sentinel
+    home_lng: object = ...,
+    avatar_path: Optional[str] = None,
+) -> Optional[UserModel]:
+    repo = Repository(UserModel)
+    user = repo.get(user_id)
+    if not user:
+        return None
+    kwargs = {}
+    if display_name is not None:
+        kwargs["display_name"] = display_name
+    if home_lat is not ...:
+        kwargs["home_lat"] = home_lat
+    if home_lng is not ...:
+        kwargs["home_lng"] = home_lng
+    if avatar_path is not None:
+        kwargs["avatar_path"] = avatar_path
+    if not kwargs:
+        return user
+    return repo.update(user, **kwargs)
+
+
 def create_trip(
     user_id: str,
     name: str,
@@ -452,18 +541,44 @@ def get_trip_by_id(trip_id: str) -> Optional[TripModel]:
 
 
 def get_trips_by_user(user_id: str, limit: int = 500, offset: int = 0) -> list[TripModel]:
+    session = get_session()
+    return (
+        session.query(TripModel)
+        .filter_by(user_id=user_id)
+        .order_by(TripModel.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
+def update_trip(
+    trip_id: str,
+    name: Optional[str] = None,
+    description: Optional[str] = None,
+    route_points: Optional[list] = None,
+    route_format: Optional[str] = None,
+) -> Optional[TripModel]:
+    trip = get_trip_by_id(trip_id)
+    if trip is None:
+        return None
     repo = Repository(TripModel)
-    try:
-        return (
-            repo.session.query(TripModel)
-            .filter_by(user_id=user_id)
-            .order_by(TripModel.created_at.desc())
-            .offset(offset)
-            .limit(limit)
-            .all()
-        )
-    except Exception:
-        return repo.filter(user_id=user_id)
+    updates: dict[str, Any] = {}
+    if name is not None:
+        if not name.strip():
+            raise ValidationError("Название поездки не может быть пустым", field="name")
+        updates["name"] = name
+    if description is not None:
+        updates["description"] = description
+    if route_format is not None:
+        if route_format not in SUPPORTED_ROUTE_FORMATS:
+            raise ValidationError(f"Неподдерживаемый формат маршрута: {route_format!r}", field="route_format")
+        updates["route_format"] = route_format
+    if route_points is not None:
+        updates["route_json"] = json.dumps(route_points, ensure_ascii=False)
+    if not updates:
+        return trip
+    return repo.update(trip, **updates)
 
 
 def create_media(
@@ -497,7 +612,7 @@ def create_media(
     return repo.create(
         trip_id=trip_id, user_id=user_id,
         file_name=file_name, media_type=media_type,
-        file_path=file_path or f"/uploads/{file_name}",
+        file_path=file_path or f"uploads/{file_name}",
         metadata_json=json.dumps(meta),
         taken_at=taken_at or _utcnow(),
         coordinate_lat=lat, coordinate_lng=lng, altitude=altitude,
@@ -560,9 +675,57 @@ def clear_media_coordinates(media_id: str) -> Optional[MediaModel]:
     )
 
 def get_media_by_trip(trip_id: str, limit: int = 500, offset: int = 0) -> list[MediaModel]:
-    repo = Repository(MediaModel)
-    try:
-        rows = repo.session.query(MediaModel).filter_by(trip_id=trip_id).offset(offset).limit(limit).all()
-        return rows
-    except Exception:
-        return repo.filter(trip_id=trip_id)
+    session = get_session()
+    return (
+        session.query(MediaModel)
+        .filter_by(trip_id=trip_id)
+        .order_by(MediaModel.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
+def create_trip_chat_message(trip_id: str, user_id: str, text: str) -> TripChatMessageModel:
+    if not text or not text.strip():
+        raise ValidationError("Текст сообщения не может быть пустым", field="text")
+    repo = Repository(TripChatMessageModel)
+    return repo.create(trip_id=trip_id, user_id=user_id, text=text.strip()[:5000])
+
+
+def list_trip_chat_messages(trip_id: str, limit: int = 100, offset: int = 0) -> list[TripChatMessageModel]:
+    session = get_session()
+    limit = max(1, min(int(limit), 200))
+    offset = max(0, int(offset))
+    # fetch latest messages, then return in chronological order
+    rows = (
+        session.query(TripChatMessageModel)
+        .filter_by(trip_id=trip_id)
+        .order_by(TripChatMessageModel.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    rows.reverse()
+    return rows
+
+def create_trip_event(trip_id: str, user_id: str, event_type: str, trip_name: str, message: str | None = None) -> TripEventModel:
+    repo = Repository(TripEventModel)
+    return repo.create(
+        trip_id=trip_id,
+        user_id=user_id,
+        event_type=event_type,
+        trip_name=trip_name,
+        message=(message or "")[:500] or None,
+    )
+
+
+def list_trip_events(limit: int = 50, q: str | None = None) -> list[TripEventModel]:
+    session = get_session()
+    limit = max(1, min(int(limit), 200))
+    query = session.query(TripEventModel)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        from sqlalchemy import or_
+        query = query.filter(or_(TripEventModel.trip_name.ilike(like), TripEventModel.message.ilike(like), TripEventModel.event_type.ilike(like)))
+    return query.order_by(TripEventModel.created_at.desc()).limit(limit).all()

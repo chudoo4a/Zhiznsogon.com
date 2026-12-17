@@ -30,6 +30,10 @@ export async function apiFetch<T>(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401) {
+      setAuthToken(null);
+      throw new Error("UNAUTHORIZED");
+    }
     const msg = (data && data.error && data.error.message) || res.statusText || "Request failed";
     throw new Error(msg);
   }

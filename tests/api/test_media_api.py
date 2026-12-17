@@ -312,8 +312,10 @@ def test_list_trip_media_and_ownership(client, register_user, upload_dir):
     assert {m["file_name"] for m in media} == {"first.jpg", "second.jpg"}
     assert all(m["coordinate_lat"] is not None for m in media)
 
-    # Чужой пользователь не видит галерею поездки
-    assert client.get(f"/trips/{trip_id}/media", headers=other_headers).status_code == 403
+    # Чужой авторизованный пользователь может просматривать галерею поездки (read-only)
+    resp_other = client.get(f"/trips/{trip_id}/media", headers=other_headers)
+    assert resp_other.status_code == 200
+    assert resp_other.json()["success"] is True
     # Без токена — 401
     assert client.get(f"/trips/{trip_id}/media").status_code == 401
     # Несуществующая поездка — 404
