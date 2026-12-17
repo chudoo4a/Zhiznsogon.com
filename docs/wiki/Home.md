@@ -21,3 +21,6 @@
 - [[Architecture]]
 - [[Key-Decisions]]
 - [[Runbook-and-Testing]]
+
+## Дополнительно
+- [Role-Model](./Role-Model.md)
