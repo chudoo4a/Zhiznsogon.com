@@ -49,7 +49,7 @@ def test_upload_media_file_with_trip_and_coordinates(client, register_user, uplo
     resp = client.post(
         "/media/upload",
         headers=headers,
-        files={"file": ("../../my photo.jpg", b"fake-jpeg-bytes", "image/jpeg")},
+        files={"file": ("../../my photo.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 20, "image/jpeg")},
         data={
             "trip_id": trip_id,
             "lat": "55.7558",
@@ -75,7 +75,7 @@ def test_upload_media_file_with_trip_and_coordinates(client, register_user, uplo
     stored = resolve_stored_path(media["file_path"])
     assert stored is not None and stored.is_file()
     assert stored.parent == upload_dir.resolve()
-    assert stored.read_bytes() == b"fake-jpeg-bytes"
+    assert stored.read_bytes() == b"\xff\xd8\xff\xe0" + b"\x00" * 20
     assert stored.name.endswith("_my photo.jpg")
 
     records = get_media_by_trip(trip_id)
@@ -428,3 +428,20 @@ def test_download_metadata_only_media_file_returns_404(client, register_user, up
     resp = client.get(f"/media/{media_id}/file", headers=headers)
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "ERR_NOT_FOUND"
+
+
+def test_download_file_has_security_headers(client, register_user, upload_dir):
+    _, headers = register_user()
+    # JPEG magic bytes
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 10
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": ("test.jpg", jpeg, "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    media_id = resp.json()["media"]["id"]
+    r2 = client.get(f"/media/{media_id}/file", headers=headers)
+    assert r2.status_code == 200
+    assert r2.headers.get("X-Content-Type-Options") == "nosniff"
+    assert "Content-Disposition" in r2.headers

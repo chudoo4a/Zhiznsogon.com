@@ -552,6 +552,12 @@ async def upload_media(
         content = await file.read(limit + 1)
     finally:
         await file.close()
+    if not content:
+        raise TravelError(
+            code=ErrorCodes.UPLOAD_FAILED,
+            message="Пустой файл",
+            status=400,
+        )
     if len(content) > limit:
         raise TravelError(
             code=ErrorCodes.UPLOAD_FAILED,
