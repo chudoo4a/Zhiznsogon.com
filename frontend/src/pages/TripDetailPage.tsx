@@ -60,6 +60,7 @@ export default function TripDetailPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [bindMediaId, setBindMediaId] = useState<string | null>(null);
   const [bindBusy, setBindBusy] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   async function loadData() {
     if (!id) return;
@@ -135,11 +136,11 @@ export default function TripDetailPage() {
   }
 
   async function onDeleteMedia(mediaId: string) {
-    if (!window.confirm("Удалить фото? Файл будет перемещён в корзину на сервере.")) return;
     setError(null);
     try {
       await apiFetch(`/media/${mediaId}`, { method: "DELETE" });
       if (bindMediaId === mediaId) setBindMediaId(null);
+      setPendingDeleteId(null);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось удалить фото");
@@ -301,9 +302,23 @@ export default function TripDetailPage() {
                     Открыть файл
                   </a>
                 )}
-                <button type="button" onClick={() => void onDeleteMedia(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>
-                  Удалить
-                </button>
+                {pendingDeleteId === m.id ? (
+                  <div style={{ fontSize: 12 }}>
+                    <div style={{ marginBottom: 4 }}>Удалить фото? Файл будет в корзине на сервере.</div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button type="button" onClick={() => void onDeleteMedia(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>
+                        Да, удалить
+                      </button>
+                      <button type="button" onClick={() => setPendingDeleteId(null)} disabled={bindBusy}>
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setPendingDeleteId(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>
+                    Удалить
+                  </button>
+                )}
               </div>
             </div>
           ))}
