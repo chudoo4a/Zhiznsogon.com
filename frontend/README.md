@@ -1,6 +1,6 @@
 # Frontend (V2, Vite + React + TypeScript)
 
-Каркас миграции с Streamlit. Бэкенд: FastAPI (см. корень репозитория).
+Миграция с Streamlit на SPA. Бэкенд: FastAPI (корень репозитория).
 
 ## Запуск (dev)
 
@@ -11,14 +11,27 @@ cp .env.example .env
 npm run dev
 ```
 
-Откройте http://localhost:5173. API по умолчанию: `VITE_API_BASE_URL=http://localhost:8000` (CORS разрешён на бэкенде для localhost:5173).
+Откройте http://localhost:5173. API по умолчанию: `VITE_API_BASE_URL=http://localhost:8000` (CORS разрешён для localhost:5173).
 
-## P0 (зафиксировано в коде/плане)
+## Сборка (prod)
 
-- CORS: на бэкенде включён `CORSMiddleware` (dev: localhost:5173), настраивается через `TRAVEL_CORS_ORIGINS`.
-- Auth (MVP): токен хранится в `sessionStorage` после логина (`/auth/login`). Целевое решение см. в ревью: предпочтительно httpOnly cookie + refresh; текущий Bearer в памяти/sessionStorage — временный компромисс (риск XSS).
-- Контракты: пока используются пути без `/api/v1` как в текущем API; планируется введение версионирования (`/api/v1/...`) и полей `url`/`thumb_url` для медиа.
+```bash
+cd frontend
+npm ci
+npm run build
+```
 
-## Дальше
+Статика в `frontend/dist`. Раздача через Nginx (см. `deploy/nginx.conf.example` и `DEPLOY_P3.md`).
 
-См. план миграции в обсуждении задачи (этапы 0–7: trips, карта react-leaflet, галерея, bind mode, upload/delete).
+## Реализовано (P2/P4)
+
+- Авторизация: логин, `GET /auth/me`, выход, защищённые маршруты (токен в `sessionStorage`, MVP).
+- Поездки: список и создание, страница деталей `/trips/:id`.
+- Карта (react-leaflet): маршрут (из `route_json`), маркеры фото с координатами, превью в popup; **drag маркера** обновляет координаты (`PATCH /media/{id}`).
+- Медиа: загрузка (`POST /media/upload`), мини-галерея с превью (`thumb_url`), открытие файла, **привязка по клику на карте** (режим «Привязать на карте» → клик по карте → PATCH), отвязка, **удаление** (`DELETE /media/{id}`, файл переносится в корзину на сервере).
+- Тесты: `npm test` (Vitest) — есть тесты LoginPage, HomePage (нужен Node/npm).
+
+## Заметки
+
+- Контракты API сейчас без `/api/v1`; на бэкенде есть CORS и заголовки безопасности для файлов/thumb (см. `DEPLOY_P3.md`).
+- Дальнейшие улучшения: тосты/подтверждения, кластеры карты, E2E-тесты, выкатка по схеме A (Nginx + proxy API).

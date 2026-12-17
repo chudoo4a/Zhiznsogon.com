@@ -25,8 +25,15 @@
 - Заголовки `X-Content-Type-Options: nosniff` и `Content-Disposition` при скачивании файлов; `X-Content-Type-Options` для thumb.
 - CORS настраивается через `TRAVEL_CORS_ORIGINS`.
 
+## Чеклист выкатки (минимум)
+
+1. Бэкенд: настроить env (`TRAVEL_JWT_SECRET`, `TRAVEL_CORS_ORIGINS`, БД/пути), запустить uvicorn/gunicorn за Nginx.
+2. Фронт: `cd frontend && npm ci && npm run build`, раздать `frontend/dist` через Nginx (см. `deploy/nginx.conf.example`).
+3. Проверить: логин, список/создание поездок, детали, карта, загрузка фото, привязка/drag/отвязка, удаление, отдача thumb/file.
+4. Отключить/архивировать Streamlit после стабилизации.
+
 ## Переменные окружения (backend)
 
 - `TRAVEL_DATABASE_URL`, `TRAVEL_JWT_SECRET`, `TRAVEL_CORS_ORIGINS`, `TRAVEL_MAX_UPLOAD_BYTES`, `TRAVEL_MAX_ROUTE_FILE_BYTES` и др. (см. код).
 
-Остальное (полноценный WAF/rate limit infra, централизованный лог-стек, миграции БД в CI) — задачи инфраструктуры/ops.
+Остальное (WAF/rate limit на edge, централизованные логи/метрики, миграции БД/хранилища в прод-процессе) — инфраструктура/ops.
