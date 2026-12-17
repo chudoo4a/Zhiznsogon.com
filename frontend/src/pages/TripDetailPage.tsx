@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 
-// Fix default marker icons in Vite
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
@@ -35,6 +34,22 @@ type MediaItem = {
 
 type RoutePoint = { lat: number; lng: number };
 
+function MapClickHandler({
+  bindMediaId,
+  onPick,
+}: {
+  bindMediaId: string | null;
+  onPick: (lat: number, lng: number) => void;
+}) {
+  useMapEvents({
+    click(e) {
+      if (!bindMediaId) return;
+      onPick(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+}
+
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [trip, setTrip] = useState<TripDetail | null>(null);
@@ -43,6 +58,8 @@ export default function TripDetailPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [bindMediaId, setBindMediaId] = useState<string | null>(null);
+  const [bindBusy, setBindBusy] = useState(false);
 
   async function loadData() {
     if (!id) return;
@@ -83,6 +100,37 @@ export default function TripDetailPage() {
     } finally {
       setUploading(false);
       e.target.value = "";
+    }
+  }
+
+  async function onPickMap(lat: number, lng: number) {
+    if (!bindMediaId) return;
+    setBindBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/media/${bindMediaId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ lat, lng }),
+      });
+      setBindMediaId(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось привязать координаты");
+    } finally {
+      setBindBusy(false);
+    }
+  }
+
+  async function onUnbind(mediaId: string) {
+    setError(null);
+    try {
+      await apiFetch(`/media/${mediaId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ clear_coordinates: true }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось отвязать");
     }
   }
 
@@ -137,12 +185,21 @@ export default function TripDetailPage() {
       <p>Формат маршрута: {trip.route_format || "—"}</p>
 
       <h3>Карта</h3>
+      {bindMediaId && (
+        <p style={{ color: "#6a1b9a", fontWeight: 600 }}>
+          Режим привязки: кликните по карте, чтобы поставить точку для выбранного фото.{" "}
+          <button type="button" onClick={() => setBindMediaId(null)} disabled={bindBusy}>
+            Отмена
+          </button>
+        </p>
+      )}
       <div style={{ height: 400, width: "100%", marginBottom: 16 }}>
         <MapContainer center={center} zoom={routePoints.length > 0 || mediaWithCoords.length > 0 ? 10 : 5} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <MapClickHandler bindMediaId={bindMediaId} onPick={onPickMap} />
           {routePoints.length > 1 && (
             <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
           )}
@@ -180,22 +237,39 @@ export default function TripDetailPage() {
       ) : (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {media.map((m) => (
-            <div key={m.id} style={{ width: 160 }}>
+            <div key={m.id} style={{ width: 200, border: "1px solid #ddd", padding: 6, borderRadius: 4 }}>
               {m.thumb_url ? (
                 <img
                   src={`${base}${m.thumb_url}`}
                   alt={m.file_name}
-                  style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 4 }}
+                  style={{ width: 188, height: 188, objectFit: "cover", borderRadius: 4 }}
                 />
               ) : (
-                <div style={{ width: 160, height: 160, background: "#eee" }} />
+                <div style={{ width: 188, height: 188, background: "#eee" }} />
               )}
-              <div style={{ fontSize: 12, wordBreak: "break-word" }}>{m.file_name}</div>
-              {m.file_url && (
-                <a href={`${base}${m.file_url}`} target="_blank" rel="noreferrer">
-                  Открыть файл
-                </a>
+              <div style={{ fontSize: 12, wordBreak: "break-word", marginTop: 4 }}>{m.file_name}</div>
+              {m.coordinate_lat != null && m.coordinate_lng != null ? (
+                <div style={{ fontSize: 11, color: "#555" }}>
+                  📍 {Number(m.coordinate_lat).toFixed(4)}, {Number(m.coordinate_lng).toFixed(4)}
+                </div>
+              ) : (
+                <div style={{ fontSize: 11, color: "#999" }}>Без координат</div>
               )}
+              <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+                <button type="button" onClick={() => setBindMediaId(m.id)} disabled={bindBusy}>
+                  Привязать на карте
+                </button>
+                {m.coordinate_lat != null && m.coordinate_lng != null && (
+                  <button type="button" onClick={() => void onUnbind(m.id)} disabled={bindBusy}>
+                    Отвязать
+                  </button>
+                )}
+                {m.file_url && (
+                  <a href={`${base}${m.file_url}`} target="_blank" rel="noreferrer">
+                    Открыть файл
+                  </a>
+                )}
+              </div>
             </div>
           ))}
         </div>
