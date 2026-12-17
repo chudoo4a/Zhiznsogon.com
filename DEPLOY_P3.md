@@ -12,13 +12,21 @@
 - Собрать фронт: `cd frontend && npm ci && npm run build` → папка `frontend/dist`.
 - Nginx:
   - `location /` → `root .../frontend/dist`, `try_files $uri $uri/ /index.html;`
-  - `location /api/` или прокси на конкретные пути (`/auth`, `/trips`, `/media`, `/routes`, `/health`) → `proxy_pass http://127.0.0.1:8000;` + заголовки `X-Forwarded-*`.
+  - Проксировать API пути (`/auth`, `/trips`, `/media`, `/routes`, `/health`, `/api/*` если появится) → `proxy_pass http://127.0.0.1:8000;` с `X-Forwarded-For/Proto/Host`.
 - Установить `TRAVEL_CORS_ORIGINS` в прод-домен(ы) если API вызывается с другого origin (в варианте A обычно не нужно).
-- Заголовки безопасности (рекомендация): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` (или по необходимости), CSP по минимуму.
-- Медиа: сейчас отдача через FastAPI (`FileResponse`) — временно ок; позже рассмотреть X-Accel-Redirect или object storage.
+- Заголовки безопасности (рекомендация, на Nginx/app): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` (или по необходимости), `Referrer-Policy`, CSP по минимуму. В API уже добавлен `X-Content-Type-Options` для отдачи файлов/thumb.
+- Медиа: сейчас отдача через FastAPI (`FileResponse`). Временно ок; при росте — X-Accel-Redirect или object storage.
+- Rate limit: рекомендован на Nginx (или отдельном слое) для `/auth/*` и `/media/upload`.
+- Логи: сейчас файлы в `logs/` + stdout; в проде — ротация и централизованный сбор, healthchecks (`/health`).
+
+## Реализовано в коде (P3-частично)
+
+- Валидация magic bytes для изображений при загрузке (JPEG/PNG/GIF/WebP).
+- Заголовки `X-Content-Type-Options: nosniff` и `Content-Disposition` при скачивании файлов; `X-Content-Type-Options` для thumb.
+- CORS настраивается через `TRAVEL_CORS_ORIGINS`.
 
 ## Переменные окружения (backend)
 
-- `TRAVEL_DATABASE_URL` (опц.), `TRAVEL_JWT_SECRET`, `TRAVEL_CORS_ORIGINS`, лимиты загрузки и т.д. (см. код).
+- `TRAVEL_DATABASE_URL`, `TRAVEL_JWT_SECRET`, `TRAVEL_CORS_ORIGINS`, `TRAVEL_MAX_UPLOAD_BYTES`, `TRAVEL_MAX_ROUTE_FILE_BYTES` и др. (см. код).
 
-Это черновик; детали уточнять под сервер/CI.
+Остальное (полноценный WAF/rate limit infra, централизованный лог-стек, миграции БД в CI) — задачи инфраструктуры/ops.

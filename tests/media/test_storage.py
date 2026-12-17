@@ -12,6 +12,7 @@ from media.storage import (
     resolve_stored_path,
     sanitize_filename,
     save_upload,
+    validate_image_magic_bytes,
     validate_media_type,
 )
 
@@ -125,3 +126,12 @@ def test_validate_media_type():
     assert validate_media_type("gopro") == "gopro"
     with pytest.raises(MediaError):
         validate_media_type("exe")
+
+
+def test_validate_image_magic_bytes():
+    # JPEG magic
+    validate_image_magic_bytes(b"\xff\xd8\xff\xe0rest")
+    # PNG magic
+    validate_image_magic_bytes(b"\x89PNG\r\n\x1a\nrest")
+    with pytest.raises(MediaError):
+        validate_image_magic_bytes(b"notanimage")

@@ -67,6 +67,7 @@ from media.storage import (
     resolve_stored_path,
     sanitize_filename,
     save_upload,
+    validate_image_magic_bytes,
     validate_media_type,
 )
 from media.thumbnails import make_thumbnail_bytes
@@ -559,8 +560,8 @@ async def upload_media(
             metadata={"limit": limit},
         )
 
-    # Geotags/capture time are read from metadata when not supplied by the client.
     if resolved_media_type == "photo":
+        validate_image_magic_bytes(content)
         exif = extract_exif_metadata(content)
         if lat is None:
             lat = exif.get("lat")
@@ -625,7 +626,14 @@ async def download_media_file(
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    return FileResponse(path, media_type=media_type)
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'inline; filename="{media.file_name.replace(chr(34), "_")}"',
+        },
+    )
 
 
 @app.get("/media/{media_id}/thumb")
@@ -651,7 +659,14 @@ async def download_media_thumb(
     thumb = make_thumbnail_bytes(data, max_size=320, quality=75)
     if thumb is None:
         raise NotFoundError("MediaThumb", media_id)
-    return Response(content=thumb, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=60"})
+    return Response(
+        content=thumb,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.patch("/media/{media_id}", response_model=MediaResponse)
