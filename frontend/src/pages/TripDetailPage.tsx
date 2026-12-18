@@ -61,11 +61,14 @@ function MapClickHandler({
   return null;
 }
 
-function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
+function MapController({ center, zoom, fitKey }: { center: [number, number]; zoom: number; fitKey: string }) {
   const map = useMap();
+  const lastKeyRef = useRef<string>("");
   useEffect(() => {
+    if (!fitKey || fitKey === lastKeyRef.current) return;
+    lastKeyRef.current = fitKey;
     map.setView(center, zoom);
-  }, [map, center[0], center[1], zoom]);
+  }, [fitKey, map, center, zoom]);
   return null;
 }
 
@@ -101,6 +104,7 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 type MapViewProps = {
   center: [number, number];
   zoom: number;
+  fitKey: string;
   bindMediaId: string | null;
   onPickMap: (lat: number, lng: number) => void;
   isDrawingRoute?: boolean;
@@ -119,7 +123,7 @@ type MapViewProps = {
 };
 
 function MapView(props: MapViewProps) {
-  const { center, zoom: propZoom, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true } = props;
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
@@ -146,7 +150,7 @@ function MapView(props: MapViewProps) {
   const iconSize = Math.max(18, Math.min(48, zoom * 4));
   return (
     <>
-      <MapController center={center} zoom={propZoom} />
+      <MapController center={center} zoom={propZoom} fitKey={fitKey} />
       <MapClickHandler bindMediaId={canEdit ? bindMediaId : null} onPick={onPickMap} isDrawingRoute={canEdit && !!isDrawingRoute} onAddDrawPoint={onAddDrawPoint} />
       {drawnPoints.length > 1 && (
         <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
@@ -357,6 +361,13 @@ export default function TripDetailPage() {
     // Leaflet needs invalidateSize when container changes
     window.dispatchEvent(new Event("resize"));
   }, [mapBox.w, mapBox.h]);
+
+  useEffect(() => {
+    if (!mapExpanded) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMapExpanded(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mapExpanded]);
 
   useEffect(() => {
     function onMove(e: MouseEvent) {
@@ -794,6 +805,7 @@ export default function TripDetailPage() {
             <MapView
               center={center}
               zoom={mapZoom}
+              fitKey={String(id ?? "")}
               bindMediaId={bindMediaId}
               onPickMap={onPickMap}
               isDrawingRoute={isDrawingRoute}

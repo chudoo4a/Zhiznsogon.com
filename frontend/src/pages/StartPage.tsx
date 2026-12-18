@@ -176,6 +176,13 @@ export default function StartPage() {
   }, [eventQuery, loadEvents]);
 
   useEffect(() => {
+    if (!mapExpanded) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMapExpanded(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mapExpanded]);
+
+  useEffect(() => {
     const el = chatBoxRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [chatMessages.length]);
@@ -287,9 +294,15 @@ export default function StartPage() {
               >
                 Развернуть
               </button>
-              <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
-                {renderMapLayers()}
-              </MapContainer>
+              {!mapExpanded ? (
+                <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
+                  {renderMapLayers()}
+                </MapContainer>
+              ) : (
+                <Box sx={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "text.secondary", border: "1px dashed #9bbad1", borderRadius: 1 }}>
+                  Карта открыта в полноэкранном режиме
+                </Box>
+              )}
             </Box>
           )}
         </Paper>
@@ -328,7 +341,10 @@ export default function StartPage() {
       </Box>
 
       <Paper sx={{ p: 2, mt: 2 }}>
-        <Typography variant="h6" gutterBottom>Общий чат</Typography>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1 }}>
+          <Typography variant="h6">Общий чат</Typography>
+          <Button size="small" onClick={() => void loadGeneralChat()} disabled={chatSending}>Обновить</Button>
+        </Box>
         {chatError && <Typography color="error" variant="body2" sx={{ mb: 1 }}>{chatError}</Typography>}
         <Box ref={chatBoxRef} sx={{ height: 220, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1, p: 1, bgcolor: "#E5F0FA" }}>
           {chatMessages.length === 0 ? (
@@ -358,7 +374,7 @@ export default function StartPage() {
       </Paper>
 
       {mapExpanded && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 2000, display: "flex", flexDirection: "column" }}>
+        <div role="dialog" aria-modal="true" aria-label="Карта во весь экран" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 2000, display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", color: "#fff" }}>
             <div style={{ fontWeight: 600 }}>Карта профилей и прогулок</div>
             <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", color: "#000" }}>

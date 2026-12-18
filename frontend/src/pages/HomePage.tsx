@@ -148,6 +148,7 @@ export default function HomePage() {
       navigate(`/trips/${t.id}`);
       return;
     }
+    selectedTripIdRef.current = t.id;
     setSelectedTripId(t.id);
     setSelectedRoutePoints([]);
     setSelectedTripMedia([]);
@@ -156,18 +157,23 @@ export default function HomePage() {
         apiFetch<{ trip: { route_json: string } }>(`/trips/${t.id}`),
         apiFetch<{ media: MediaItem[] }>(`/trips/${t.id}/media`),
       ]);
+      if (selectedTripIdRef.current !== t.id) return;
       const parsed = JSON.parse(tripData.trip.route_json || "[]");
       if (Array.isArray(parsed)) {
         const pts = parsed
           .map((p: { lat?: number; lng?: number }) => ({ lat: Number(p.lat), lng: Number(p.lng) }))
           .filter((p: { lat: number; lng: number }) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
         setSelectedRoutePoints(pts);
+      } else {
+        setSelectedRoutePoints([]);
       }
       const mediaList = (mediaData.media || []).filter(
         (m) => m.coordinate_lat != null && m.coordinate_lng != null
       );
+      if (selectedTripIdRef.current !== t.id) return;
       setSelectedTripMedia(mediaList);
     } catch {
+      if (selectedTripIdRef.current !== t.id) return;
       setSelectedRoutePoints([]);
       setSelectedTripMedia([]);
     }
