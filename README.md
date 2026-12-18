@@ -46,9 +46,14 @@
 
 ```text
 api/                 # FastAPI приложение, схемы, HTTP endpoints
+  routers/           # модульные роутеры (ratings, chat, ...)
+  deps.py            # auth/dependencies
+  helpers.py         # общие API helpers
 core/                # бизнес-логика/инфраструктура (auth, db, routes, media)
+  services/          # service layer (ratings/chat/...) для модульного монолита
 frontend/            # React + Vite клиент
   src/components/map # общие map-компоненты (BaseMapLayers)
+  src/components/trip# компоненты поездки (TripRating, TripChatPanel)
   src/utils          # geo/route утилиты
 tests/               # pytest (api/core/db/media/routes/integration/...)
 docs/wiki/           # wiki-документация в репозитории

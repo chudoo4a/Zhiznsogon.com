@@ -169,6 +169,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Routers (modular monolith)
+from api.routers.ratings import router as ratings_router
+from api.routers.chat import router as chat_router
+app.include_router(ratings_router)
+app.include_router(chat_router)
+
+
 # CORS for Vite dev server (and optional prod origins via env)
 _cors_origins_env = os.getenv("TRAVEL_CORS_ORIGINS", "")
 _cors_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()]
@@ -267,27 +274,7 @@ async def general_exception_handler(request: Request, exc: Exception):
     )
 
 
-# ============ Auth dependency ============
-
-_bearer_scheme = HTTPBearer(auto_error=False)
-
-
-async def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
-) -> UserModel:
-    """Resolve the authenticated user from the Bearer JWT token.
-
-    Declared ``async`` on purpose: sync dependencies run in a worker
-    thread, where the thread-local ``scoped_session`` would not be closed
-    by the request middleware and would leak connection-pool slots.
-    """
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        raise UnauthorizedError("Требуется авторизация")
-    payload = decode_access_token(credentials.credentials)
-    user = get_user_by_id(payload["sub"])
-    if user is None:
-        raise UnauthorizedError("Пользователь не найден")
-    return user
+from api.deps import get_current_user
 
 
 # ============ Serialization helpers ============
@@ -457,13 +444,6 @@ async def list_user_locations(current_user: UserModel = Depends(get_current_user
             "is_me": u.id == current_user.id,
         })
     return {"success": True, "users": items}
-
-def _resolve_user_names(user_ids: set[str]) -> dict[str, str]:
-    if not user_ids:
-        return {}
-    users = get_session().query(UserModel).filter(UserModel.id.in_(list(user_ids))).all()
-    return {u.id: (u.display_name or u.username) for u in users}
-
 
 @app.get("/map/trips")
 async def list_map_trips(limit: int = 100, current_user: UserModel = Depends(get_current_user)) -> dict:
@@ -654,22 +634,6 @@ async def list_trips(
     }
 
 
-@app.get("/trips/top")
-async def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user)) -> dict:
-    """List top rated trips."""
-    items = list_top_trips(limit=limit)
-    # attach owner names
-    user_cache = {}
-    for it in items:
-        uid = it["user_id"]
-        if uid not in user_cache:
-            u = get_user_by_id(uid)
-            user_cache[uid] = (u.display_name or u.username) if u else "Пользователь"
-        it["owner_name"] = user_cache[uid]
-        it["is_owner"] = uid == current_user.id
-    return {"success": True, "trips": items}
-
-
 @app.get("/trips/{trip_id}", response_model=TripResponse)
 async def get_trip(
     trip_id: str,
@@ -684,37 +648,6 @@ async def get_trip(
     owner = get_user_by_id(trip.user_id)
     data["owner_name"] = (owner.display_name or owner.username) if owner else None
     return {"success": True, "trip": data}
-
-
-@app.get("/trips/{trip_id}/rating")
-async def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user)) -> dict:
-    trip = get_trip_by_id(trip_id)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    summary = get_trip_rating_summary(trip_id, user_id=current_user.id)
-    return {"success": True, **summary}
-
-
-class TripRatingRequest(StrictModel):
-    rating: float
-
-    @field_validator("rating")
-    @classmethod
-    def validate_rating(cls, v: float) -> float:
-        allowed = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
-        if v not in allowed:
-            raise ValueError("Рейтинг должен быть от 1 до 5 с шагом 0.5")
-        return v
-
-
-@app.post("/trips/{trip_id}/rating")
-async def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user)) -> dict:
-    trip = get_trip_by_id(trip_id)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    upsert_trip_rating(trip_id=trip_id, user_id=current_user.id, rating=float(payload.rating))
-    summary = get_trip_rating_summary(trip_id, user_id=current_user.id)
-    return {"success": True, **summary}
 
 
 @app.put("/trips/{trip_id}", response_model=TripResponse)
@@ -773,46 +706,6 @@ async def update_trip_endpoint(
     except Exception:
         pass
     return {"success": True, "trip": _trip_detail_dict(updated)}
-
-
-@app.get("/chat/general", response_model=GeneralChatListResponse)
-async def list_general_chat(
-    limit: int = 100,
-    current_user: UserModel = Depends(get_current_user),
-) -> dict:
-    msgs = list_general_chat_messages(limit=limit)
-    authors = _resolve_user_names({m.user_id for m in msgs})
-    result = []
-    for m in msgs:
-        result.append({
-            "id": m.id,
-            "user_id": m.user_id,
-            "text": m.text,
-            "created_at": m.created_at,
-            "author_name": authors.get(m.user_id, "Пользователь"),
-        })
-    return {"success": True, "messages": result}
-
-
-@app.post("/chat/general", response_model=GeneralChatListResponse)
-async def post_general_chat(
-    payload: TripChatMessageCreate,
-    current_user: UserModel = Depends(get_current_user),
-) -> dict:
-    # TODO(role-model): restrict/allow by role (guest/user/admin) when RBAC is added
-    create_general_chat_message(user_id=current_user.id, text=payload.text)
-    msgs = list_general_chat_messages()
-    authors = _resolve_user_names({m.user_id for m in msgs})
-    result = []
-    for m in msgs:
-        result.append({
-            "id": m.id,
-            "user_id": m.user_id,
-            "text": m.text,
-            "created_at": m.created_at,
-            "author_name": authors.get(m.user_id, "Пользователь"),
-        })
-    return {"success": True, "messages": result}
 
 
 @app.get("/events/trips")

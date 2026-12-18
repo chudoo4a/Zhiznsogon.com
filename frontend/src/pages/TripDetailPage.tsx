@@ -281,22 +281,14 @@ export default function TripDetailPage() {
   const [bindBusy, setBindBusy] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
-  const [chatMessages, setChatMessages] = useState<Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}>>([]);
-  const [chatText, setChatText] = useState("");
-  const [chatError, setChatError] = useState<string | null>(null);
-  const [chatSending, setChatSending] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [showEmoji, setShowEmoji] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [isDrawingRoute, setIsDrawingRoute] = useState(false);
   const [drawnPoints, setDrawnPoints] = useState<RoutePoint[]>([]);
-  const travelEmojis = ["✈️","🌍","🗺️","🧳","🏔️","🏕️","⛺","🚗","🚲","🛶","🚀","📸","🌴","🔥","🤪","😂","🎉","🦄","🍻","🥾","🧭","🌊","🏖️","🌋","🛸","💀","🤡"];
-  const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const currentIdRef = useRef(id);
-  const [chatBox, setChatBox] = useState({ x: Math.max(16, window.innerWidth - 360), y: 120, w: 320, h: 400 });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
-  const dragRef = useRef<{kind:'chat'|'map'; mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
+  const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
 
   async function loadData(opts?: { silent?: boolean }) {
@@ -309,15 +301,13 @@ export default function TripDetailPage() {
       setLastRouteInfo(null);
     }
     try {
-      const [t, m, c] = await Promise.all([
+      const [t, m] = await Promise.all([
         apiFetch<{ trip: TripDetail }>(`/trips/${loadId}`),
         apiFetch<{ media: MediaItem[] }>(`/trips/${loadId}/media`),
-        apiFetch<{ messages: Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}> }>(`/trips/${loadId}/chat`),
       ]);
       if (currentIdRef.current !== loadId) return;
       setTrip(t.trip);
       setMedia(m.media || []);
-      setChatMessages(c.messages || []);
     } catch (e) {
       if (currentIdRef.current !== loadId) return;
       if (!silent) setError(e instanceof Error ? e.message : "Ошибка загрузки");
@@ -336,11 +326,6 @@ export default function TripDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  useEffect(() => {
-    if (chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-    }
-  }, [chatMessages]);
 
   useEffect(() => {
     // Leaflet needs invalidateSize when container changes
@@ -360,15 +345,9 @@ export default function TripDetailPage() {
       if (!d) return;
       const dx = e.clientX - d.sx;
       const dy = e.clientY - d.sy;
-      if (d.kind === "chat") {
-        setChatBox((b) => d.mode === "move"
-          ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
-          : { ...b, w: Math.max(260, d.start.w + dx), h: Math.max(220, d.start.h + dy) });
-      } else {
-        setMapBox((b) => d.mode === "move"
-          ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
-          : { ...b, w: Math.max(320, d.start.w + dx), h: Math.max(260, d.start.h + dy) });
-      }
+      setMapBox((b) => d.mode === "move"
+        ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
+        : { ...b, w: Math.max(320, d.start.w + dx), h: Math.max(260, d.start.h + dy) });
     }
     function onUp() { dragRef.current = null; }
     window.addEventListener("mousemove", onMove);
@@ -481,27 +460,6 @@ export default function TripDetailPage() {
       await loadData({ silent: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Не удалось отвязать");
-    }
-  }
-
-  async function onSendChat() {
-    if (!id || !chatText.trim() || chatSending) return;
-    const sendId = id;
-    setChatError(null);
-    setChatSending(true);
-    try {
-      const res = await apiFetch<{ messages: Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}> }>(`/trips/${sendId}/chat`, {
-        method: "POST",
-        body: JSON.stringify({ text: chatText.trim() }),
-      });
-      if (currentIdRef.current !== sendId) return;
-      setChatMessages(res.messages || []);
-      setChatText("");
-    } catch (err) {
-      if (currentIdRef.current !== sendId) return;
-      setChatError(err instanceof Error ? err.message : "Ошибка отправки");
-    } finally {
-      if (currentIdRef.current === sendId) setChatSending(false);
     }
   }
 
@@ -953,61 +911,7 @@ export default function TripDetailPage() {
           })}
         </div>
       )}
-      <div style={{ position: "fixed", left: chatBox.x, top: chatBox.y, width: chatBox.w, height: chatBox.h, border: "1px solid #9bbad1", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#E5F0FA", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 1000 }}>
-        <div
-          style={{ fontWeight: 600, marginBottom: 8, cursor: "move", userSelect: "none" }}
-          onMouseDown={(e) => { dragRef.current = { kind: "chat", mode: "move", sx: e.clientX, sy: e.clientY, start: { ...chatBox } }; }}
-        >
-          Чат поездки <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>
-        </div>
-        {chatError && <div style={{ color: "crimson", fontSize: 12, marginBottom: 4 }}>{chatError}</div>}
-        <div ref={chatScrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #b7d2e5", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
-          {chatMessages.length === 0 ? (
-            <div style={{ color: "#666" }}>Пока нет сообщений</div>
-          ) : (
-            chatMessages.map((m) => (
-              <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: "1px solid #b7d2e5" }}>
-                <div style={{ fontWeight: 600, fontSize: 12, color: "#6a1b9a" }}>{m.author_name || "Пользователь"}</div>
-                <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</div>
-              </div>
-            ))
-          )}
-        </div>
-        {isOwner && showEmoji && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6, padding: 6, border: "1px solid #b7d2e5", borderRadius: 8, background: "#E5F0FA", maxHeight: 120, overflowY: "auto" }}>
-            {travelEmojis.map((em) => (
-              <button key={em} type="button" onClick={() => { setChatText((t) => t + em); setShowEmoji(false); }} style={{ fontSize: 18, border: "none", background: "transparent", cursor: "pointer", padding: 2 }}>
-                {em}
-              </button>
-            ))}
-          </div>
-        )}
-        {isOwner ? (
-          <div style={{ display: "flex", gap: 6, minWidth: 0 }}>
-            <button type="button" onClick={() => setShowEmoji((v) => !v)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0 }} title="Эмодзи">
-              😊
-            </button>
-            <input
-              type="text"
-              placeholder="Сообщение..."
-              value={chatText}
-              onChange={(e) => setChatText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void onSendChat(); }}
-              style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 6, border: "1px solid #9bbad1" }}
-            />
-            <button type="button" onClick={() => void onSendChat()} disabled={!chatText.trim() || chatSending} title="Отправить (Enter)" style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0, fontSize: 18, lineHeight: 1 }}>
-              ↵
-            </button>
-          </div>
-        ) : (
-          <div style={{ fontSize: 12, color: "#666" }}>Только автор поездки может писать в чат.</div>
-        )}
-        <div
-          style={{ position: "absolute", right: 4, bottom: 4, width: 14, height: 14, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #999 50%)", borderRadius: 2 }}
-          onMouseDown={(e) => { e.stopPropagation(); dragRef.current = { kind: "chat", mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...chatBox } }; }}
-          title="Растянуть"
-        />
-      </div>
+      {id && <TripChatPanel tripId={id} canPost={isOwner} />}
       {mapExpanded && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setMapExpanded(false)}>
           <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>

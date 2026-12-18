@@ -9,8 +9,12 @@
 ## Backend
 
 ### Слои
-- `api/main.py` — HTTP endpoints, auth dependency, сборка ответов.
+- `api/main.py` — app composition, middleware, общие endpoints.
+- `api/routers/*` — модульные роутеры по доменам (`ratings`, `chat`; далее trips/media/events).
+- `api/deps.py` — auth dependencies.
+- `api/helpers.py` — общие helper-функции API.
 - `api/schemas.py` — Pydantic-схемы запросов/ответов.
+- `core/services/*` — service layer (тонкая доменная оркестрация, точка роста перед выделением сервисов).
 - `core/database.py` — SQLAlchemy модели, инициализация БД, CRUD/запросы.
 - `core/auth.py` — JWT/пароли/токены.
 - `core/routes/*` — парсинг маршрутов (GPX/KML/TCX).
@@ -59,7 +63,7 @@
 - `utils/routeEditor.ts` — чистая логика редактирования маршрута.
 
 ## Известные технические долги
-- `TripDetailPage.tsx` перегружен ответственностями (кандидат на разбиение на компоненты/хуки).
+- `TripDetailPage.tsx` ещё перегружен (рейтинг/чат вынесены, но карта/медиа/route-editor остаются крупным блоком).
 - Часть API-логики использует прямые session/query в handlers (нужна унификация слоя доступа).
 - Нет полноценной RBAC/visibility policy (см. Role Model).
 - DDL-инициализация через raw SQL (`ensure_db_schema`) без версионированных миграций.
