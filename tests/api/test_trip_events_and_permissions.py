@@ -168,3 +168,27 @@ def test_top_trips_endpoint(client, register_user):
     assert len(trips) >= 2
     assert trips[0]["id"] == t1
     assert trips[0]["ratings_count"] == 2
+
+def test_map_trips_endpoint(client, register_user):
+    _, headers = register_user("mapu")
+    client.post("/trips", headers=headers, json={"name": "Map trip", "route_points": [{"lat": 55.75, "lng": 37.61}]})
+    r = client.get("/map/trips?limit=10", headers=headers)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["success"] is True
+    assert any(t["name"] == "Map trip" for t in data["trips"])
+    trip = next(t for t in data["trips"] if t["name"] == "Map trip")
+    assert "route_points" in trip
+    assert trip["is_owner"] is True
+
+
+def test_users_locations_requires_auth_and_returns_shape(client, register_user):
+    r = client.get("/users/locations")
+    assert r.status_code in (401, 403)
+
+    _, headers = register_user("locu")
+    r2 = client.get("/users/locations", headers=headers)
+    assert r2.status_code == 200
+    body = r2.json()
+    assert body["success"] is True
+    assert "users" in body
