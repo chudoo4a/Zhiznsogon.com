@@ -172,8 +172,10 @@ app = FastAPI(
 # Routers (modular monolith)
 from api.routers.ratings import router as ratings_router
 from api.routers.chat import router as chat_router
+from api.routers.events import router as events_router
 app.include_router(ratings_router)
 app.include_router(chat_router)
+app.include_router(events_router)
 
 
 # CORS for Vite dev server (and optional prod origins via env)
@@ -706,64 +708,6 @@ async def update_trip_endpoint(
     except Exception:
         pass
     return {"success": True, "trip": _trip_detail_dict(updated)}
-
-
-@app.get("/events/trips")
-async def get_trip_events(
-    q: str | None = None,
-    limit: int = 50,
-    current_user: UserModel = Depends(get_current_user),
-) -> dict:
-    """List trip activity events (creation/updates), collapsing bursts."""
-    raw = list_trip_events(limit=max(limit, 50), q=q)
-    # collapse same user+trip+type within 15 minutes
-    collapsed = []
-    window_sec = 15 * 60
-    for e in raw:
-        if collapsed:
-            last, count = collapsed[-1]
-            same = (
-                last.user_id == e.user_id
-                and last.trip_id == e.trip_id
-                and last.event_type == e.event_type
-                and last.created_at is not None
-                and e.created_at is not None
-                and abs((last.created_at - e.created_at).total_seconds()) <= window_sec
-            )
-            if same:
-                collapsed[-1] = (last, count + 1)
-                continue
-        collapsed.append((e, 1))
-
-    user_cache: dict[str, str] = {}
-    items = []
-    for e, count in collapsed[:limit]:
-        uid = e.user_id
-        if uid not in user_cache:
-            u = get_user_by_id(uid)
-            user_cache[uid] = (u.display_name or u.username) if u else "Пользователь"
-        msg = e.message or ""
-        if count > 1:
-            if e.event_type == "media_added":
-                msg = f"добавил(а) новые фото в «{e.trip_name}» ({count} обновления) — зацените! 📸"
-            elif e.event_type == "updated":
-                msg = f"обновил(а) поездку «{e.trip_name}» несколько раз ({count}) — там явно что-то интересное! ✨"
-            elif e.event_type == "created":
-                msg = f"добавил(а) новую поездку «{e.trip_name}»!"
-            else:
-                msg = (msg or f"обновил(а) «{e.trip_name}»") + f" (x{count})"
-        items.append({
-            "id": e.id,
-            "trip_id": e.trip_id,
-            "user_id": e.user_id,
-            "user_name": user_cache[uid],
-            "event_type": e.event_type,
-            "trip_name": e.trip_name,
-            "message": msg,
-            "created_at": e.created_at.isoformat() if e.created_at else None,
-            "is_mine": uid == current_user.id,
-        })
-    return {"success": True, "events": items}
 
 
 # ============ ROUTE PARSING ROUTES ============
