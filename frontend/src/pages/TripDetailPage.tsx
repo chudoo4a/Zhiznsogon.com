@@ -285,9 +285,6 @@ export default function TripDetailPage() {
   const [chatText, setChatText] = useState("");
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatSending, setChatSending] = useState(false);
-  const [ratingSummary, setRatingSummary] = useState<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>({avg_rating:null, ratings_count:0, my_rating:null});
-  const [ratingHover, setRatingHover] = useState<number | null>(null);
-  const [ratingBusy, setRatingBusy] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -301,16 +298,6 @@ export default function TripDetailPage() {
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{kind:'chat'|'map'; mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
-
-  async function loadRatingSummary() {
-    if (!id) return;
-    try {
-      const r = await apiFetch<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>(`/trips/${id}/rating`);
-      setRatingSummary({ avg_rating: r.avg_rating ?? null, ratings_count: r.ratings_count ?? 0, my_rating: r.my_rating ?? null });
-    } catch {
-      // ignore
-    }
-  }
 
   async function loadData(opts?: { silent?: boolean }) {
     if (!id) return;
@@ -332,7 +319,6 @@ export default function TripDetailPage() {
       setTrip(t.trip);
       setMedia(m.media || []);
       setChatMessages(c.messages || []);
-      void loadRatingSummary();
     } catch (e) {
       if (currentIdRef.current !== loadId) return;
       if (!silent) setError(e instanceof Error ? e.message : "Ошибка загрузки");
@@ -696,48 +682,7 @@ export default function TripDetailPage() {
       <p>
         <Link to={backTo}>{backLabel}</Link>
       </p>
-      <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 2 }} onMouseLeave={() => setRatingHover(null)}>
-          {[1,2,3,4,5].map((star) => {
-            const shown = ratingHover ?? ratingSummary.my_rating ?? ratingSummary.avg_rating ?? 0;
-            const fill = Math.max(0, Math.min(1, shown - (star - 1))); // 0..1
-            const canRate = !ratingBusy;
-            return (
-              <div key={star} style={{ position: "relative", width: 28, height: 28, cursor: canRate ? "pointer" : "default" }}
-                onMouseMove={(e) => {
-                  if (!canRate) return;
-                  const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-                  const half = (e.clientX - rect.left) < rect.width / 2 ? 0.5 : 1;
-                  setRatingHover(star - 1 + half);
-                }}
-                onClick={async (e) => {
-                  if (!canRate || !id) return;
-                  const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-                  const half = (e.clientX - rect.left) < rect.width / 2 ? 0.5 : 1;
-                  const value = star - 1 + half;
-                  setRatingBusy(true);
-                  try {
-                    const r = await apiFetch<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>(`/trips/${id}/rating`, { method: "POST", body: JSON.stringify({ rating: value }) });
-                    setRatingSummary({ avg_rating: r.avg_rating ?? null, ratings_count: r.ratings_count ?? 0, my_rating: r.my_rating ?? null });
-                  } catch (err) {
-                    setActionError(err instanceof Error ? err.message : "Не удалось сохранить оценку");
-                  } finally {
-                    setRatingBusy(false);
-                  }
-                }}
-                title={canRate ? `Оценить: ${star}` : (ratingSummary.my_rating != null ? `Ваша оценка: ${ratingSummary.my_rating}` : "Рейтинг поездки")}
-              >
-                <span style={{ position: "absolute", inset: 0, fontSize: 28, lineHeight: "28px", color: "#c7d7e5" }}>★</span>
-                <span style={{ position: "absolute", inset: 0, fontSize: 28, lineHeight: "28px", color: "#f5b301", width: `${fill * 100}%`, overflow: "hidden" }}>★</span>
-              </div>
-            );
-          })}
-        </div>
-        <span style={{ fontSize: 13, color: "#333" }}>
-          {ratingSummary.avg_rating != null ? `Рейтинг: ${ratingSummary.avg_rating.toFixed(1)} (${ratingSummary.ratings_count})` : "Нет оценок"}
-          {ratingSummary.my_rating != null ? ` • ваша оценка: ${ratingSummary.my_rating} (можно изменить)` : " • выберите оценку"}
-        </span>
-      </div>
+      {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} />}
       {editingName && isOwner ? (
         <input
           autoFocus
