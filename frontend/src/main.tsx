@@ -10,6 +10,14 @@ import "./index.css";
 const theme = createTheme({
   palette: {
     primary: { main: "#6a1b9a" },
+    background: { default: "#E5F0FA", paper: "#E5F0FA" },
+  },
+  components: {
+    MuiPaper: {
+      styleOverrides: {
+        root: { backgroundImage: "none", border: "1px solid #9bbad1" },
+      },
+    },
   },
 });
 

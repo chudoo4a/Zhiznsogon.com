@@ -1,33 +1,60 @@
-# Runbook (локальный запуск)
+# Runbook
 
-## Backend
-Из корня проекта:
+## Локальный запуск
 
+### Backend
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 python3 -m uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Полезные скрипты (если используются в окружении):
-- `scripts/restart_backend.sh`
+Проверка: `http://localhost:8000/health`
 
-Логи (локально): `/tmp/backend_v2.log` (в текущей среде).
-
-## Frontend
+### Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Обычно: http://localhost:5173
+UI: `http://localhost:5173`
 
-## Проверки
+## Перезапуск backend (скрипт)
 ```bash
-pytest -q tests/api
-pytest -q
-cd frontend && npm test -- --run
+bash scripts/restart_backend.sh
 ```
 
-## Примечания
-- Не коммитить `.env`, локальные БД, `uploads/`, `logs/`, `frontend/node_modules/`.
-- Для изображений/аватаров используются защищённые URL; в UI токен может передаваться query-параметром где это необходимо.
+Лог по умолчанию: `/tmp/backend_v2.log`
+
+## Проверки
+
+### API тесты
+```bash
+pytest -q
+```
+
+### Frontend тесты
+```bash
+cd frontend
+npm test -- --run
+```
+
+## Типичные проблемы
+
+### `GET /chat/general` / новые эндпоинты возвращают 404
+- Запущен старый backend-процесс. Перезапустить backend после изменений.
+
+### Ошибки 401 после действий
+- Токен истёк/невалиден. Перелогиниться.
+
+### Маршрут/фото не отображаются
+- Проверить, что маршрут сохранён (`route_json`) и у фото есть координаты.
+- Для фото рядом с маршрутом включён визуальный snap к линии (координаты в БД не меняются автоматически).
+
+### Порт 8000 занят
+```bash
+ss -tlnp | grep 8000
+```
+Остановить лишний процесс и запустить backend снова.

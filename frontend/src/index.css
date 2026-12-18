@@ -5,6 +5,15 @@
 body {
   margin: 0;
   padding: 16px;
+  background: #E5F0FA;
+}
+#root {
+  background: #E5F0FA;
+  min-height: 100vh;
+}
+.MuiPaper-root {
+  background-color: #E5F0FA !important;
+  border: 1px solid #9bbad1 !important;
 }
 a { color: #6a1b9a; }
 
@@ -17,3 +26,9 @@ a { color: #6a1b9a; }
 .leaflet-control-attribution a {
   color: inherit;
 }
+
+/* Trip page: move layers control down so it doesn't overlap "Развернуть" button */
+.trip-map .leaflet-top.leaflet-right {
+  top: 44px;
+}
+

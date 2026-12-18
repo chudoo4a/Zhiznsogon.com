@@ -103,3 +103,68 @@ def test_events_visible_for_other_users(client, register_user):
     assert resp.status_code == 200
     events = resp.json()["events"]
     assert any(e["trip_name"] == "Public Feed Trip" for e in events)
+
+def test_general_chat_post_and_list(client, register_user):
+    _, headers = register_user()
+    r = client.post("/chat/general", headers=headers, json={"text": "Привет всем"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["success"] is True
+    assert any(m["text"] == "Привет всем" for m in data["messages"])
+
+    r2 = client.get("/chat/general", headers=headers)
+    assert r2.status_code == 200
+    assert any(m["text"] == "Привет всем" for m in r2.json()["messages"])
+
+def test_trip_rating_upsert_and_validation(client, register_user):
+    _, headers = register_user("rater")
+    # create a trip to rate
+    tr = client.post("/trips", headers=headers, json={"name": "Rated trip"})
+    assert tr.status_code == 200
+    trip_id = tr.json()["trip"]["id"]
+
+    # set rating
+    r = client.post(f"/trips/{trip_id}/rating", headers=headers, json={"rating": 4.5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["avg_rating"] == 4.5
+    assert body["ratings_count"] == 1
+    assert body["my_rating"] == 4.5
+
+    # update rating (upsert contract)
+    r2 = client.post(f"/trips/{trip_id}/rating", headers=headers, json={"rating": 3.0})
+    assert r2.status_code == 200
+    body2 = r2.json()
+    assert body2["avg_rating"] == 3.0
+    assert body2["ratings_count"] == 1
+    assert body2["my_rating"] == 3.0
+
+    # invalid step
+    bad = client.post(f"/trips/{trip_id}/rating", headers=headers, json={"rating": 4.2})
+    assert bad.status_code in (400, 422)
+
+    # invalid range
+    bad2 = client.post(f"/trips/{trip_id}/rating", headers=headers, json={"rating": 6})
+    assert bad2.status_code in (400, 422)
+
+    # summary endpoint
+    g = client.get(f"/trips/{trip_id}/rating", headers=headers)
+    assert g.status_code == 200
+    assert g.json()["my_rating"] == 3.0
+
+
+def test_top_trips_endpoint(client, register_user):
+    _, h1 = register_user("user1")
+    _, h2 = register_user("user2")
+    t1 = client.post("/trips", headers=h1, json={"name": "Trip A"}).json()["trip"]["id"]
+    t2 = client.post("/trips", headers=h1, json={"name": "Trip B"}).json()["trip"]["id"]
+    client.post(f"/trips/{t1}/rating", headers=h1, json={"rating": 5.0})
+    client.post(f"/trips/{t1}/rating", headers=h2, json={"rating": 4.0})
+    client.post(f"/trips/{t2}/rating", headers=h1, json={"rating": 3.0})
+
+    r = client.get("/trips/top?limit=10", headers=h1)
+    assert r.status_code == 200
+    trips = r.json()["trips"]
+    assert len(trips) >= 2
+    assert trips[0]["id"] == t1
+    assert trips[0]["ratings_count"] == 2

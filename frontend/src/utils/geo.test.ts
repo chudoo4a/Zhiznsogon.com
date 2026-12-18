@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calcRouteDistanceKm, appendPoint, updatePointAt, removeLastPoint, haversineKm } from "./geo";
+import { calcRouteDistanceKm, appendPoint, updatePointAt, removeLastPoint, haversineKm, snapToRoute } from "./geo";
 
 describe("geo utils", () => {
   it("haversineKm returns 0 for same point", () => {
@@ -41,5 +41,23 @@ describe("geo utils", () => {
     const pts = [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }];
     expect(removeLastPoint(pts)).toHaveLength(1);
     expect(removeLastPoint([])).toEqual([]);
+  });
+});
+
+
+describe("snapToRoute", () => {
+  it("snaps point near route segment", () => {
+    const route = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.01 }];
+    const p = { lat: 0.0001, lng: 0.005 }; // ~11m north of middle
+    const snapped = snapToRoute(p, route, 0.05);
+    expect(snapped.lat).toBeCloseTo(0, 4);
+    expect(snapped.lng).toBeCloseTo(0.005, 4);
+  });
+
+  it("keeps point when far from route", () => {
+    const route = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.01 }];
+    const p = { lat: 1, lng: 1 };
+    const snapped = snapToRoute(p, route, 0.05);
+    expect(snapped).toEqual(p);
   });
 });

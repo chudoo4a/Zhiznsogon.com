@@ -1,5 +1,5 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
   Box,
   Button,
@@ -14,7 +14,8 @@ import {
   Divider,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, CircleMarker, LayersControl } from "react-leaflet";
+import { MapContainer, Marker, Popup, Polyline, useMap, CircleMarker } from "react-leaflet";
+import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
@@ -47,6 +48,15 @@ type MediaItem = {
   file_url?: string | null;
 };
 
+type MapTrip = {
+  id: string;
+  name: string;
+  user_id: string;
+  owner_name: string;
+  is_owner: boolean;
+  route_points: Array<{lat:number; lng:number}>;
+};
+
 function safeMediaUrl(base: string, url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith("http")) return url;
@@ -55,6 +65,23 @@ function safeMediaUrl(base: string, url: string | null | undefined): string | nu
   return base + url + (token ? `${sep}token=${encodeURIComponent(token)}` : "");
 }
 
+
+function FitBounds({ points, fitKey }: { points: Array<[number, number]>; fitKey: string }) {
+  const map = useMap();
+  const lastKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (points.length === 0) return;
+    if (fitKey === lastKeyRef.current) return;
+    lastKeyRef.current = fitKey;
+    if (points.length === 1) {
+      map.setView(points[0], 14);
+      return;
+    }
+    const bounds = L.latLngBounds(points.map((p) => L.latLng(p[0], p[1])));
+    map.fitBounds(bounds, { padding: [40, 40] });
+  }, [fitKey, points, map]);
+  return null;
+}
 export default function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -66,6 +93,8 @@ export default function HomePage() {
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [selectedRoutePoints, setSelectedRoutePoints] = useState<Array<{lat:number;lng:number}>>([]);
   const [selectedTripMedia, setSelectedTripMedia] = useState<MediaItem[]>([]);
+  const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);
+  const [showTripsLayer, setShowTripsLayer] = useState(true);
 
   const loadTrips = useCallback(async () => {
     setLoading(true);
@@ -83,6 +112,17 @@ export default function HomePage() {
   useEffect(() => {
     void loadTrips();
   }, [loadTrips]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const data = await apiFetch<{ trips: MapTrip[] }>("/map/trips");
+        setMapTrips(data.trips || []);
+      } catch {
+        setMapTrips([]);
+      }
+    })();
+  }, []);
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -139,22 +179,6 @@ export default function HomePage() {
   const mapCenter: [number, number] = hasUserPos ? [userLat, userLng] : [55.751244, 37.618423];
   const mapZoom = hasUserPos ? 10 : 4;
 
-  function FitBounds({ points, fitKey }: { points: Array<[number, number]>; fitKey: string }) {
-    const map = useMap();
-    const lastKeyRef = useRef<string>("");
-    useEffect(() => {
-      if (points.length === 0) return;
-      if (fitKey === lastKeyRef.current) return;
-      lastKeyRef.current = fitKey;
-      if (points.length === 1) {
-        map.setView(points[0], 14);
-        return;
-      }
-      const bounds = L.latLngBounds(points.map((p) => L.latLng(p[0], p[1])));
-      map.fitBounds(bounds, { padding: [40, 40] });
-    }, [fitKey, points, map]);
-    return null;
-  }
 
   const fitPoints: Array<[number, number]> = [
     ...selectedRoutePoints.map((p) => [p.lat, p.lng] as [number, number]),
@@ -176,7 +200,11 @@ export default function HomePage() {
   }
 
   return (
-    <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 140px)", minHeight: 400 }}>
+    <Box>
+      <Box sx={{ mb: 1 }}>
+        <Button component={RouterLink} to="/" variant="text">← На стартовую</Button>
+      </Box>
+      <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 180px)", minHeight: 400 }}>
       <Paper
         elevation={1}
         sx={{
@@ -233,29 +261,39 @@ export default function HomePage() {
           </List>
         )}
       </Paper>
-      <Box sx={{ flex: 1, minWidth: 0, borderRadius: 1, overflow: "hidden", border: "1px solid", borderColor: "divider" }}>
+      <Box sx={{ flex: 1, minWidth: 0, borderRadius: 1, overflow: "hidden", border: "1px solid", borderColor: "divider", position: "relative" }}>
+        <Box sx={{ position: "absolute", top: 10, left: 56, zIndex: 1000, bgcolor: "transparent", px: 0.5, py: 0.25, borderRadius: 1 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer", color: "#000", fontWeight: 500, textShadow: "0 0 2px #fff, 0 0 2px #fff" }}>
+            <input type="checkbox" checked={showTripsLayer} onChange={(e) => setShowTripsLayer(e.target.checked)} />
+            Показывать прогулки
+          </label>
+        </Box>
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
-          <LayersControl position="topright">
-            <LayersControl.BaseLayer checked name="OpenStreetMap">
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-            </LayersControl.BaseLayer>
-            <LayersControl.BaseLayer name="Esri World Imagery (спутник)">
-              <TileLayer
-                attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
-                url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-              />
-            </LayersControl.BaseLayer>
-            <LayersControl.BaseLayer name="CyclOSM (велосипед)">
-              <TileLayer
-                attribution='&copy; <a href="https://www.cyclosm.org">CyclOSM</a> | Map data &copy; OpenStreetMap contributors'
-                url="https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
-              />
-            </LayersControl.BaseLayer>
-          </LayersControl>
+          <BaseMapLayers />
           <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
+          {showTripsLayer && mapTrips.map((t) => {
+            if (!t.route_points || t.route_points.length === 0) return null;
+            const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
+            return (
+              <Fragment key={`all-${t.id}`}>
+                {pts.length > 1 && (
+                  <Polyline
+                    positions={pts}
+                    pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", weight: 2, opacity: 0.55 }}
+                    eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
+                  />
+                )}
+                <CircleMarker
+                  center={pts[0]}
+                  radius={4}
+                  pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", fillColor: t.is_owner ? "#1976d2" : "#8e24aa", fillOpacity: 0.8 }}
+                  eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
+                >
+                  <Popup>{t.name} — {t.owner_name}</Popup>
+                </CircleMarker>
+              </Fragment>
+            );
+          })}
           {selectedRoutePoints.length > 1 && (
             <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
           )}
@@ -301,6 +339,7 @@ export default function HomePage() {
           )}
         </MapContainer>
       </Box>
+    </Box>
     </Box>
   );
 }

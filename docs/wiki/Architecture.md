@@ -1,38 +1,65 @@
 # Architecture
 
-## Общая схема
-- **Frontend (React SPA)** общается с **FastAPI** по HTTP/JSON.
-- **Backend** хранит данные в SQLite через SQLAlchemy/DDL.
-- Медиафайлы хранятся локально (uploads), метаданные — в БД.
+## Обзор
+Монолитный pre-MVP:
+- **Backend**: FastAPI (`api/main.py`) + SQLAlchemy модели/функции (`core/database.py`).
+- **Frontend**: React SPA (`frontend/src`) с роутингом и Leaflet-картами.
+- **Хранилище**: SQLite (`travel.db` по умолчанию), файлы медиа — в `uploads/`.
 
-## Backend модули
-- `api/main.py` — эндпоинты (auth, users/profile, trips, media, chat, events), проверки доступа.
-- `api/schemas.py` — контракты API.
-- `core/database.py` — модели (`User`, `Trip`, `Media`, `TripChatMessage`, `TripEvent`), init/CRUD.
-- `core/auth.py` — хеширование паролей, JWT.
-- `core/routes/*` — парсинг маршрутов.
-- `core/media/*` — хранение/обработка медиа.
+## Backend
 
-## Frontend модули
-- `src/App.tsx` — роутинг/layout.
-- `src/contexts/AuthContext.tsx` — состояние авторизации.
-- `src/api/client.ts` — API клиент.
-- `src/pages/StartPage.tsx` — стартовая карта + лента событий.
-- `src/pages/HomePage.tsx` — мои поездки + предпросмотр маршрута.
-- `src/pages/TripDetailPage.tsx` — детали поездки, карта, медиа, чат.
-- `src/pages/ProfilePage.tsx` — профиль.
-- `src/utils/geo.ts`, `src/utils/routeEditor.ts` — чистая логика (тестируемая).
+### Слои
+- `api/main.py` — HTTP endpoints, auth dependency, сборка ответов.
+- `api/schemas.py` — Pydantic-схемы запросов/ответов.
+- `core/database.py` — SQLAlchemy модели, инициализация БД, CRUD/запросы.
+- `core/auth.py` — JWT/пароли/токены.
+- `core/routes/*` — парсинг маршрутов (GPX/KML/TCX).
+- `core/media/*` — обработка медиа.
 
-## Модель данных (упрощённо)
-- **User**: учётка + профиль + home_lat/home_lng.
-- **Trip**: owner, name/description, route_json/route_format.
-- **Media**: trip/user, файл, координаты, время.
-- **TripChatMessage**: trip/user/text/time.
-- **TripEvent**: trip/user/type/message/time (лента).
+### Основные сущности
+- `users` — пользователь, профиль, домашняя точка.
+- `trips` — поездка (name/description/route_json/route_format/owner).
+- `media` — фото/видео, привязка к поездке и координатам.
+- `trip_chat_messages` — чат поездки.
+- `general_chat_messages` — общий чат.
+- `trip_ratings` — оценка поездки пользователем (уникально `user_id + trip_id`, upsert).
+- `trip_events` — лента событий (создание/обновление поездки, добавление медиа и т.п.).
 
-## API-направления
-- `/auth/*` — регистрация/логин/профиль
-- `/trips/*` — CRUD поездок, маршрут, медиа, чат
-- `/media/*` — файлы/thumb/привязка
-- `/events/trips` — лента обновлений
-- `/users/locations` — точки профилей для стартовой карты
+### Доступ (pre-MVP)
+- Чтение поездок/медиа/чата/карты маршрутов — для авторизованных пользователей.
+- Мутации поездки/медиа/маршрута — только владелец (`owner-only`).
+- Рейтинг/общий чат — авторизованные пользователи.
+- Backend — источник истины; frontend скрывает недоступные действия.
+
+### Ключевые эндпоинты
+- Auth: `/auth/register`, `/auth/login`, `/auth/me`
+- Trips: `/trips`, `/trips/{id}`, `/trips/top`, `/trips/{id}/rating`
+- Chat: `/trips/{id}/chat`, `/chat/general`
+- Events: `/events/trips`
+- Map: `/map/trips` (список маршрутов для карты, лимит capped)
+- Media: `/media/upload`, `/trips/{id}/media`, `/media/{id}`, `/media/file/{id}`, `/media/thumb/{id}`
+
+## Frontend
+
+### Роуты
+- `/` — StartPage (лучшие поездки, карта, обновления, общий чат)
+- `/my` — HomePage (мои поездки + карта предпросмотра)
+- `/trips/:id` — TripDetailPage (маршрут/медиа/чат/рейтинг)
+- `/profile` — профиль
+- `/login` — вход
+
+### Карта
+- Leaflet + react-leaflet.
+- Общие базовые слои: `components/map/BaseMapLayers.tsx` (OSM/Esri/CyclOSM).
+- Стартовая: маршруты прогулок + маркеры пользователей, fullscreen.
+- Поездка: маршрут, точки, медиа-маркеры, рисование/редактирование, fullscreen.
+
+### Утилиты
+- `utils/geo.ts` — расстояние, snap к маршруту, операции с точками.
+- `utils/routeEditor.ts` — чистая логика редактирования маршрута.
+
+## Известные технические долги
+- `TripDetailPage.tsx` перегружен ответственностями (кандидат на разбиение на компоненты/хуки).
+- Часть API-логики использует прямые session/query в handlers (нужна унификация слоя доступа).
+- Нет полноценной RBAC/visibility policy (см. Role Model).
+- DDL-инициализация через raw SQL (`ensure_db_schema`) без версионированных миграций.

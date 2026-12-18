@@ -20,6 +20,7 @@ from typing import Annotated, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
+from pydantic import field_validator
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -35,12 +36,14 @@ from core.auth import (
 )
 from core.database import (
     UserModel,
+    TripModel,
     clear_media_coordinates,
     create_media as db_create_media,
     create_trip as db_create_trip,
     create_trip_chat_message,
     create_trip_event,
     create_user,
+    create_general_chat_message,
     get_media_by_id,
     get_media_by_trip,
     get_trip_by_id,
@@ -51,6 +54,10 @@ from core.database import (
     init_db,
     list_trip_chat_messages,
     list_trip_events,
+    list_general_chat_messages,
+    list_top_trips,
+    get_trip_rating_summary,
+    upsert_trip_rating,
     remove_session,
     get_session,
     list_users_with_home_location,
@@ -92,6 +99,7 @@ from api.schemas import (
     RegisterRequest,
     RouteParseResponse,
     TripChatListResponse,
+    GeneralChatListResponse,
     TripChatMessageCreate,
     TripCreateRequest,
     TripListResponse,
@@ -100,6 +108,7 @@ from api.schemas import (
     TripUpdateRequest,
     UserResponse,
     UserUpdateRequest,
+    StrictModel,
 )
 
 logger = logging.getLogger("travel_website.api")
@@ -449,6 +458,57 @@ async def list_user_locations(current_user: UserModel = Depends(get_current_user
         })
     return {"success": True, "users": items}
 
+def _resolve_user_names(user_ids: set[str]) -> dict[str, str]:
+    if not user_ids:
+        return {}
+    users = get_session().query(UserModel).filter(UserModel.id.in_(list(user_ids))).all()
+    return {u.id: (u.display_name or u.username) for u in users}
+
+
+@app.get("/map/trips")
+async def list_map_trips(limit: int = 100, current_user: UserModel = Depends(get_current_user)) -> dict:
+    """List trips for start-page map layer (readable by authenticated users).
+
+    Pre-MVP: any authenticated user can read. Limit is capped to reduce geo-data exposure.
+    TODO(role-model): restrict by visibility/roles.
+    """
+    safe_limit = max(1, min(int(limit), 200))
+    session = get_session()
+    rows = session.query(TripModel).order_by(TripModel.created_at.desc()).limit(safe_limit).all()
+    user_ids = list({t.user_id for t in rows})
+    names = {}
+    if user_ids:
+        users = session.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
+        names = {u.id: (u.display_name or u.username) for u in users}
+    items = []
+    for t in rows:
+        pts = []
+        try:
+            parsed = json.loads(t.route_json or "[]")
+            if isinstance(parsed, list):
+                # downsample for map payload
+                if len(parsed) > 300:
+                    step = max(1, len(parsed)//300)
+                    parsed = parsed[::step]
+                for p in parsed:
+                    lat = p.get("lat"); lng = p.get("lng")
+                    if lat is None or lng is None:
+                        continue
+                    lat=float(lat); lng=float(lng)
+                    if -90 <= lat <= 90 and -180 <= lng <= 180:
+                        pts.append({"lat": lat, "lng": lng})
+        except Exception:
+            pts = []
+        items.append({
+            "id": t.id,
+            "name": t.name,
+            "user_id": t.user_id,
+            "owner_name": names.get(t.user_id, "Пользователь"),
+            "is_owner": t.user_id == current_user.id,
+            "route_points": pts,
+        })
+    return {"success": True, "trips": items}
+
 
 @app.patch("/auth/me", response_model=UserResponse)
 async def update_me(
@@ -594,6 +654,22 @@ async def list_trips(
     }
 
 
+@app.get("/trips/top")
+async def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user)) -> dict:
+    """List top rated trips."""
+    items = list_top_trips(limit=limit)
+    # attach owner names
+    user_cache = {}
+    for it in items:
+        uid = it["user_id"]
+        if uid not in user_cache:
+            u = get_user_by_id(uid)
+            user_cache[uid] = (u.display_name or u.username) if u else "Пользователь"
+        it["owner_name"] = user_cache[uid]
+        it["is_owner"] = uid == current_user.id
+    return {"success": True, "trips": items}
+
+
 @app.get("/trips/{trip_id}", response_model=TripResponse)
 async def get_trip(
     trip_id: str,
@@ -608,6 +684,37 @@ async def get_trip(
     owner = get_user_by_id(trip.user_id)
     data["owner_name"] = (owner.display_name or owner.username) if owner else None
     return {"success": True, "trip": data}
+
+
+@app.get("/trips/{trip_id}/rating")
+async def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user)) -> dict:
+    trip = get_trip_by_id(trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    summary = get_trip_rating_summary(trip_id, user_id=current_user.id)
+    return {"success": True, **summary}
+
+
+class TripRatingRequest(StrictModel):
+    rating: float
+
+    @field_validator("rating")
+    @classmethod
+    def validate_rating(cls, v: float) -> float:
+        allowed = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
+        if v not in allowed:
+            raise ValueError("Рейтинг должен быть от 1 до 5 с шагом 0.5")
+        return v
+
+
+@app.post("/trips/{trip_id}/rating")
+async def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user)) -> dict:
+    trip = get_trip_by_id(trip_id)
+    if trip is None:
+        raise NotFoundError("Trip", trip_id)
+    upsert_trip_rating(trip_id=trip_id, user_id=current_user.id, rating=float(payload.rating))
+    summary = get_trip_rating_summary(trip_id, user_id=current_user.id)
+    return {"success": True, **summary}
 
 
 @app.put("/trips/{trip_id}", response_model=TripResponse)
@@ -666,6 +773,46 @@ async def update_trip_endpoint(
     except Exception:
         pass
     return {"success": True, "trip": _trip_detail_dict(updated)}
+
+
+@app.get("/chat/general", response_model=GeneralChatListResponse)
+async def list_general_chat(
+    limit: int = 100,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    msgs = list_general_chat_messages(limit=limit)
+    authors = _resolve_user_names({m.user_id for m in msgs})
+    result = []
+    for m in msgs:
+        result.append({
+            "id": m.id,
+            "user_id": m.user_id,
+            "text": m.text,
+            "created_at": m.created_at,
+            "author_name": authors.get(m.user_id, "Пользователь"),
+        })
+    return {"success": True, "messages": result}
+
+
+@app.post("/chat/general", response_model=GeneralChatListResponse)
+async def post_general_chat(
+    payload: TripChatMessageCreate,
+    current_user: UserModel = Depends(get_current_user),
+) -> dict:
+    # TODO(role-model): restrict/allow by role (guest/user/admin) when RBAC is added
+    create_general_chat_message(user_id=current_user.id, text=payload.text)
+    msgs = list_general_chat_messages()
+    authors = _resolve_user_names({m.user_id for m in msgs})
+    result = []
+    for m in msgs:
+        result.append({
+            "id": m.id,
+            "user_id": m.user_id,
+            "text": m.text,
+            "created_at": m.created_at,
+            "author_name": authors.get(m.user_id, "Пользователь"),
+        })
+    return {"success": True, "messages": result}
 
 
 @app.get("/events/trips")

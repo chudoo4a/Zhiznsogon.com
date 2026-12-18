@@ -1,5 +1,6 @@
-import { Routes, Route, Link as RouterLink, Navigate } from "react-router-dom";
+import { Routes, Route, Link as RouterLink, Navigate, useLocation } from "react-router-dom";
 import { AppBar, Toolbar, Typography, Button, Container, Box, CircularProgress } from "@mui/material";
+import LogoutIcon from "@mui/icons-material/Logout";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import TripDetailPage from "./pages/TripDetailPage";
@@ -16,28 +17,27 @@ function RequireAuth({ children }: { children: JSX.Element }) {
 
 export default function App() {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const pageTitle = location.pathname === "/" ? "Стартовая" : location.pathname === "/my" ? "Мои поездки" : location.pathname === "/profile" ? "Профиль" : location.pathname.startsWith("/trips/") ? "Поездка" : "";
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#fafafa" }}>
-      <AppBar position="static" color="primary">
+    <Box sx={{ minHeight: "100vh", bgcolor: "#E5F0FA" }}>
+      <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: "#E5F0FA", borderBottom: "1px solid #9bbad1", color: "#000" }}>
         <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>
-            Travel Website V2
+          <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700, color: "#000" }}>
+            Travel Website V2{pageTitle ? <Box component="span" sx={{ fontWeight: 500, ml: 1.5, color: "#334" }}>/ {pageTitle}</Box> : null}
           </Typography>
-          <Button color="inherit" component={RouterLink} to="/">
-            Главная
-          </Button>
           {!user && (
-            <Button color="inherit" component={RouterLink} to="/login">
+            <Button component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 600, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
               Вход
             </Button>
           )}
           {user && (
             <>
-              <Button color="inherit" component={RouterLink} to="/profile" sx={{ textTransform: "none" }}>
+              <Button component={RouterLink} to="/profile" variant="contained" sx={{ textTransform: "none", fontWeight: 600, mr: 1, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
                 {user.display_name || user.username}
               </Button>
-              <Button color="inherit" onClick={logout}>
-                Выйти
+              <Button onClick={logout} variant="contained" title="Выйти" aria-label="Выйти" sx={{ fontWeight: 600, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" }, minWidth: 44, px: 1.5 }}>
+                <LogoutIcon />
               </Button>
             </>
           )}

@@ -207,6 +207,21 @@ class TripChatListResponse(BaseModel):
     messages: List[TripChatMessagePublic]
 
 
+class GeneralChatMessagePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    text: str
+    created_at: Optional[datetime] = None
+    author_name: Optional[str] = None
+
+
+class GeneralChatListResponse(BaseModel):
+    success: bool = True
+    messages: List[GeneralChatMessagePublic]
+
+
 # ============ Errors ============
 
 class ErrorDetail(BaseModel):

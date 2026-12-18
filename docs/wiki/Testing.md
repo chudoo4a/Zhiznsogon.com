@@ -1,42 +1,39 @@
 # Testing
 
-## Текущее состояние
-- **Pytest (backend/python):** 248 tests collected (`tests/`).
-- **Vitest (frontend):** 15 tests / 4 files.
+## Backend (pytest)
+Основные наборы:
+- `tests/api/` — HTTP API контракты и права доступа.
+- `tests/core/` — бизнес-логика/утилиты.
+- `tests/db/` — работа с БД.
+- `tests/media/`, `tests/routes/` — медиа и парсинг маршрутов.
 
-## Уровни тестов
-
-### Frontend (Vitest + RTL, jsdom)
-- `src/pages/LoginPage.test.tsx` — UI входа/submit.
-- `src/pages/HomePage.test.tsx` — список поездок (с моками auth/router/leaflet).
-- `src/utils/geo.test.ts` — unit: haversine/длина/мутации точек.
-- `src/utils/routeEditor.test.ts` — unit: чистая логика редактирования маршрута.
-
-Запуск:
-```bash
-cd frontend && npm test -- --run
-```
-
-### Backend (pytest)
-- `tests/api/*` — API/контрактные тесты (auth, trips, routes, media, events/permissions).
-- `tests/core/*` — unit (ошибки, shared types).
-- `tests/database/*` — БД/модели.
-- `tests/media/*`, `tests/storage/*` — медиа/хранилище.
-- `tests/routes/*` — парсинг маршрутов.
-- `tests/integration/*`, `tests/features/*`, `tests/frontend/*` — интеграционные/feature проверки.
-
-Запуск:
+### Запуск
 ```bash
 pytest -q
 # или только API
 pytest -q tests/api
 ```
 
-## Новые тесты этого этапа
-- `tests/api/test_trip_events_and_permissions.py` — события, поиск, схлопывание burst, read-only доступ к чужой поездке/медиа и запрет мутаций.
-- Обновлены контракты доступа в `tests/api/test_trip_route_api.py`, `tests/api/test_media_api.py`, `tests/api/test_api_endpoints.py`.
+### Важные тесты для новых фич
+- `tests/api/test_trip_events_and_permissions.py` — события, права доступа, общий чат, рейтинг (upsert), top trips.
+- `tests/api/test_trip_route_api.py` — trip detail/chat/contracts.
+- `tests/api/test_media_api.py` — медиа.
 
-## Рекомендации (следующий этап)
-- Компонентные тесты для `TripDetailPage` (режим рисования маршрута, fullscreen, read-only UI).
-- E2E (Playwright) для сценариев: стартовая → лента → чужая поездка (read-only) / своя поездка (редактирование).
-- Нагрузочные проверки ленты событий при большом числе записей.
+## Frontend (Vitest)
+- `frontend/src/utils/geo.test.ts` — гео-утилиты и `snapToRoute`.
+- `frontend/src/utils/routeEditor.test.ts` — логика редактирования маршрута.
+- UI smoke-тесты страниц (`HomePage`, `LoginPage`).
+
+### Запуск
+```bash
+cd frontend
+npm test -- --run
+```
+
+## Ручной smoke / E2E чек-лист
+См. [`docs/e2e_checklist_new_features.md`](../e2e_checklist_new_features.md).
+
+Рекомендуется проверять после изменений:
+- стартовая: лучшие поездки / обновления / общий чат / карта / fullscreen;
+- поездка: рейтинг, маршрут, медиа, чат, fullscreen;
+- права доступа: владелец vs не-владелец.

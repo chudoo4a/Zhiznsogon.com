@@ -153,7 +153,7 @@ export default function ProfilePage() {
                 </Button>
               </Box>
               {showMap && (
-                <Box sx={{ height: 300, width: "100%", border: "1px solid #ccc", borderRadius: 1, overflow: "hidden" }}>
+                <Box sx={{ height: 300, width: "100%", border: "1px solid #9bbad1", borderRadius: 1, overflow: "hidden" }}>
                   <MapContainer center={mapCenter} zoom={12} style={{ height: "100%", width: "100%" }}>
                     <TileLayer
                       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

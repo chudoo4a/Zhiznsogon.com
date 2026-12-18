@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Box, Button, Typography, Paper, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
@@ -16,6 +16,21 @@ L.Icon.Default.mergeOptions({
   iconUrl: markerIcon,
   shadowUrl: markerShadow,
 });
+
+function FitToTrip({ points }: { points: Array<[number, number]> }) {
+  const map = useMap();
+  const key = points.map((p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`).join("|");
+  useEffect(() => {
+    if (points.length === 0) return;
+    if (points.length === 1) {
+      map.setView(points[0], Math.max(map.getZoom(), 10));
+      return;
+    }
+    const bounds = L.latLngBounds(points.map((p) => L.latLng(p[0], p[1])));
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+  }, [key, map]);
+  return null;
+}
 
 type UserLocation = {
   id: string;
@@ -39,6 +54,15 @@ type TripEventItem = {
   is_mine: boolean;
 };
 
+type MapTrip = {
+  id: string;
+  name: string;
+  user_id: string;
+  owner_name: string;
+  is_owner: boolean;
+  route_points: Array<{lat:number; lng:number}>;
+};
+
 export default function StartPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -47,6 +71,16 @@ export default function StartPage() {
   const [events, setEvents] = useState<TripEventItem[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventQuery, setEventQuery] = useState("");
+  const [chatMessages, setChatMessages] = useState<Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}>>([]);
+  const [chatText, setChatText] = useState("");
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const chatBoxRef = useRef<HTMLDivElement | null>(null);
+  const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);
+  const [showTripsLayer, setShowTripsLayer] = useState(true);
+  const [topTrips, setTopTrips] = useState<Array<{id:string;name:string;owner_name:string;avg_rating:number|null;ratings_count:number}>>([]);
+  const [mapExpanded, setMapExpanded] = useState(false);
+  const [selectedTopTripId, setSelectedTopTripId] = useState<string | null>(null);
 
   const loadLocations = useCallback(async () => {
     setLoading(true);
@@ -75,14 +109,76 @@ export default function StartPage() {
     }
   }, []);
 
+  const loadGeneralChat = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ messages: Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}> }>("/chat/general");
+      setChatMessages(data.messages || []);
+    } catch (e) {
+      setChatError(e instanceof Error ? e.message : "Ошибка загрузки чата");
+    }
+  }, []);
+
+  const loadMapTrips = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ trips: MapTrip[] }>("/map/trips");
+      setMapTrips(data.trips || []);
+    } catch {
+      setMapTrips([]);
+    }
+  }, []);
+
+  const loadTopTrips = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ trips: Array<{id:string;name:string;owner_name:string;avg_rating:number|null;ratings_count:number}> }>("/trips/top?limit=20");
+      setTopTrips(data.trips || []);
+    } catch {
+      setTopTrips([]);
+    }
+  }, []);
+
+  async function onSendGeneralChat() {
+    if (!chatText.trim() || chatSending) return;
+    setChatSending(true);
+    setChatError(null);
+    try {
+      const data = await apiFetch<{ messages: Array<{id:string;user_id:string;text:string;created_at?:string;author_name?:string}> }>("/chat/general", {
+        method: "POST",
+        body: JSON.stringify({ text: chatText.trim() }),
+      });
+      setChatMessages(data.messages || []);
+      setChatText("");
+    } catch (e) {
+      setChatError(e instanceof Error ? e.message : "Ошибка отправки");
+    } finally {
+      setChatSending(false);
+    }
+  }
+
   useEffect(() => {
     void loadLocations();
   }, [loadLocations]);
 
   useEffect(() => {
+    void loadGeneralChat();
+  }, [loadGeneralChat]);
+
+  useEffect(() => {
+    void loadMapTrips();
+  }, [loadMapTrips]);
+
+  useEffect(() => {
+    void loadTopTrips();
+  }, [loadTopTrips]);
+
+  useEffect(() => {
     const t = window.setTimeout(() => { void loadEvents(eventQuery); }, 250);
     return () => window.clearTimeout(t);
   }, [eventQuery, loadEvents]);
+
+  useEffect(() => {
+    const el = chatBoxRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chatMessages.length]);
 
   const base = getApiBase();
   const center: [number, number] = user?.home_lat && user?.home_lng ? [user.home_lat, user.home_lng] : [55.751244, 37.618423];
@@ -93,17 +189,111 @@ export default function StartPage() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [shownEvents.length, eventQuery]);
 
-  return (
-    <Box>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 2 }}>
-        <Typography variant="h4">Стартовая</Typography>
-        <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />}>
-          Мой профиль (поездки и карта)
-        </Button>
-      </Box>
+  const visibleTrips = selectedTopTripId ? mapTrips.filter((t) => t.id === selectedTopTripId) : mapTrips;
+  const selectedTripPoints = selectedTopTripId
+    ? (mapTrips.find((t) => t.id === selectedTopTripId)?.route_points || []).map((p) => [p.lat, p.lng] as [number, number])
+    : [];
+  const tripsLayer = (showTripsLayer || !!selectedTopTripId) ? visibleTrips.map((t) => {
+    if (!t.route_points || t.route_points.length === 0) return null;
+    const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
+    const start = pts[0];
+    return (
+      <Fragment key={t.id}>
+        {pts.length > 1 && (
+          <Polyline positions={pts} pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", weight: 3, opacity: 0.8 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
+        )}
+        <CircleMarker center={start} radius={6} pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", fillColor: t.is_owner ? "#1976d2" : "#8e24aa", fillOpacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }}>
+          <Popup><div><strong>{t.name}</strong><div style={{ fontSize: 12, color: "#666" }}>{t.owner_name}</div><div style={{ fontSize: 12, marginTop: 4, color: "#1976d2" }}>Нажмите, чтобы открыть</div></div></Popup>
+        </CircleMarker>
+      </Fragment>
+    );
+  }) : null;
 
-      <Box sx={{ display: "flex", gap: 2, alignItems: "stretch", flexDirection: { xs: "column", md: "row" }, height: { xs: "auto", md: "calc(100vh - 200px)" }, minHeight: { xs: "auto", md: 520 } }}>
-        <Paper sx={{ p: 2, width: { xs: "100%", md: 360 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+  const userMarkers = locations.map((u) => {
+    const token = getAuthToken();
+    const avatarSrc = u.avatar_url ? base + u.avatar_url + (token ? `&token=${encodeURIComponent(token)}` : "") : null;
+    const label = (u.display_name || u.username || "?").slice(0, 1).toUpperCase();
+    const html = avatarSrc
+      ? `<div style="width:36px;height:36px;border-radius:50%;overflow:hidden;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};box-shadow:0 2px 4px rgba(0,0,0,0.3);background:#fff;"><img src="${avatarSrc.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`
+      : `<div style="width:36px;height:36px;border-radius:50%;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};background:${u.is_me ? "#2e7d32" : "#6a1b9a"};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${label}</div>`;
+    const icon = L.divIcon({ className: "", html, iconSize: [36, 36], iconAnchor: [18, 18] });
+    return (
+      <Marker key={u.id} position={[u.home_lat, u.home_lng]} icon={icon} eventHandlers={{ click: () => { if (u.is_me) navigate("/my"); } }}>
+        <Popup><div><strong>{u.display_name || u.username}</strong>{u.is_me && <div style={{ fontSize: 12, color: "#2e7d32" }}>Это вы (клик → профиль)</div>}{!u.is_me && <div style={{ fontSize: 12, color: "#666" }}>Пользователь</div>}</div></Popup>
+      </Marker>
+    );
+  });
+
+  const renderMapLayers = () => (
+    <>
+      {selectedTopTripId && <FitToTrip points={selectedTripPoints} />}
+      <BaseMapLayers />
+      {tripsLayer}
+      {userMarkers}
+    </>
+  );
+
+  return (
+    <Box sx={{ width: "100vw", ml: "calc(50% - 50vw)", pl: 1, pr: 2, boxSizing: "border-box" }}>
+      <Box sx={{ display: "flex", gap: 2, alignItems: "stretch", flexDirection: { xs: "column", md: "row" }, height: { xs: "auto", md: "calc(100vh - 140px)" }, minHeight: { xs: "auto", md: 520 }, mt: 1 }}>
+        <Paper sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+          <Typography variant="h6" gutterBottom>Лучшие поездки</Typography>
+          <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
+            {topTrips.length === 0 ? (
+              <Box sx={{ p: 2, color: "text.secondary" }}>Пока нет оценок</Box>
+            ) : (
+              <List dense disablePadding>
+                {topTrips.map((t, idx) => (
+                  <Box key={t.id}>
+                    <ListItemButton selected={selectedTopTripId === t.id} onClick={() => {
+                      if (selectedTopTripId === t.id) {
+                        navigate(`/trips/${t.id}`, { state: { from: "/" } });
+                        return;
+                      }
+                      setSelectedTopTripId(t.id);
+                    }}>
+                      <ListItemText
+                        primary={t.name}
+                        secondary={`${t.owner_name} • ★ ${Number(t.avg_rating || 0).toFixed(1)} (${t.ratings_count})`}
+                      />
+                    </ListItemButton>
+                    {idx < topTrips.length - 1 && <Divider component="li" />}
+                  </Box>
+                ))}
+              </List>
+            )}
+          </Box>
+        </Paper>
+
+        <Paper sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
+            <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />} sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+              Мой профиль (поездки и карта)
+            </Button>
+            <Typography variant="h6" sx={{ flex: 1, textAlign: "center" }}>Карта профилей</Typography>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
+              <input type="checkbox" checked={showTripsLayer} onChange={(e) => setShowTripsLayer(e.target.checked)} />
+              Показывать прогулки
+            </label>
+          </Box>
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}><CircularProgress /></Box>
+          ) : (
+            <Box sx={{ position: "relative", flex: 1, minHeight: { xs: 420, md: 0 }, borderRadius: 1, overflow: "hidden" }}>
+              <button
+                type="button"
+                onClick={() => setMapExpanded(true)}
+                style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", color: "#000", fontWeight: 500 }}
+              >
+                Развернуть
+              </button>
+              <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
+                {renderMapLayers()}
+              </MapContainer>
+            </Box>
+          )}
+        </Paper>
+        <Paper sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
           <Typography variant="h6" gutterBottom>Обновления поездок</Typography>
           <Box ref={eventsBoxRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1 }}>
             {eventsLoading ? (
@@ -135,44 +325,53 @@ export default function StartPage() {
           />
         </Paper>
 
-        <Paper sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <Typography variant="h6" gutterBottom>Карта профилей</Typography>
-          {loading ? (
-            <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}><CircularProgress /></Box>
-          ) : (
-            <Box sx={{ flex: 1, minHeight: { xs: 420, md: 0 }, borderRadius: 1, overflow: "hidden" }}>
-              <MapContainer center={center} zoom={4} style={{ height: "100%", width: "100%" }}>
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                {locations.map((u) => {
-                  const token = getAuthToken();
-                  const avatarSrc = u.avatar_url ? base + u.avatar_url + (token ? `&token=${encodeURIComponent(token)}` : "") : null;
-                  const label = (u.display_name || u.username || "?").slice(0, 1).toUpperCase();
-                  const html = avatarSrc
-                    ? `<div style="width:36px;height:36px;border-radius:50%;overflow:hidden;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};box-shadow:0 2px 4px rgba(0,0,0,0.3);background:#fff;"><img src="${avatarSrc.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`
-                    : `<div style="width:36px;height:36px;border-radius:50%;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};background:${u.is_me ? "#2e7d32" : "#6a1b9a"};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${label}</div>`;
-                  const icon = L.divIcon({ className: "", html, iconSize: [36, 36], iconAnchor: [18, 18] });
-                  return (
-                    <Marker key={u.id} position={[u.home_lat, u.home_lng]} icon={icon} eventHandlers={{
-                      click: () => { if (u.is_me) navigate("/my"); }
-                    }}>
-                      <Popup>
-                        <div>
-                          <strong>{u.display_name || u.username}</strong>
-                          {u.is_me && <div style={{ fontSize: 12, color: "#2e7d32" }}>Это вы (клик → профиль)</div>}
-                          {!u.is_me && <div style={{ fontSize: 12, color: "#666" }}>Пользователь</div>}
-                        </div>
-                      </Popup>
-                    </Marker>
-                  );
-                })}
-              </MapContainer>
-            </Box>
-          )}
-        </Paper>
       </Box>
+
+      <Paper sx={{ p: 2, mt: 2 }}>
+        <Typography variant="h6" gutterBottom>Общий чат</Typography>
+        {chatError && <Typography color="error" variant="body2" sx={{ mb: 1 }}>{chatError}</Typography>}
+        <Box ref={chatBoxRef} sx={{ height: 220, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1, p: 1, bgcolor: "#E5F0FA" }}>
+          {chatMessages.length === 0 ? (
+            <Box sx={{ color: "text.secondary", fontSize: 14 }}>Пока тихо. Напишите первым 🙂</Box>
+          ) : (
+            chatMessages.map((m) => (
+              <Box key={m.id} sx={{ mb: 1, pb: 0.5, borderBottom: "1px solid #b7d2e5" }}>
+                <Box sx={{ fontWeight: 600, fontSize: 12, color: "#6a1b9a" }}>{m.author_name || "Пользователь"}</Box>
+                <Box sx={{ fontSize: 13, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</Box>
+              </Box>
+            ))
+          )}
+        </Box>
+        <Box sx={{ display: "flex", gap: 1 }}>
+          <TextField
+            size="small"
+            fullWidth
+            placeholder="Сообщение для всех..."
+            value={chatText}
+            onChange={(e) => setChatText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void onSendGeneralChat(); }}
+          />
+          <Button variant="contained" onClick={() => void onSendGeneralChat()} disabled={!chatText.trim() || chatSending}>
+            Отправить
+          </Button>
+        </Box>
+      </Paper>
+
+      {mapExpanded && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 2000, display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", color: "#fff" }}>
+            <div style={{ fontWeight: 600 }}>Карта профилей и прогулок</div>
+            <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", color: "#000" }}>
+              Свернуть
+            </button>
+          </div>
+          <div style={{ flex: 1, minHeight: 0, margin: "0 12px 12px 12px", borderRadius: 8, overflow: "hidden", background: "#E5F0FA" }}>
+            <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
+              {renderMapLayers()}
+            </MapContainer>
+          </div>
+        </div>
+      )}
     </Box>
   );
 }

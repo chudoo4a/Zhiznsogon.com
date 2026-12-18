@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, CircleMarker, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { snapToRoute } from "../utils/geo";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -65,6 +66,15 @@ function MapController({ center, zoom }: { center: [number, number]; zoom: numbe
   useEffect(() => {
     map.setView(center, zoom);
   }, [map, center[0], center[1], zoom]);
+  return null;
+}
+
+function InvalidateSizeOnChange({ w, h }: { w: number; h: number }) {
+  const map = useMap();
+  useEffect(() => {
+    const t = window.setTimeout(() => { map.invalidateSize(); }, 60);
+    return () => window.clearTimeout(t);
+  }, [w, h, map]);
   return null;
 }
 
@@ -178,6 +188,8 @@ function MapView(props: MapViewProps) {
         ))}
       {mediaWithCoords.map((m) => {
         const thumbSrc = safeMediaUrl(base, m.thumb_url);
+        const original = { lat: Number(m.coordinate_lat), lng: Number(m.coordinate_lng) };
+        const display = snapToRoute(original, routePoints, 0.05);
         const icon =
           thumbSrc && m.media_type === "photo"
             ? L.divIcon({
@@ -190,7 +202,7 @@ function MapView(props: MapViewProps) {
         return (
           <Marker
             key={m.id}
-            position={[Number(m.coordinate_lat), Number(m.coordinate_lng)]}
+            position={[display.lat, display.lng]}
             draggable={canEdit}
             {...(icon ? { icon } : {})}
             eventHandlers={canEdit ? {
@@ -203,7 +215,7 @@ function MapView(props: MapViewProps) {
                       method: "PATCH",
                       body: JSON.stringify({ lat: pos.lat, lng: pos.lng }),
                     });
-                    await loadData();
+                    await (loadData as (opts?: { silent?: boolean }) => Promise<void>)({ silent: true });
                   } catch (err) {
                     setActionError(err instanceof Error ? err.message : "Не удалось переместить маркер");
                   }
@@ -269,24 +281,43 @@ export default function TripDetailPage() {
   const [chatText, setChatText] = useState("");
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatSending, setChatSending] = useState(false);
+  const [ratingSummary, setRatingSummary] = useState<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>({avg_rating:null, ratings_count:0, my_rating:null});
+  const [ratingHover, setRatingHover] = useState<number | null>(null);
+  const [ratingBusy, setRatingBusy] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [isDrawingRoute, setIsDrawingRoute] = useState(false);
   const [drawnPoints, setDrawnPoints] = useState<RoutePoint[]>([]);
-  const [editedRoutePoints, setEditedRoutePoints] = useState<RoutePoint[] | null>(null);
   const travelEmojis = ["✈️","🌍","🗺️","🧳","🏔️","🏕️","⛺","🚗","🚲","🛶","🚀","📸","🌴","🔥","🤪","😂","🎉","🦄","🍻","🥾","🧭","🌊","🏖️","🌋","🛸","💀","🤡"];
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const currentIdRef = useRef(id);
+  const [chatBox, setChatBox] = useState({ x: Math.max(16, window.innerWidth - 360), y: 120, w: 320, h: 400 });
+  const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
+  const dragRef = useRef<{kind:'chat'|'map'; mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
-  async function loadData() {
+
+  async function loadRatingSummary() {
+    if (!id) return;
+    try {
+      const r = await apiFetch<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>(`/trips/${id}/rating`);
+      setRatingSummary({ avg_rating: r.avg_rating ?? null, ratings_count: r.ratings_count ?? 0, my_rating: r.my_rating ?? null });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadData(opts?: { silent?: boolean }) {
     if (!id) return;
     const loadId = id;
-    setLoading(true);
-    setError(null);
-    setLastRouteInfo(null);
-    setEditedRoutePoints(null);
+    const silent = !!opts?.silent;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+      setLastRouteInfo(null);
+      setEditedRoutePoints(null);
+    }
     try {
       const [t, m, c] = await Promise.all([
         apiFetch<{ trip: TripDetail }>(`/trips/${loadId}`),
@@ -297,11 +328,13 @@ export default function TripDetailPage() {
       setTrip(t.trip);
       setMedia(m.media || []);
       setChatMessages(c.messages || []);
+      void loadRatingSummary();
     } catch (e) {
       if (currentIdRef.current !== loadId) return;
-      setError(e instanceof Error ? e.message : "Ошибка загрузки");
+      if (!silent) setError(e instanceof Error ? e.message : "Ошибка загрузки");
+      else setActionError(e instanceof Error ? e.message : "Ошибка загрузки");
     } finally {
-      if (currentIdRef.current === loadId) setLoading(false);
+      if (!silent && currentIdRef.current === loadId) setLoading(false);
     }
   }
 
@@ -319,6 +352,33 @@ export default function TripDetailPage() {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
   }, [chatMessages]);
+
+  useEffect(() => {
+    // Leaflet needs invalidateSize when container changes
+    window.dispatchEvent(new Event("resize"));
+  }, [mapBox.w, mapBox.h]);
+
+  useEffect(() => {
+    function onMove(e: MouseEvent) {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.sx;
+      const dy = e.clientY - d.sy;
+      if (d.kind === "chat") {
+        setChatBox((b) => d.mode === "move"
+          ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
+          : { ...b, w: Math.max(260, d.start.w + dx), h: Math.max(220, d.start.h + dy) });
+      } else {
+        setMapBox((b) => d.mode === "move"
+          ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
+          : { ...b, w: Math.max(320, d.start.w + dx), h: Math.max(260, d.start.h + dy) });
+      }
+    }
+    function onUp() { dragRef.current = null; }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, []);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -350,7 +410,7 @@ export default function TripDetailPage() {
           errors.push(`${file.name}: ${err instanceof Error ? err.message : "ошибка загрузки"}`);
         }
       }
-      await loadData();
+      await loadData({ silent: true });
       if (errors.length > 0) {
         setUploadError(
           `Загружено ${allowed.length - errors.length} из ${allowed.length}${skipped > 0 ? `, пропущено ${skipped}` : ""}. Ошибки: ${errors.slice(0, 3).join("; ")}${errors.length > 3 ? "…" : ""}`
@@ -388,7 +448,7 @@ export default function TripDetailPage() {
         distanceKm: typeof parsed.total_distance_km === "number" ? parsed.total_distance_km : 0,
         format: parsed.format,
       });
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setRouteError(err instanceof Error ? err.message : "Ошибка загрузки маршрута");
     } finally {
@@ -407,7 +467,7 @@ export default function TripDetailPage() {
         body: JSON.stringify({ lat, lng }),
       });
       setBindMediaId(null);
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Не удалось привязать координаты");
     } finally {
@@ -422,7 +482,7 @@ export default function TripDetailPage() {
         method: "PATCH",
         body: JSON.stringify({ clear_coordinates: true }),
       });
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Не удалось отвязать");
     }
@@ -493,27 +553,6 @@ export default function TripDetailPage() {
   function undoLastDrawnPoint() {
     setDrawnPoints((prev) => prev.slice(0, -1));
   }
-  function updateRoutePoint(idx: number, lat: number, lng: number) {
-    setEditedRoutePoints((prev) => {
-      const base = prev || routePoints.slice();
-      const next = [...base];
-      next[idx] = { lat, lng };
-      return next;
-    });
-  }
-  async function saveEditedRoute() {
-    if (!id || !editedRoutePoints || editedRoutePoints.length < 2) return;
-    try {
-      await apiFetch(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ route_points: editedRoutePoints, route_format: trip?.route_format || "gpx" }),
-      });
-      setEditedRoutePoints(null);
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
-    }
-  }
   async function saveDrawnRoute() {
     if (!id || drawnPoints.length < 2) return;
     try {
@@ -524,7 +563,7 @@ export default function TripDetailPage() {
       setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format: "gpx" });
       setDrawnPoints([]);
       setIsDrawingRoute(false);
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
     }
@@ -536,14 +575,13 @@ export default function TripDetailPage() {
       await apiFetch(`/media/${mediaId}`, { method: "DELETE" });
       if (bindMediaId === mediaId) setBindMediaId(null);
       setPendingDeleteId(null);
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Не удалось удалить фото");
     }
   }
 
   const routePoints = useMemo<RoutePoint[]>(() => {
-    if (editedRoutePoints) return editedRoutePoints;
     if (!trip?.route_json) return [];
     try {
       const parsed = JSON.parse(trip.route_json);
@@ -557,7 +595,7 @@ export default function TripDetailPage() {
     } catch {
       return [];
     }
-  }, [editedRoutePoints, trip?.route_json]);
+  }, [trip?.route_json]);
 
   const downsampledRoutePoints = useMemo<RoutePoint[]>(() => {
     if (routePoints.length === 0) return [];
@@ -643,10 +681,52 @@ export default function TripDetailPage() {
   const isOwner = !!trip.is_owner;
 
   return (
-    <div style={{ paddingRight: 360 }}>
+    <div>
       <p>
         <Link to={backTo}>{backLabel}</Link>
       </p>
+      <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 2 }} onMouseLeave={() => setRatingHover(null)}>
+          {[1,2,3,4,5].map((star) => {
+            const shown = ratingHover ?? ratingSummary.my_rating ?? ratingSummary.avg_rating ?? 0;
+            const fill = Math.max(0, Math.min(1, shown - (star - 1))); // 0..1
+            const canRate = !ratingBusy;
+            return (
+              <div key={star} style={{ position: "relative", width: 28, height: 28, cursor: canRate ? "pointer" : "default" }}
+                onMouseMove={(e) => {
+                  if (!canRate) return;
+                  const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                  const half = (e.clientX - rect.left) < rect.width / 2 ? 0.5 : 1;
+                  setRatingHover(star - 1 + half);
+                }}
+                onClick={async (e) => {
+                  if (!canRate || !id) return;
+                  const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                  const half = (e.clientX - rect.left) < rect.width / 2 ? 0.5 : 1;
+                  const value = star - 1 + half;
+                  setRatingBusy(true);
+                  try {
+                    const r = await apiFetch<{avg_rating:number|null; ratings_count:number; my_rating:number|null}>(`/trips/${id}/rating`, { method: "POST", body: JSON.stringify({ rating: value }) });
+                    setRatingSummary({ avg_rating: r.avg_rating ?? null, ratings_count: r.ratings_count ?? 0, my_rating: r.my_rating ?? null });
+                  } catch (err) {
+                    setActionError(err instanceof Error ? err.message : "Не удалось сохранить оценку");
+                  } finally {
+                    setRatingBusy(false);
+                  }
+                }}
+                title={canRate ? `Оценить: ${star}` : (ratingSummary.my_rating != null ? `Ваша оценка: ${ratingSummary.my_rating}` : "Рейтинг поездки")}
+              >
+                <span style={{ position: "absolute", inset: 0, fontSize: 28, lineHeight: "28px", color: "#c7d7e5" }}>★</span>
+                <span style={{ position: "absolute", inset: 0, fontSize: 28, lineHeight: "28px", color: "#f5b301", width: `${fill * 100}%`, overflow: "hidden" }}>★</span>
+              </div>
+            );
+          })}
+        </div>
+        <span style={{ fontSize: 13, color: "#333" }}>
+          {ratingSummary.avg_rating != null ? `Рейтинг: ${ratingSummary.avg_rating.toFixed(1)} (${ratingSummary.ratings_count})` : "Нет оценок"}
+          {ratingSummary.my_rating != null ? ` • ваша оценка: ${ratingSummary.my_rating} (можно изменить)` : " • выберите оценку"}
+        </span>
+      </div>
       {editingName && isOwner ? (
         <input
           autoFocus
@@ -670,7 +750,6 @@ export default function TripDetailPage() {
       )}
       {!isOwner && trip.owner_name && <p style={{ color: "#666" }}>Автор: {trip.owner_name}</p>}
       {trip.description && <p>{trip.description}</p>}
-      <h3>Карта и чат</h3>
       {bindMediaId && (
         <p style={{ color: "#6a1b9a", fontWeight: 600 }}>
           Режим привязки: кликните по карте, чтобы поставить точку для выбранного фото.{" "}
@@ -680,10 +759,10 @@ export default function TripDetailPage() {
         </p>
       )}
       <div style={{ marginBottom: 8 }}>
-        <div style={{ position: "relative", height: 600, width: "100%" }}>
+        <div style={{ position: "relative", height: mapBox.h, width: mapBox.w, minWidth: 320, minHeight: 260, maxWidth: "calc(100vw - 48px)", border: "1px solid #9bbad1", borderRadius: 8 }}>
           <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {isOwner && (!isDrawingRoute ? (
-              <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+              <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                 {routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
               </button>
             ) : (
@@ -692,11 +771,11 @@ export default function TripDetailPage() {
                   Закончить
                 </button>
                 {drawnPoints.length > 0 && (
-                  <button type="button" onClick={undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+                  <button type="button" onClick={undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                     Отменить точку
                   </button>
                 )}
-                <button type="button" onClick={clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+                <button type="button" onClick={clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                   Очистить
                 </button>
               </>
@@ -704,32 +783,14 @@ export default function TripDetailPage() {
             <button
               type="button"
               onClick={() => setMapExpanded(true)}
-              style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}
+              style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}
             >
               Развернуть
             </button>
           </div>
-          <MapContainer center={center} zoom={mapZoom} style={{ height: "100%", width: "100%", borderRadius: 8 }}>
-            <LayersControl position="topright">
-              <LayersControl.BaseLayer checked name="OpenStreetMap">
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-              </LayersControl.BaseLayer>
-              <LayersControl.BaseLayer name="Esri World Imagery (спутник)">
-                <TileLayer
-                  attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
-                  url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                />
-              </LayersControl.BaseLayer>
-              <LayersControl.BaseLayer name="CyclOSM (велосипед)">
-                <TileLayer
-                  attribution='&copy; <a href="https://www.cyclosm.org">CyclOSM</a> | Map data &copy; OpenStreetMap contributors'
-                  url="https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
-                />
-              </LayersControl.BaseLayer>
-            </LayersControl>
+          <MapContainer className="trip-map" center={center} zoom={mapZoom} style={{ height: "100%", width: "100%", borderRadius: 8 }}>
+            <BaseMapLayers />
+            <InvalidateSizeOnChange w={mapBox.w} h={mapBox.h} />
             <MapView
               center={center}
               zoom={mapZoom}
@@ -750,9 +811,14 @@ export default function TripDetailPage() {
               canEdit={isOwner}
             />
           </MapContainer>
+          <div
+            style={{ position: "absolute", right: 4, bottom: 4, width: 16, height: 16, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #666 50%)", borderRadius: 2, zIndex: 1000 }}
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { kind: "map", mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
+            title="Изменить размер карты"
+          />
         </div>
         {isOwner && (isDrawingRoute || drawnPoints.length > 0) && (
-          <div style={{ marginTop: 8, padding: 8, border: "1px solid #e0e0e0", borderRadius: 8, background: "#fafafa" }}>
+          <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
             <div>Нарисовано точек: {drawnPoints.length}, длина: ~{drawnDistanceKm.toFixed(2)} км</div>
             {drawnPoints.length >= 2 && !isDrawingRoute && (
               <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
@@ -843,7 +909,7 @@ export default function TripDetailPage() {
                     borderRadius: 8,
                     overflow: "hidden",
                     cursor: "pointer",
-                    background: "#fafafa",
+                    background: "#E5F0FA",
                   }}
                   title="Нажмите, чтобы показать действия"
                 >
@@ -875,9 +941,9 @@ export default function TripDetailPage() {
                     style={{
                       marginTop: 6,
                       padding: 8,
-                      border: "1px solid #e0e0e0",
+                      border: "1px solid #9bbad1",
                       borderRadius: 8,
-                      background: "#fff",
+                      background: "#E5F0FA",
                       boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
                       fontSize: 12,
                     }}
@@ -931,15 +997,20 @@ export default function TripDetailPage() {
           })}
         </div>
       )}
-      <div style={{ position: "fixed", right: 16, top: 120, width: 320, height: 400, border: "1px solid #e0e0e0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#fff", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 1000 }}>
-        <div style={{ fontWeight: 600, marginBottom: 8 }}>Чат поездки</div>
+      <div style={{ position: "fixed", left: chatBox.x, top: chatBox.y, width: chatBox.w, height: chatBox.h, border: "1px solid #9bbad1", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#E5F0FA", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 1000 }}>
+        <div
+          style={{ fontWeight: 600, marginBottom: 8, cursor: "move", userSelect: "none" }}
+          onMouseDown={(e) => { dragRef.current = { kind: "chat", mode: "move", sx: e.clientX, sy: e.clientY, start: { ...chatBox } }; }}
+        >
+          Чат поездки <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>
+        </div>
         {chatError && <div style={{ color: "crimson", fontSize: 12, marginBottom: 4 }}>{chatError}</div>}
-        <div style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #eee", borderRadius: 8, padding: 8, background: "#fafafa" }}>
+        <div ref={chatScrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #b7d2e5", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
           {chatMessages.length === 0 ? (
             <div style={{ color: "#666" }}>Пока нет сообщений</div>
           ) : (
             chatMessages.map((m) => (
-              <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: "1px solid #eee" }}>
+              <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: "1px solid #b7d2e5" }}>
                 <div style={{ fontWeight: 600, fontSize: 12, color: "#6a1b9a" }}>{m.author_name || "Пользователь"}</div>
                 <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</div>
               </div>
@@ -947,7 +1018,7 @@ export default function TripDetailPage() {
           )}
         </div>
         {isOwner && showEmoji && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6, padding: 6, border: "1px solid #eee", borderRadius: 8, background: "#fff", maxHeight: 120, overflowY: "auto" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6, padding: 6, border: "1px solid #b7d2e5", borderRadius: 8, background: "#E5F0FA", maxHeight: 120, overflowY: "auto" }}>
             {travelEmojis.map((em) => (
               <button key={em} type="button" onClick={() => { setChatText((t) => t + em); setShowEmoji(false); }} style={{ fontSize: 18, border: "none", background: "transparent", cursor: "pointer", padding: 2 }}>
                 {em}
@@ -956,8 +1027,8 @@ export default function TripDetailPage() {
           </div>
         )}
         {isOwner ? (
-          <div style={{ display: "flex", gap: 6 }}>
-            <button type="button" onClick={() => setShowEmoji((v) => !v)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }} title="Эмодзи">
+          <div style={{ display: "flex", gap: 6, minWidth: 0 }}>
+            <button type="button" onClick={() => setShowEmoji((v) => !v)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0 }} title="Эмодзи">
               😊
             </button>
             <input
@@ -966,22 +1037,27 @@ export default function TripDetailPage() {
               value={chatText}
               onChange={(e) => setChatText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") void onSendChat(); }}
-              style={{ flex: 1, padding: 6, borderRadius: 6, border: "1px solid #ccc" }}
+              style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 6, border: "1px solid #9bbad1" }}
             />
-            <button type="button" onClick={() => void onSendChat()} disabled={!chatText.trim() || chatSending}>
-              Отправить
+            <button type="button" onClick={() => void onSendChat()} disabled={!chatText.trim() || chatSending} title="Отправить (Enter)" style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0, fontSize: 18, lineHeight: 1 }}>
+              ↵
             </button>
           </div>
         ) : (
           <div style={{ fontSize: 12, color: "#666" }}>Только автор поездки может писать в чат.</div>
         )}
+        <div
+          style={{ position: "absolute", right: 4, bottom: 4, width: 14, height: 14, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #999 50%)", borderRadius: 2 }}
+          onMouseDown={(e) => { e.stopPropagation(); dragRef.current = { kind: "chat", mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...chatBox } }; }}
+          title="Растянуть"
+        />
       </div>
       {mapExpanded && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setMapExpanded(false)}>
-          <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#fff", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2001, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
               {isOwner && (!isDrawingRoute ? (
-                <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+                <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                   {routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
                 </button>
               ) : (
@@ -990,38 +1066,19 @@ export default function TripDetailPage() {
                     Закончить
                   </button>
                   {drawnPoints.length > 0 && (
-                    <button type="button" onClick={undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+                    <button type="button" onClick={undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                       Отменить точку
                     </button>
                   )}
-                  <button type="button" onClick={clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>
+                  <button type="button" onClick={clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                     Очистить
                   </button>
                 </>
               ))}
-              <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer" }}>Свернуть</button>
+              <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>Свернуть</button>
             </div>
-            <MapContainer center={center} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
-              <LayersControl position="topright">
-                <LayersControl.BaseLayer checked name="OpenStreetMap">
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
-                </LayersControl.BaseLayer>
-                <LayersControl.BaseLayer name="Esri World Imagery (спутник)">
-                  <TileLayer
-                    attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
-                    url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                  />
-                </LayersControl.BaseLayer>
-                <LayersControl.BaseLayer name="CyclOSM (велосипед)">
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.cyclosm.org">CyclOSM</a> | Map data &copy; OpenStreetMap contributors'
-                    url="https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
-                  />
-                </LayersControl.BaseLayer>
-              </LayersControl>
+            <MapContainer className="trip-map" center={center} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
+              <BaseMapLayers />
               <MapView
                 center={center}
                 zoom={mapZoom}

@@ -145,6 +145,25 @@ class TripEventModel(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
 
+class GeneralChatMessageModel(Base):
+    """General chat message (all authenticated users)."""
+    __tablename__ = "general_chat_messages"
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+class TripRatingModel(Base):
+    """One rating per user per trip."""
+    __tablename__ = "trip_ratings"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating = Column(Float, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+
 # Create indexes after model definitions
 Index("ix_users_email", UserModel.email, unique=True)
 Index("ix_users_username", UserModel.username, unique=True)
@@ -153,6 +172,10 @@ Index("ix_media_trip_id", MediaModel.trip_id)
 Index("ix_media_user_id", MediaModel.user_id)
 Index("ix_trip_chat_trip_id", TripChatMessageModel.trip_id)
 Index("ix_trip_chat_created_at", TripChatMessageModel.created_at)
+
+Index("ix_general_chat_created_at", GeneralChatMessageModel.created_at)
+Index("ix_trip_ratings_trip_id", TripRatingModel.trip_id)
+Index("ix_trip_ratings_user_trip", TripRatingModel.user_id, TripRatingModel.trip_id, unique=True)
 
 
 # === Engine & Session Management ===
@@ -338,6 +361,27 @@ def _create_tables_raw(db_path: str) -> None:
         "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_events_created_at ON trip_events (created_at)")
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS general_chat_messages ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "user_id VARCHAR NOT NULL, "
+        "text TEXT NOT NULL, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_general_chat_created_at ON general_chat_messages (created_at)")
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_ratings ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "user_id VARCHAR NOT NULL, "
+        "rating FLOAT NOT NULL, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE, "
+        "UNIQUE(user_id, trip_id))"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_ratings_trip_id ON trip_ratings (trip_id)")
 
     conn.commit()
     conn.close()
@@ -729,3 +773,99 @@ def list_trip_events(limit: int = 50, q: str | None = None) -> list[TripEventMod
         from sqlalchemy import or_
         query = query.filter(or_(TripEventModel.trip_name.ilike(like), TripEventModel.message.ilike(like), TripEventModel.event_type.ilike(like)))
     return query.order_by(TripEventModel.created_at.desc()).limit(limit).all()
+
+def create_general_chat_message(user_id: str, text: str) -> GeneralChatMessageModel:
+    if not text or not text.strip():
+        raise ValidationError("Текст сообщения не может быть пустым", field="text")
+    repo = Repository(GeneralChatMessageModel)
+    return repo.create(user_id=user_id, text=text.strip()[:5000])
+
+
+def list_general_chat_messages(limit: int = 100, offset: int = 0) -> list[GeneralChatMessageModel]:
+    session = get_session()
+    limit = max(1, min(int(limit), 200))
+    offset = max(0, int(offset))
+    rows = (
+        session.query(GeneralChatMessageModel)
+        .order_by(GeneralChatMessageModel.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    rows.reverse()
+    return rows
+
+def upsert_trip_rating(trip_id: str, user_id: str, rating: float) -> TripRatingModel:
+    """Create or update a user's rating for a trip (one rating per user/trip)."""
+    allowed = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
+    if rating not in allowed:
+        raise ValidationError("Рейтинг должен быть от 1 до 5 с шагом 0.5", field="rating")
+    session = get_session()
+    existing = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
+    if existing:
+        try:
+            existing.rating = rating
+            session.commit()
+            session.refresh(existing)
+            return existing
+        except SQLAlchemyError:
+            session.rollback()
+            raise
+    repo = Repository(TripRatingModel)
+    try:
+        return repo.create(trip_id=trip_id, user_id=user_id, rating=rating)
+    except IntegrityError:
+        session.rollback()
+        # Race: another request inserted first — update instead.
+        existing = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
+        if existing is None:
+            raise
+        try:
+            existing.rating = rating
+            session.commit()
+            session.refresh(existing)
+            return existing
+        except SQLAlchemyError:
+            session.rollback()
+            raise
+
+
+def get_trip_rating_summary(trip_id: str, user_id: str | None = None) -> dict:
+    session = get_session()
+    from sqlalchemy import func
+    row = session.query(func.avg(TripRatingModel.rating), func.count(TripRatingModel.id)).filter_by(trip_id=trip_id).first()
+    avg = float(row[0]) if row and row[0] is not None else None
+    count = int(row[1]) if row else 0
+    my = None
+    if user_id:
+        mine = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
+        if mine:
+            my = float(mine.rating)
+    return {"avg_rating": avg, "ratings_count": count, "my_rating": my}
+
+
+def list_top_trips(limit: int = 20) -> list[dict]:
+    session = get_session()
+    from sqlalchemy import func
+    rows = (
+        session.query(
+            TripModel,
+            func.avg(TripRatingModel.rating).label("avg_rating"),
+            func.count(TripRatingModel.id).label("ratings_count"),
+        )
+        .join(TripRatingModel, TripRatingModel.trip_id == TripModel.id)
+        .group_by(TripModel.id)
+        .order_by(func.avg(TripRatingModel.rating).desc(), func.count(TripRatingModel.id).desc(), TripModel.created_at.desc())
+        .limit(max(1, min(int(limit), 100)))
+        .all()
+    )
+    result = []
+    for trip, avg_rating, ratings_count in rows:
+        result.append({
+            "id": trip.id,
+            "name": trip.name,
+            "user_id": trip.user_id,
+            "avg_rating": float(avg_rating) if avg_rating is not None else None,
+            "ratings_count": int(ratings_count),
+        })
+    return result
