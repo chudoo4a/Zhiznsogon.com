@@ -192,3 +192,15 @@ def test_users_locations_requires_auth_and_returns_shape(client, register_user):
     body = r2.json()
     assert body["success"] is True
     assert "users" in body
+
+def test_trip_rating_not_found(client, register_user):
+    _, headers = register_user("rnf")
+    r = client.post("/trips/00000000-0000-0000-0000-000000000000/rating", headers=headers, json={"rating": 4.0})
+    assert r.status_code == 404
+    r2 = client.get("/trips/00000000-0000-0000-0000-000000000000/rating", headers=headers)
+    assert r2.status_code == 404
+
+
+def test_general_chat_requires_auth(client):
+    r = client.get("/chat/general")
+    assert r.status_code in (401, 403)
