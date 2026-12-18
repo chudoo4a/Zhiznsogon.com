@@ -307,7 +307,6 @@ export default function TripDetailPage() {
       setLoading(true);
       setError(null);
       setLastRouteInfo(null);
-      setEditedRoutePoints(null);
     }
     try {
       const [t, m, c] = await Promise.all([
