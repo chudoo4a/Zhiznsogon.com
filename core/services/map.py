@@ -1,0 +1,57 @@
+import json
+
+from core.database import TripModel, UserModel, get_session, list_users_with_home_location
+
+
+def get_user_locations(current_user_id: str) -> list[dict]:
+    users = list_users_with_home_location()
+    items = []
+    for u in users:
+        items.append({
+            "id": u.id,
+            "display_name": u.display_name,
+            "username": u.username,
+            "avatar_url": f"/auth/avatar?uid={u.id}" if getattr(u, "avatar_path", None) else None,
+            "home_lat": u.home_lat,
+            "home_lng": u.home_lng,
+            "is_me": u.id == current_user_id,
+        })
+    return items
+
+
+def get_map_trips(*, limit: int = 100, current_user_id: str) -> list[dict]:
+    safe_limit = max(1, min(int(limit), 200))
+    session = get_session()
+    rows = session.query(TripModel).order_by(TripModel.created_at.desc()).limit(safe_limit).all()
+    user_ids = list({t.user_id for t in rows})
+    names = {}
+    if user_ids:
+        users = session.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
+        names = {u.id: (u.display_name or u.username) for u in users}
+    items = []
+    for t in rows:
+        pts = []
+        try:
+            parsed = json.loads(t.route_json or "[]")
+            if isinstance(parsed, list):
+                if len(parsed) > 300:
+                    step = max(1, len(parsed)//300)
+                    parsed = parsed[::step]
+                for p in parsed:
+                    lat = p.get("lat"); lng = p.get("lng")
+                    if lat is None or lng is None:
+                        continue
+                    lat=float(lat); lng=float(lng)
+                    if -90 <= lat <= 90 and -180 <= lng <= 180:
+                        pts.append({"lat": lat, "lng": lng})
+        except Exception:
+            pts = []
+        items.append({
+            "id": t.id,
+            "name": t.name,
+            "user_id": t.user_id,
+            "owner_name": names.get(t.user_id, "Пользователь"),
+            "is_owner": t.user_id == current_user_id,
+            "route_points": pts,
+        })
+    return items

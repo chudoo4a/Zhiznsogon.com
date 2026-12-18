@@ -173,9 +173,11 @@ app = FastAPI(
 from api.routers.ratings import router as ratings_router
 from api.routers.chat import router as chat_router
 from api.routers.events import router as events_router
+from api.routers.map import router as map_router
 app.include_router(ratings_router)
 app.include_router(chat_router)
 app.include_router(events_router)
+app.include_router(map_router)
 
 
 # CORS for Vite dev server (and optional prod origins via env)
@@ -295,55 +297,7 @@ def _user_dict(user: UserModel) -> dict:
     }
 
 
-def _trip_summary_dict(trip) -> dict:
-    return {
-        "id": trip.id,
-        "user_id": trip.user_id,
-        "name": trip.name,
-        "description": trip.description,
-        "route_format": trip.route_format,
-        "created_at": trip.created_at,
-    }
-
-
-def _trip_detail_dict(trip) -> dict:
-    data = _trip_summary_dict(trip)
-    data["route_json"] = trip.route_json
-    data["updated_at"] = trip.updated_at
-    return data
-
-
-def _media_dict(media) -> dict:
-    mid = media.id
-    return {
-        "id": mid,
-        "trip_id": media.trip_id,
-        "user_id": media.user_id,
-        "file_name": media.file_name,
-        "media_type": media.media_type,
-        "coordinate_lat": media.coordinate_lat,
-        "coordinate_lng": media.coordinate_lng,
-        "altitude": media.altitude,
-        "taken_at": media.taken_at,
-        "file_url": f"/media/{mid}/file",
-        "thumb_url": f"/media/{mid}/thumb",
-    }
-
-
-def _require_trip_exists(trip_id: str) -> object:
-    """Validate that the trip exists (read access)."""
-    trip = get_trip_by_id(trip_id)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    return trip
-
-
-def _require_owned_trip(trip_id: str, user: UserModel):
-    """Validate that the trip exists and belongs to the current user."""
-    trip = _require_trip_exists(trip_id)
-    if trip.user_id != user.id:
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    return trip
+from api.trip_utils import trip_summary_dict as _trip_summary_dict, trip_detail_dict as _trip_detail_dict, media_dict as _media_dict, require_trip_exists as _require_trip_exists, require_owned_trip as _require_owned_trip
 
 
 # ============ Health check ============
@@ -428,68 +382,6 @@ async def login(payload: LoginRequest) -> dict:
 async def get_me(current_user: UserModel = Depends(get_current_user)) -> dict:
     """Return the authenticated user's profile."""
     return {"success": True, "user": _user_dict(current_user)}
-
-
-@app.get("/users/locations")
-async def list_user_locations(current_user: UserModel = Depends(get_current_user)) -> dict:
-    """List users with home location set (for map)."""
-    users = list_users_with_home_location()
-    items = []
-    for u in users:
-        items.append({
-            "id": u.id,
-            "display_name": u.display_name,
-            "username": u.username,
-            "avatar_url": f"/auth/avatar?uid={u.id}" if getattr(u, "avatar_path", None) else None,
-            "home_lat": u.home_lat,
-            "home_lng": u.home_lng,
-            "is_me": u.id == current_user.id,
-        })
-    return {"success": True, "users": items}
-
-@app.get("/map/trips")
-async def list_map_trips(limit: int = 100, current_user: UserModel = Depends(get_current_user)) -> dict:
-    """List trips for start-page map layer (readable by authenticated users).
-
-    Pre-MVP: any authenticated user can read. Limit is capped to reduce geo-data exposure.
-    TODO(role-model): restrict by visibility/roles.
-    """
-    safe_limit = max(1, min(int(limit), 200))
-    session = get_session()
-    rows = session.query(TripModel).order_by(TripModel.created_at.desc()).limit(safe_limit).all()
-    user_ids = list({t.user_id for t in rows})
-    names = {}
-    if user_ids:
-        users = session.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
-        names = {u.id: (u.display_name or u.username) for u in users}
-    items = []
-    for t in rows:
-        pts = []
-        try:
-            parsed = json.loads(t.route_json or "[]")
-            if isinstance(parsed, list):
-                # downsample for map payload
-                if len(parsed) > 300:
-                    step = max(1, len(parsed)//300)
-                    parsed = parsed[::step]
-                for p in parsed:
-                    lat = p.get("lat"); lng = p.get("lng")
-                    if lat is None or lng is None:
-                        continue
-                    lat=float(lat); lng=float(lng)
-                    if -90 <= lat <= 90 and -180 <= lng <= 180:
-                        pts.append({"lat": lat, "lng": lng})
-        except Exception:
-            pts = []
-        items.append({
-            "id": t.id,
-            "name": t.name,
-            "user_id": t.user_id,
-            "owner_name": names.get(t.user_id, "Пользователь"),
-            "is_owner": t.user_id == current_user.id,
-            "route_points": pts,
-        })
-    return {"success": True, "trips": items}
 
 
 @app.patch("/auth/me", response_model=UserResponse)
