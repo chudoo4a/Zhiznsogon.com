@@ -1,9 +1,11 @@
+import type { ChangeEvent } from "react";
+
 type MediaItem = {
   id: string;
   file_name: string;
   media_type: string;
-  coordinate_lat: string | number | null;
-  coordinate_lng: string | number | null;
+  coordinate_lat?: string | number | null;
+  coordinate_lng?: string | number | null;
   file_url?: string | null;
   thumb_url?: string | null;
 };
@@ -25,7 +27,7 @@ export function TripMediaSection(props: {
   bindBusy: boolean;
   selectedMediaId: string | null;
   pendingDeleteId: string | null;
-  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   onSelect: (id: string | null) => void;
   onBind: (id: string) => void;
   onUnbind: (id: string) => void;

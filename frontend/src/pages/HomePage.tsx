@@ -91,6 +91,7 @@ export default function HomePage() {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const selectedTripIdRef = useRef<string | null>(null);
   const [selectedRoutePoints, setSelectedRoutePoints] = useState<Array<{lat:number;lng:number}>>([]);
   const [selectedTripMedia, setSelectedTripMedia] = useState<MediaItem[]>([]);
   const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);

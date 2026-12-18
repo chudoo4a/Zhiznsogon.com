@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
+import { apiFetch } from "../../api/client";
+
+export type WallRect = { x:number; y:number; w:number; h:number };
+export type WallTrip = { id: string; wall_x?: number | null; wall_y?: number | null; wall_w?: number | null; wall_h?: number | null; wall_order?: number | null };
+
+function snap(v: number) { return Math.round(v / 24) * 24; }
+
+export function defaultRect(index: number): WallRect {
+  const col = index % 3;
+  const row = Math.floor(index / 3);
+  return { x: 24 + col * 360, y: 24 + row * 320, w: 320, h: 280 };
+}
+
+export function normalizeRect(input: any, index: number): WallRect {
+  const d = defaultRect(index);
+  const w = typeof input.wall_w === "number" ? input.wall_w : (input.wall_size === "s" ? 240 : input.wall_size === "l" ? 420 : 320);
+  const h = typeof input.wall_h === "number" ? input.wall_h : (input.wall_size === "s" ? 210 : input.wall_size === "l" ? 360 : 280);
+  return {
+    x: typeof input.wall_x === "number" ? input.wall_x : d.x,
+    y: typeof input.wall_y === "number" ? input.wall_y : d.y,
+    w: Math.max(240, Math.min(1000, w < 24 ? w * 120 : w)),
+    h: Math.max(200, Math.min(900, h < 24 ? h * 120 : h)),
+  };
+}
+
+function rectsOverlap(a: WallRect, b: WallRect) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: number): Record<string, WallRect> {
+  const next: Record<string, WallRect> = {};
+  let autoX = 20, autoY = 20, rowH = 0;
+  const maxW = Math.max(600, canvasWidth - 40);
+  for (const t of list) {
+    const hasPos = typeof t.wall_x === 'number' && typeof t.wall_y === 'number';
+    const anyT: any = t;
+    const w = typeof t.wall_w === "number" ? t.wall_w : (anyT.wall_size === "s" ? 240 : anyT.wall_size === "l" ? 420 : 320);
+    const h = typeof t.wall_h === "number" ? t.wall_h : (anyT.wall_size === "s" ? 210 : anyT.wall_size === "l" ? 360 : 280);
+    const rw = Math.max(240, Math.min(1000, w < 24 ? w * 120 : w));
+    const rh = Math.max(200, Math.min(900, h < 24 ? h * 120 : h));
+    let x = hasPos ? (t.wall_x as number) : autoX;
+    let y = hasPos ? (t.wall_y as number) : autoY;
+    if (!hasPos) {
+      if (autoX + rw > maxW) { autoX = 20; autoY += rowH + 20; rowH = 0; x = autoX; y = autoY; }
+      autoX += rw + 20; rowH = Math.max(rowH, rh);
+    }
+    next[t.id] = { x: Math.max(0, x), y: Math.max(0, y), w: rw, h: rh };
+  }
+  const ids = list.map(t => t.id);
+  for (let i=0;i<ids.length;i++){
+    for (let j=0;j<i;j++){
+      const a=next[ids[i]], b=next[ids[j]];
+      const ti: any = list[i];
+      if (a && b && rectsOverlap(a,b) && !(typeof ti.wall_x === 'number' && typeof ti.wall_y === 'number')) {
+        a.y = b.y + b.h + 20;
+      }
+    }
+  }
+  return next;
+}
+
+export function useWallLayout(trips: WallTrip[]) {
+  const [layout, setLayout] = useState<Record<string, WallRect>>({});
+  const layoutRef = useRef<Record<string, WallRect>>({});
+  const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
+  const [maxZ, setMaxZ] = useState(10);
+
+  useEffect(() => { layoutRef.current = layout; }, [layout]);
+
+  useEffect(() => {
+    const m = Math.max(10, ...trips.map(t => typeof t.wall_order === 'number' ? t.wall_order : 0));
+    setMaxZ(m);
+  }, [trips]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastEv: MouseEvent | null = null;
+    const applyMove = () => {
+      raf = 0;
+      const e = lastEv;
+      const d = dragRef.current; if (!d || !e) return;
+      const dx = e.clientX - d.sx;
+      const dy = e.clientY - d.sy;
+      setLayout((prev) => {
+        const next = { ...prev };
+        const cur = next[d.id] || { x: d.ox, y: d.oy, w: d.ow, h: d.oh };
+        if (d.mode === 'move') {
+          next[d.id] = { ...cur, x: Math.max(12, snap(d.ox + dx)), y: Math.max(12, snap(d.oy + dy)) };
+        } else {
+          next[d.id] = { ...cur, w: Math.max(240, snap(d.ow + dx)), h: Math.max(200, snap(d.oh + dy)) };
+        }
+        const moving = next[d.id];
+        const ids = Object.keys(next).filter((id) => id !== d.id);
+        for (const id of ids) {
+          const b = { ...next[id] };
+          const a = moving;
+          const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (overlapX <= 0 || overlapY <= 0) continue;
+          const pushX = overlapX - 56;
+          const pushY = overlapY - 56;
+          if (pushX <= 0 && pushY <= 0) continue;
+          if ((pushX > 0 && pushX < pushY) || pushY <= 0) {
+            const dir = (a.x + a.w/2) < (b.x + b.w/2) ? 1 : -1;
+            b.x = Math.max(12, b.x + dir * Math.min(pushX, 8));
+          } else {
+            const dir = (a.y + a.h/2) < (b.y + b.h/2) ? 1 : -1;
+            b.y = Math.max(12, b.y + dir * Math.min(pushY, 8));
+          }
+          next[id] = b;
+        }
+        return next;
+      });
+    };
+    function onMove(e: MouseEvent) {
+      if (!dragRef.current) return;
+      lastEv = e;
+      if (!raf) raf = window.requestAnimationFrame(applyMove);
+    }
+    async function onUp() {
+      if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
+      if (lastEv) applyMove();
+      lastEv = null;
+      const d = dragRef.current; if (!d) return;
+      dragRef.current = null;
+      const snapShot = layoutRef.current;
+      const before = d.snapshot || {};
+      const changed = Object.entries(snapShot).filter(([id, cur]) => {
+        const b = before[id];
+        if (!b) return true;
+        return b.x !== cur.x || b.y !== cur.y || b.w !== cur.w || b.h !== cur.h;
+      });
+      if (changed.length === 0) return;
+      try {
+        await apiFetch('/wall/layout', {
+          method: 'PATCH',
+          body: JSON.stringify({ items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h })) }),
+        });
+      } catch (e) {
+        console.warn('Wall layout save failed', e);
+      }
+    }
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); if (raf) window.cancelAnimationFrame(raf); };
+  }, []);
+
+  const startDrag = (id: string, mode: 'move'|'resize', e: ReactMouseEvent, rect: WallRect, z: number) => {
+    dragRef.current = { id, mode, sx: e.clientX, sy: e.clientY, ox: rect.x, oy: rect.y, ow: rect.w, oh: rect.h, oz: z, snapshot: { ...layoutRef.current } };
+  };
+
+  const bringToFrontZ = (_id: string) => {
+    setMaxZ((z) => z + 1);
+  };
+
+  const setRect = (id: string, rect: WallRect) => setLayout(prev => ({ ...prev, [id]: rect }));
+
+  return { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, setMaxZ, setRect, dragRef };
+}

@@ -5,6 +5,7 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { useAuth } from "../contexts/AuthContext";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
@@ -274,9 +275,14 @@ export default function StartPage() {
 
         <Paper sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
-            <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />} sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
-              Мой профиль (поездки и карта)
-            </Button>
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+              <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />} sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+                Мой профиль (поездки и карта)
+              </Button>
+              <Button component={RouterLink as any} to="/wall" variant="contained" sx={{ bgcolor: "#d7c7ef", color: "#000", "&:hover": { bgcolor: "#c7b0e8" } }}>
+                Стена
+              </Button>
+            </Box>
             <Typography variant="h6" sx={{ flex: 1, textAlign: "center" }}>Карта профилей</Typography>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
               <input type="checkbox" checked={showTripsLayer} onChange={(e) => setShowTripsLayer(e.target.checked)} />

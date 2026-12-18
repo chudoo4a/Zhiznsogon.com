@@ -23,6 +23,7 @@
 ### Основные сущности
 - `users` — пользователь, профиль, домашняя точка.
 - `trips` — поездка (name/description/route_json/route_format/owner).
+- `trip_wall_items` — настройки стены/карточки поездки (one-to-one: cover/wall_size/wall_opacity/wall_order/wall_w/h/wall_x/y/wall_bg).
 - `media` — фото/видео, привязка к поездке и координатам.
 - `trip_chat_messages` — чат поездки.
 - `general_chat_messages` — общий чат.
@@ -37,17 +38,20 @@
 
 ### Ключевые эндпоинты
 - Auth: `/auth/register`, `/auth/login`, `/auth/me`
-- Trips: `/trips`, `/trips/{id}`, `/trips/top`, `/trips/{id}/rating`
+- Trips: `/trips`, `/trips/{id}`, `/trips/top`, `/trips/{id}/rating` (включая wall-поля: cover/wall_size/wall_opacity/wall_order/wall_w/h/x/y/bg)
+- Wall: `PATCH /wall/layout` (batch layout), `PUT /wall/items/{trip_id}` (настройки карточки)
 - Chat: `/trips/{id}/chat`, `/chat/general`
 - Events: `/events/trips`
 - Map: `/map/trips` (список маршрутов для карты, лимит capped)
 - Media: `/media/upload`, `/trips/{id}/media`, `/media/{id}`, `/media/file/{id}`, `/media/thumb/{id}`
+- Routes parse: `/routes/parse` (GPX/KML/TCX)
 
 ## Frontend
 
 ### Роуты
 - `/` — StartPage (лучшие поездки, карта, обновления, общий чат)
 - `/my` — HomePage (мои поездки + карта предпросмотра)
+- `/wall` — WallPage (Travel Journal: карточки поездок, drag/resize, оформление, рейтинг)
 - `/trips/:id` — TripDetailPage (маршрут/медиа/чат/рейтинг)
 - `/profile` — профиль
 - `/login` — вход

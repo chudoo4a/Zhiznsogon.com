@@ -87,18 +87,58 @@ class RoutePoint(StrictModel):
     time: Optional[datetime] = None
 
 
+
+import re as _re
+
+_ALLOWED_EMOJI_URL_PREFIXES = ("https://fonts.gstatic.com/s/e/notoemoji/",)
+_EMOJI_TOKEN_RE = _re.compile(r"!\[emoji:([^\]]+)\]")
+_EMOJI_KEY_RE = _re.compile(r"^[a-z0-9_-]+:[a-z0-9_-]+$")
+
+def _validate_emoji_markers(text: str) -> str:
+    for m in _EMOJI_TOKEN_RE.finditer(text or ""):
+        token = m.group(1)
+        if _EMOJI_KEY_RE.match(token):
+            continue
+        if token.startswith("https://") and any(token.startswith(p) for p in _ALLOWED_EMOJI_URL_PREFIXES):
+            continue
+        raise ValueError("Недопустимый emoji-маркер в описании")
+    return text
 class TripCreateRequest(StrictModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=5000)
     route_points: List[RoutePoint] = Field(default_factory=list, max_length=100_000)
     route_format: RouteFormatLiteral = "gpx"
 
+    @field_validator("description")
+    @classmethod
+    def validate_description_emoji(cls, v: str) -> str:
+        return _validate_emoji_markers(v)
+
 
 class TripUpdateRequest(StrictModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = Field(default=None, max_length=5000)
+
+    @field_validator("description")
+    @classmethod
+    def validate_description_emoji(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        return _validate_emoji_markers(v)
     route_points: Optional[List[RoutePoint]] = None
     route_format: Optional[RouteFormatLiteral] = None
+    cover_media_id: Optional[str] = Field(default=None, max_length=100)
+    clear_cover: Optional[bool] = False
+    wall_size: Optional[Literal["s", "m", "l"]] = None
+    wall_opacity: Optional[float] = Field(default=None, ge=0.05, le=1.0)
+    wall_order: Optional[float] = Field(default=None, ge=-100000, le=100000)
+    wall_w: Optional[float] = Field(default=None, ge=1, le=2000)
+    wall_h: Optional[float] = Field(default=None, ge=1, le=1200)
+    wall_x: Optional[float] = Field(default=None, ge=-5000, le=50000)
+    wall_y: Optional[float] = Field(default=None, ge=-5000, le=100000)
+    wall_bg: Optional[str] = Field(default=None, max_length=64)
+    clear_wall_bg: Optional[bool] = False
+    clear_wall_layout: Optional[bool] = False
 
 
 class TripSummary(BaseModel):
@@ -109,6 +149,15 @@ class TripSummary(BaseModel):
     name: str
     description: Optional[str] = None
     route_format: str
+    cover_media_id: Optional[str] = None
+    wall_size: Optional[str] = None
+    wall_opacity: Optional[float] = None
+    wall_order: Optional[float] = None
+    wall_w: Optional[float] = None
+    wall_h: Optional[float] = None
+    wall_x: Optional[float] = None
+    wall_y: Optional[float] = None
+    wall_bg: Optional[str] = None
     created_at: Optional[datetime] = None
 
 

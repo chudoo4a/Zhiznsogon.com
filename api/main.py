@@ -173,12 +173,14 @@ app = FastAPI(
 from api.routers.ratings import router as ratings_router
 from api.routers.chat import router as chat_router
 from api.routers.events import router as events_router
+from api.routers.wall import router as wall_router
 from api.routers.map import router as map_router
 from api.routers.media import router as media_router
 from api.routers.trips import router as trips_router
 app.include_router(ratings_router)
 app.include_router(chat_router)
 app.include_router(events_router)
+app.include_router(wall_router)
 app.include_router(map_router)
 app.include_router(trips_router)
 app.include_router(media_router)

@@ -4,6 +4,10 @@ import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, Circle
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { snapToRoute } from "../utils/geo";
+import { BaseMapLayers } from "../components/map/BaseMapLayers";
+import { TripRating } from "../components/trip/TripRating";
+import { TripChatPanel } from "../components/trip/TripChatPanel";
+import { TripMediaSection } from "../components/trip/TripMediaSection";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -264,8 +268,9 @@ function MapView(props: MapViewProps) {
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
-  const backTo = (location.state as { from?: string } | null)?.from === "/" ? "/" : "/my";
-  const backLabel = backTo === "/" ? "← На стартовую" : "← К списку";
+  const from = (location.state as { from?: string } | null)?.from;
+  const backTo = from === "/" ? "/" : from === "/wall" ? "/wall" : "/my";
+  const backLabel = backTo === "/" ? "← На стартовую" : backTo === "/wall" ? "← К стене" : "← К списку";
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -495,7 +500,6 @@ export default function TripDetailPage() {
     const basePoints = routePoints.length > 0 ? downsampledRoutePoints.slice() : [];
     setDrawnPoints(basePoints);
     setBindMediaId(null);
-    setEditedRoutePoints(null);
   }
   function finishDrawingRoute() {
     setIsDrawingRoute(false);
@@ -727,7 +731,7 @@ export default function TripDetailPage() {
           </MapContainer>
           <div
             style={{ position: "absolute", right: 4, bottom: 4, width: 16, height: 16, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #666 50%)", borderRadius: 2, zIndex: 1000 }}
-            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { kind: "map", mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
             title="Изменить размер карты"
           />
         </div>
@@ -829,6 +833,7 @@ export default function TripDetailPage() {
               <MapView
                 center={center}
                 zoom={mapZoom}
+                fitKey={String(id ?? "")}
                 bindMediaId={bindMediaId}
                 onPickMap={onPickMap}
                 isDrawingRoute={isDrawingRoute}

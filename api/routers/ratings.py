@@ -37,6 +37,29 @@ async def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_c
     return {"success": True, "trips": items}
 
 
+@router.get("/trips/ratings/batch")
+async def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user)) -> dict:
+    """Return rating summaries for multiple trips (ids comma-separated)."""
+    raw = [x.strip() for x in ids.split(",") if x.strip()]
+    # dedupe, cap
+    seen = set()
+    trip_ids = []
+    for tid in raw:
+        if tid in seen:
+            continue
+        seen.add(tid)
+        trip_ids.append(tid)
+        if len(trip_ids) >= 200:
+            break
+    result = {}
+    for tid in trip_ids:
+        trip = get_trip_by_id(tid)
+        if trip is None:
+            continue
+        result[tid] = get_trip_rating_summary(tid, user_id=current_user.id)
+    return {"success": True, "ratings": result}
+
+
 @router.get("/trips/{trip_id}/rating")
 async def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user)) -> dict:
     trip = get_trip_by_id(trip_id)

@@ -2,19 +2,29 @@ from core.database import UserModel, get_trip_by_id
 from core.error_handling import ForbiddenError, NotFoundError
 
 
-def trip_summary_dict(trip) -> dict:
+def trip_summary_dict(trip, wall=None) -> dict:
+    src = wall or trip
     return {
         "id": trip.id,
         "user_id": trip.user_id,
         "name": trip.name,
         "description": trip.description,
         "route_format": trip.route_format,
+        "cover_media_id": getattr(src, "cover_media_id", None),
+        "wall_size": getattr(src, "wall_size", "m") or "m",
+        "wall_opacity": getattr(src, "wall_opacity", 1.0) if getattr(src, "wall_opacity", None) is not None else 1.0,
+        "wall_order": getattr(src, "wall_order", None),
+        "wall_w": getattr(src, "wall_w", None),
+        "wall_h": getattr(src, "wall_h", None),
+        "wall_x": getattr(src, "wall_x", None),
+        "wall_y": getattr(src, "wall_y", None),
+        "wall_bg": getattr(src, "wall_bg", None),
         "created_at": trip.created_at,
     }
 
 
-def trip_detail_dict(trip) -> dict:
-    data = trip_summary_dict(trip)
+def trip_detail_dict(trip, wall=None) -> dict:
+    data = trip_summary_dict(trip, wall=wall)
     data["route_json"] = trip.route_json
     data["updated_at"] = trip.updated_at
     return data

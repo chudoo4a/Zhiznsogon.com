@@ -88,6 +88,15 @@ class TripModel(Base):
     description = Column(Text, nullable=True)
     route_json = Column(Text, nullable=False)
     route_format = Column(String, nullable=False)  # gpx, tcx, ktm, kml
+    cover_media_id = Column(String, nullable=True)
+    wall_size = Column(String, nullable=True, default="m")  # s|m|l
+    wall_opacity = Column(Float, nullable=True, default=1.0)
+    wall_order = Column(Float, nullable=True)  # for wall drag-drop ordering
+    wall_w = Column(Float, nullable=True)  # grid columns span
+    wall_h = Column(Float, nullable=True)  # grid rows span
+    wall_x = Column(Float, nullable=True)
+    wall_y = Column(Float, nullable=True)
+    wall_bg = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(
@@ -131,6 +140,22 @@ class TripChatMessageModel(Base):
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     text = Column(Text, nullable=False)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripWallItemModel(Base):
+    """Wall/layout presentation for a trip (one-to-one)."""
+    __tablename__ = "trip_wall_items"
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
+    cover_media_id = Column(String, nullable=True)
+    wall_size = Column(String, nullable=True, default="m")
+    wall_opacity = Column(Float, nullable=True, default=1.0)
+    wall_order = Column(Float, nullable=True)
+    wall_w = Column(Float, nullable=True)
+    wall_h = Column(Float, nullable=True)
+    wall_x = Column(Float, nullable=True)
+    wall_y = Column(Float, nullable=True)
+    wall_bg = Column(String, nullable=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
 class TripEventModel(Base):
@@ -301,10 +326,59 @@ def _create_tables_raw(db_path: str) -> None:
             description TEXT,
             route_json TEXT NOT NULL,
             route_format VARCHAR NOT NULL,
+            cover_media_id VARCHAR,
+            wall_size VARCHAR DEFAULT 'm',
+            wall_opacity FLOAT DEFAULT 1.0,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
+    ''')
+    for stmt in [
+        "ALTER TABLE trips ADD COLUMN cover_media_id VARCHAR",
+        "ALTER TABLE trips ADD COLUMN wall_size VARCHAR DEFAULT 'm'",
+        "ALTER TABLE trips ADD COLUMN wall_opacity FLOAT DEFAULT 1.0",
+        "ALTER TABLE trips ADD COLUMN wall_order FLOAT",
+        "ALTER TABLE trips ADD COLUMN wall_w FLOAT",
+        "ALTER TABLE trips ADD COLUMN wall_h FLOAT",
+        "ALTER TABLE trips ADD COLUMN wall_x FLOAT",
+        "ALTER TABLE trips ADD COLUMN wall_y FLOAT",
+        "ALTER TABLE trips ADD COLUMN wall_bg VARCHAR",
+    ]:
+        try:
+            cursor.execute(stmt)
+        except Exception as e:
+            # SQLite: "duplicate column name" is expected on existing DBs; others should be visible.
+            if "duplicate column name" not in str(e).lower():
+                import logging
+                logging.getLogger(__name__).warning("Schema ALTER skipped/failed: %s (%s)", stmt, e)
+
+    # Wall/layout entity (one-to-one per trip)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS trip_wall_items (
+            trip_id VARCHAR NOT NULL PRIMARY KEY,
+            cover_media_id VARCHAR,
+            wall_size VARCHAR DEFAULT 'm',
+            wall_opacity FLOAT DEFAULT 1.0,
+            wall_order FLOAT,
+            wall_w FLOAT,
+            wall_h FLOAT,
+            wall_x FLOAT,
+            wall_y FLOAT,
+            wall_bg VARCHAR,
+            updated_at DATETIME NOT NULL,
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )
+    ''')
+    # Backfill from legacy trip columns (idempotent)
+    cursor.execute('''
+        INSERT OR IGNORE INTO trip_wall_items (
+            trip_id, cover_media_id, wall_size, wall_opacity, wall_order, wall_w, wall_h, wall_x, wall_y, wall_bg, updated_at
+        )
+        SELECT
+            id, cover_media_id, COALESCE(wall_size, 'm'), COALESCE(wall_opacity, 1.0), wall_order, wall_w, wall_h, wall_x, wall_y, wall_bg,
+            COALESCE(updated_at, CURRENT_TIMESTAMP)
+        FROM trips
     ''')
 
     # Create media table
@@ -596,12 +670,47 @@ def get_trips_by_user(user_id: str, limit: int = 500, offset: int = 0) -> list[T
     )
 
 
+
+def get_trip_wall_item(trip_id: str) -> Optional[TripWallItemModel]:
+    return get_session().query(TripWallItemModel).filter_by(trip_id=trip_id).first()
+
+
+def get_trip_wall_items(trip_ids: list[str]) -> dict[str, TripWallItemModel]:
+    if not trip_ids:
+        return {}
+    rows = get_session().query(TripWallItemModel).filter(TripWallItemModel.trip_id.in_(trip_ids)).all()
+    return {r.trip_id: r for r in rows}
+
+
+def upsert_trip_wall_item(trip_id: str, **fields: Any) -> TripWallItemModel:
+    session = get_session()
+    item = session.query(TripWallItemModel).filter_by(trip_id=trip_id).first()
+    if item is None:
+        item = TripWallItemModel(trip_id=trip_id, updated_at=_utcnow())
+        session.add(item)
+    for k, v in fields.items():
+        if hasattr(item, k):
+            setattr(item, k, v)
+    item.updated_at = _utcnow()
+    session.commit()
+    session.refresh(item)
+    return item
+
 def update_trip(
     trip_id: str,
     name: Optional[str] = None,
     description: Optional[str] = None,
     route_points: Optional[list] = None,
     route_format: Optional[str] = None,
+    cover_media_id: Optional[str] = ...,  # type: ignore[assignment]
+    wall_size: Optional[str] = None,
+    wall_opacity: Optional[float] = None,
+    wall_order: Optional[float] = ...,  # type: ignore[assignment]
+    wall_w: Optional[float] = ...,  # type: ignore[assignment]
+    wall_h: Optional[float] = ...,  # type: ignore[assignment]
+    wall_x: Optional[float] = ...,  # type: ignore[assignment]
+    wall_y: Optional[float] = ...,  # type: ignore[assignment]
+    wall_bg: Optional[str] = ...,  # type: ignore[assignment]
 ) -> Optional[TripModel]:
     trip = get_trip_by_id(trip_id)
     if trip is None:
@@ -620,9 +729,44 @@ def update_trip(
         updates["route_format"] = route_format
     if route_points is not None:
         updates["route_json"] = json.dumps(route_points, ensure_ascii=False)
-    if not updates:
+    wall_updates: dict[str, Any] = {}
+    if wall_size is not None:
+        if wall_size not in ("s", "m", "l"):
+            raise ValidationError("wall_size должен быть s, m или l", field="wall_size")
+        wall_updates["wall_size"] = wall_size
+    if wall_opacity is not None:
+        if not (0.05 <= float(wall_opacity) <= 1.0):
+            raise ValidationError("wall_opacity должен быть от 0.05 до 1.0", field="wall_opacity")
+        wall_updates["wall_opacity"] = float(wall_opacity)
+    if wall_order is not ...:  # type: ignore[comparison-overlap]
+        wall_updates["wall_order"] = wall_order
+    if wall_w is not ...:  # type: ignore[comparison-overlap]
+        if wall_w is not None and not (1 <= float(wall_w) <= 2000):
+            raise ValidationError("wall_w должен быть от 1 до 2000", field="wall_w")
+        wall_updates["wall_w"] = float(wall_w) if wall_w is not None else None
+    if wall_h is not ...:  # type: ignore[comparison-overlap]
+        if wall_h is not None and not (1 <= float(wall_h) <= 1200):
+            raise ValidationError("wall_h должен быть от 1 до 1200", field="wall_h")
+        wall_updates["wall_h"] = float(wall_h) if wall_h is not None else None
+    if wall_x is not ...:  # type: ignore[comparison-overlap]
+        wall_updates["wall_x"] = float(wall_x) if wall_x is not None else None
+    if wall_y is not ...:  # type: ignore[comparison-overlap]
+        wall_updates["wall_y"] = float(wall_y) if wall_y is not None else None
+    if wall_bg is not ...:  # type: ignore[comparison-overlap]
+        wall_updates["wall_bg"] = wall_bg
+    if cover_media_id is not ...:  # type: ignore[comparison-overlap]
+        wall_updates["cover_media_id"] = cover_media_id
+
+    if wall_updates:
+        upsert_trip_wall_item(trip_id, **wall_updates)
+
+    if not updates and not wall_updates:
         return trip
-    return repo.update(trip, **updates)
+    if updates:
+        return repo.update(trip, **updates)
+    session = get_session()
+    session.refresh(trip)
+    return trip
 
 
 def create_media(
