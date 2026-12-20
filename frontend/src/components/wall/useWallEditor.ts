@@ -83,15 +83,37 @@ export function useWallEditor(opts: {
     const original = trips.find((x) => x.id === tripId);
     setBusyId(tripId);
     try {
-      const body: any = { name: draftName.trim() || undefined, description: draftDesc, wall_opacity: draftOpacity, wall_bg: draftBg };
-      if (original?.updated_at) body.expected_updated_at = original.updated_at;
+      // Split writes: trip content -> /trips, wall presentation -> /wall/items (canonical wall path)
+      const tripBody: any = { name: draftName.trim() || undefined, description: draftDesc };
+      if (draftRoutePoints) { tripBody.route_points = draftRoutePoints; tripBody.route_format = draftRouteFormat || "gpx"; }
+      if (original?.updated_at) tripBody.expected_updated_at = original.updated_at;
+
+      const wallBody: any = { wall_opacity: draftOpacity, wall_bg: draftBg };
+      if (original?.updated_at) wallBody.expected_updated_at = original.updated_at;
       const origCover = original?.cover_media_id || null;
-      if (draftCover !== origCover) { if (draftCover) body.cover_media_id = draftCover; else body.clear_cover = true; }
-      if (draftRoutePoints) { body.route_points = draftRoutePoints; body.route_format = draftRouteFormat || "gpx"; }
-      await apiFetch(`/trips/${tripId}`, { method: "PUT", body: JSON.stringify(body) });
-      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, name: body.name || t.name, description: body.description, wall_opacity: body.wall_opacity, wall_bg: body.wall_bg, cover_media_id: body.clear_cover ? null : (body.cover_media_id ?? t.cover_media_id) } : t));
+      if (draftCover !== origCover) { if (draftCover) wallBody.cover_media_id = draftCover; else wallBody.clear_cover = true; }
+
+      const hasTripChanges = (tripBody.name !== undefined && tripBody.name !== original?.name)
+        || (tripBody.description !== (original?.description || ""))
+        || !!draftRoutePoints;
+      const hasWallChanges = (wallBody.wall_opacity !== (original?.wall_opacity ?? 1))
+        || ((wallBody.wall_bg || "page") !== (original?.wall_bg || "page"))
+        || (draftCover !== origCover);
+
+      if (hasTripChanges) {
+        await apiFetch(`/trips/${tripId}`, { method: "PUT", body: JSON.stringify(tripBody) });
+      }
+      if (hasWallChanges) {
+        // If trip update happened, version changed; reload-safe by omitting stale expected_updated_at on second call.
+        const wallPayload = { ...wallBody };
+        if (hasTripChanges) delete wallPayload.expected_updated_at;
+        await apiFetch(`/wall/items/${tripId}`, { method: "PUT", body: JSON.stringify(wallPayload) });
+      }
+
+      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, name: tripBody.name || t.name, description: tripBody.description, wall_opacity: wallBody.wall_opacity, wall_bg: wallBody.wall_bg, cover_media_id: wallBody.clear_cover ? null : (wallBody.cover_media_id ?? t.cover_media_id) } : t));
       setEditId(null);
       setDraftRoutePoints(null); setDraftRouteName(""); setDraftRouteFormat("gpx");
+      await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка сохранения"); }
     finally { setBusyId(null); }
   };
@@ -104,7 +126,7 @@ export function useWallEditor(opts: {
       const target = findBottomPlacement(360, 320);
       const patch: any = { wall_x: target.x, wall_y: target.y, wall_w: target.w, wall_h: target.h, wall_order: (trips.length + 1), wall_opacity: newOpacity, wall_bg: newBg };
       if (newCover) patch.cover_media_id = newCover;
-      try { await apiFetch(`/trips/${trip.id}`, { method: "PUT", body: JSON.stringify(patch) }); }
+      try { await apiFetch(`/wall/items/${trip.id}`, { method: "PUT", body: JSON.stringify(patch) }); }
       catch (e) { setError(e instanceof Error ? `Поездка создана, но часть настроек стены не сохранилась: ${e.message}` : "Поездка создана, но часть настроек стены не сохранилась"); }
       setCreateOpen(false);
       setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName("");

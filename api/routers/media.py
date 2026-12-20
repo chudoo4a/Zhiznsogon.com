@@ -56,7 +56,7 @@ def _resolve_media_user(request: Request, db: Session | None = None) -> UserMode
         payload = decode_access_token(raw)
         user = get_user_by_id(payload["sub"], db=db)
         token_ph = payload.get("ph")
-        if user is not None and token_ph and token_ph != password_fingerprint(user.password_hash):
+        if user is not None and (not token_ph or token_ph != password_fingerprint(user.password_hash)):
             user = None
     except Exception:
         user = None

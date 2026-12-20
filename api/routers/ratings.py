@@ -52,15 +52,40 @@ def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_
         trip_ids.append(tid)
         if len(trip_ids) >= 200:
             break
-    result = {}
-    for tid in trip_ids:
-        trip = get_trip_by_id(tid, db=db)
-        if trip is None:
-            continue
+    if not trip_ids:
+        return {"success": True, "ratings": {}}
+
+    from core.database import TripModel, TripRatingModel
+    from sqlalchemy import func
+
+    trips = db.query(TripModel).filter(TripModel.id.in_(trip_ids)).all()
+    allowed_ids = []
+    for trip in trips:
         visibility = getattr(trip, "visibility", "private") or "private"
-        if trip.user_id != current_user.id and visibility != "public":
-            continue
-        result[tid] = get_rating_summary(tid, current_user_id=current_user.id, db=db)
+        if trip.user_id == current_user.id or visibility == "public":
+            allowed_ids.append(trip.id)
+    if not allowed_ids:
+        return {"success": True, "ratings": {}}
+
+    agg_rows = (
+        db.query(TripRatingModel.trip_id, func.avg(TripRatingModel.rating), func.count(TripRatingModel.id))
+        .filter(TripRatingModel.trip_id.in_(allowed_ids))
+        .group_by(TripRatingModel.trip_id)
+        .all()
+    )
+    agg = {tid: {"avg_rating": float(avg) if avg is not None else None, "ratings_count": int(cnt)} for tid, avg, cnt in agg_rows}
+
+    my_rows = (
+        db.query(TripRatingModel.trip_id, TripRatingModel.rating)
+        .filter(TripRatingModel.trip_id.in_(allowed_ids), TripRatingModel.user_id == current_user.id)
+        .all()
+    )
+    my = {tid: float(r) for tid, r in my_rows}
+
+    result = {}
+    for tid in allowed_ids:
+        base = agg.get(tid, {"avg_rating": None, "ratings_count": 0})
+        result[tid] = {**base, "my_rating": my.get(tid)}
     return {"success": True, "ratings": result}
 
 
