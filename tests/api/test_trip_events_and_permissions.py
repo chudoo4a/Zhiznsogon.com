@@ -268,3 +268,25 @@ def test_media_upload_creates_media_added_event(client, register_user, tmp_path,
     events = events_resp.json()["events"]
     media_events = [e for e in events if e["trip_id"] == trip_id and e["event_type"] == "media_added"]
     assert len(media_events) >= 1
+
+
+def test_private_trip_rating_forbidden_for_other_user_until_public(client, register_user):
+    _, owner = register_user("rate_owner")
+    _, other = register_user("rate_other")
+    trip_id = _create_trip(client, owner, name="Rated Trip")
+
+    # private by default: other cannot rate/read rating
+    r = client.post(f"/trips/{trip_id}/rating", headers=other, json={"rating": 5.0})
+    assert r.status_code == 403
+    r2 = client.get(f"/trips/{trip_id}/rating", headers=other)
+    assert r2.status_code == 403
+
+    # owner makes public
+    pub = client.put(f"/trips/{trip_id}", headers=owner, json={"visibility": "public"})
+    assert pub.status_code == 200
+
+    r3 = client.post(f"/trips/{trip_id}/rating", headers=other, json={"rating": 4.5})
+    assert r3.status_code == 200
+    r4 = client.get(f"/trips/{trip_id}/rating", headers=other)
+    assert r4.status_code == 200
+    assert r4.json()["my_rating"] == 4.5
