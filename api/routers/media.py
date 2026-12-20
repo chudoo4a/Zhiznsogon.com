@@ -11,6 +11,7 @@ from api.deps import get_current_user
 from api.schemas import MediaCreateRequest, MediaListResponse, MediaPublic, MediaResponse, MediaUpdateRequest
 from api.trip_utils import media_dict as _media_dict, require_owned_trip as _require_owned_trip, require_trip_exists as _require_trip_exists, require_trip_read_access as _require_trip_read_access
 from core.auth import decode_access_token, password_fingerprint
+from core.db.session import run_after_commit
 from core.database import (
     UserModel,
     clear_cover_media_references,
@@ -339,7 +340,6 @@ def _cleanup_deleted_media_file(file_path: str | None) -> None:
 @router.delete("/media/{media_id}")
 def delete_media(
     media_id: str,
-    background_tasks: BackgroundTasks,
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -358,8 +358,8 @@ def delete_media(
     except IntegrityError as exc:
         logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
         raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
-    # Move file only after response/commit succeeds.
-    background_tasks.add_task(_cleanup_deleted_media_file, file_path)
+    # Move file only after DB commit succeeds.
+    run_after_commit(db, _cleanup_deleted_media_file, file_path)
     logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
     return {"success": True, "deleted_id": media_id}
 

@@ -38,6 +38,7 @@ from core.auth import (
     hash_password,
     verify_password,
 )
+from core.db.session import run_after_commit
 from core.database import (
     UserModel,
     create_user,
@@ -433,7 +434,6 @@ def update_me(
 
 @app.post("/auth/me/avatar", response_model=UserResponse)
 async def upload_avatar(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -463,14 +463,14 @@ async def upload_avatar(
     if updated is None:
         default_storage.delete(stored_path)
         raise NotFoundError("User", current_user.id)
-    # Delete old avatar only after response/commit succeeds.
+    # Delete old avatar only after DB commit succeeds.
     if old_path and old_path != stored_path:
         def _cleanup_old_avatar(path: str) -> None:
             try:
                 default_storage.delete(path)
             except Exception as e:
                 logger.warning("Failed to delete old avatar path=%s err=%s", path, e)
-        background_tasks.add_task(_cleanup_old_avatar, old_path)
+        run_after_commit(db, _cleanup_old_avatar, old_path)
     return {"success": True, "user": _user_dict(updated)}
 
 

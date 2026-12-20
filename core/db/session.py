@@ -43,6 +43,20 @@ def remove_session() -> None:
     return None
 
 
+def run_after_commit(db: Session, fn, *args, **kwargs) -> None:
+    db.info.setdefault("after_commit", []).append((fn, args, kwargs))
+
+
+def _run_after_commit_callbacks(db: Session) -> None:
+    callbacks = db.info.pop("after_commit", [])
+    for fn, args, kwargs in callbacks:
+        try:
+            fn(*args, **kwargs)
+        except Exception:
+            # Best-effort side effects; DB transaction already committed.
+            pass
+
+
 def get_db():
     """FastAPI dependency: request-scoped session."""
     if _session_factory is None:
@@ -55,8 +69,10 @@ def get_db():
     try:
         yield db
         db.commit()
+        _run_after_commit_callbacks(db)
     except Exception:
         db.rollback()
+        db.info.pop("after_commit", None)
         raise
     finally:
         db.close()
@@ -82,8 +98,10 @@ def _managed_session(db: Session | None = None):
     try:
         yield session
         session.commit()
+        _run_after_commit_callbacks(session)
     except Exception:
         session.rollback()
+        session.info.pop("after_commit", None)
         raise
     finally:
         session.close()
