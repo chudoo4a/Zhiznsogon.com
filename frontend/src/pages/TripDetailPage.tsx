@@ -12,6 +12,7 @@ import { TripMediaSection } from "../components/trip/TripMediaSection";
 import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
 import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
 import { TripRouteMapView } from "../components/trip/TripRouteMapView";
+import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -85,8 +86,7 @@ export default function TripDetailPage() {
   const [mapExpanded, setMapExpanded] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
-  const [isDrawingRoute, setIsDrawingRoute] = useState(false);
-  const [drawnPoints, setDrawnPoints] = useState<RoutePoint[]>([]);
+  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, startDrawingRoute: startDrawingRouteHook } = useTripRouteEditor();
   const currentIdRef = useRef(id);
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
@@ -391,14 +391,6 @@ export default function TripDetailPage() {
     return result;
   }, [routePoints]);
 
-  const drawnDistanceKm = useMemo(() => {
-    if (drawnPoints.length < 2) return 0;
-    let dist = 0;
-    for (let i = 1; i < drawnPoints.length; i++) {
-      dist += haversineKm(drawnPoints[i - 1], drawnPoints[i]);
-    }
-    return dist;
-  }, [drawnPoints]);
 
   const routeInfoDisplay = useMemo(() => {
     if (lastRouteInfo) return lastRouteInfo;
