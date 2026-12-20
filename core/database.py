@@ -661,15 +661,6 @@ def update_trip(
     description: Optional[str] = None,
     route_points: Optional[list] = None,
     route_format: Optional[str] = None,
-    cover_media_id: Optional[str] = ...,  # type: ignore[assignment]
-    wall_size: Optional[str] = None,
-    wall_opacity: Optional[float] = None,
-    wall_order: Optional[float] = ...,  # type: ignore[assignment]
-    wall_w: Optional[float] = ...,  # type: ignore[assignment]
-    wall_h: Optional[float] = ...,  # type: ignore[assignment]
-    wall_x: Optional[float] = ...,  # type: ignore[assignment]
-    wall_y: Optional[float] = ...,  # type: ignore[assignment]
-    wall_bg: Optional[str] = ...,  # type: ignore[assignment]
     visibility: Optional[str] = None,
     db: Session | None = None,
 ) -> Optional[TripModel]:
@@ -711,48 +702,12 @@ def update_trip(
                     updates["original_route_json"] = new_route_json
             updates["route_json"] = new_route_json
             updates["route_distance_km"] = _compute_route_distance_km(route_points)
-        wall_updates: dict[str, Any] = {}
-        if wall_size is not None:
-            if wall_size not in ("s", "m", "l"):
-                raise ValidationError("wall_size должен быть s, m или l", field="wall_size")
-            wall_updates["wall_size"] = wall_size
-        if wall_opacity is not None:
-            if not (0.05 <= float(wall_opacity) <= 1.0):
-                raise ValidationError("wall_opacity должен быть от 0.05 до 1.0", field="wall_opacity")
-            wall_updates["wall_opacity"] = float(wall_opacity)
-        if wall_order is not ...:  # type: ignore[comparison-overlap]
-            wall_updates["wall_order"] = wall_order
-        if wall_w is not ...:  # type: ignore[comparison-overlap]
-            if wall_w is not None and not (1 <= float(wall_w) <= 2000):
-                raise ValidationError("wall_w должен быть от 1 до 2000", field="wall_w")
-            wall_updates["wall_w"] = float(wall_w) if wall_w is not None else None
-        if wall_h is not ...:  # type: ignore[comparison-overlap]
-            if wall_h is not None and not (1 <= float(wall_h) <= 1200):
-                raise ValidationError("wall_h должен быть от 1 до 1200", field="wall_h")
-            wall_updates["wall_h"] = float(wall_h) if wall_h is not None else None
-        if wall_x is not ...:  # type: ignore[comparison-overlap]
-            wall_updates["wall_x"] = float(wall_x) if wall_x is not None else None
-        if wall_y is not ...:  # type: ignore[comparison-overlap]
-            wall_updates["wall_y"] = float(wall_y) if wall_y is not None else None
-        if wall_bg is not ...:  # type: ignore[comparison-overlap]
-            wall_updates["wall_bg"] = wall_bg
-        if cover_media_id is not ...:  # type: ignore[comparison-overlap]
-            wall_updates["cover_media_id"] = cover_media_id
-
-        if wall_updates:
-            upsert_trip_wall_item(trip_id, db=session, commit=False, **wall_updates)
-
-        if not updates and not wall_updates:
+        if not updates:
             return trip
-        if updates:
-            for k, v in updates.items():
-                setattr(trip, k, v)
-            trip.updated_at = _utcnow()
-            session.add(trip)
-            _commit(db, session)
-            if db is None:
-                session.refresh(trip)
-            return trip
+        for k, v in updates.items():
+            setattr(trip, k, v)
+        trip.updated_at = _utcnow()
+        session.add(trip)
         _commit(db, session)
         if db is None:
             session.refresh(trip)
