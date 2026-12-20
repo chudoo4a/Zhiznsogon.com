@@ -147,3 +147,6 @@ cd frontend && npm test -- --run
 - Alembic baseline: `alembic stamp 0001_baseline` for existing DB, then `alembic upgrade head`.
 - Auth: HttpOnly cookie + Authorization header; media/avatar do not accept JWT in URL.
 - Trip visibility: `private|public` (public is readable by authenticated users).
+- API returns `X-Request-ID` (accepts incoming header) and includes request_id in error metadata.
+- Wall layout batch supports optimistic conflict guard (`expected_updated_at`); UI shows conflict hint.
+- Media cleanup: `python3 scripts/cleanup_orphan_uploads.py --dry-run` (then run without `--dry-run`).
