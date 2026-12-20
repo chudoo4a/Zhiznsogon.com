@@ -25,6 +25,7 @@ from core.database import (
     get_trip_by_id,
 )
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, UnauthorizedError, ValidationError
+from core.policy import require_media_edit, require_media_view
 from media.metadata import extract_exif_metadata
 from media.storage import (
     delete_stored_file,
@@ -202,14 +203,8 @@ def download_media_file(
     """Download the stored file of a media entry owned by the current user."""
     current_user = _resolve_media_user(request, db=db)
     media = get_media_by_id(media_id, db=db)
-    if media is None:
-        raise NotFoundError("Media", media_id)
-    if media.user_id != current_user.id:
-        if not media.trip_id:
-            raise ForbiddenError("У вас нет доступа к этому файлу")
-        trip = get_trip_by_id(media.trip_id, db=db)
-        if trip is None:
-            raise ForbiddenError("У вас нет доступа к этому файлу")
+    trip = get_trip_by_id(media.trip_id, db=db) if media and media.trip_id else None
+    require_media_view(current_user.id, media, trip, media_id)
     path = resolve_stored_path(media.file_path)
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
@@ -242,14 +237,8 @@ def download_media_thumb(
     """Return a JPEG thumbnail for a photo owned by the current user."""
     current_user = _resolve_media_user(request, db=db)
     media = get_media_by_id(media_id, db=db)
-    if media is None:
-        raise NotFoundError("Media", media_id)
-    if media.user_id != current_user.id:
-        if not media.trip_id:
-            raise ForbiddenError("У вас нет доступа к этому файлу")
-        trip = get_trip_by_id(media.trip_id)
-        if trip is None:
-            raise ForbiddenError("У вас нет доступа к этому файлу")
+    trip = get_trip_by_id(media.trip_id, db=db) if media and media.trip_id else None
+    require_media_view(current_user.id, media, trip, media_id)
     if (media.media_type or "").lower() != "photo":
         raise NotFoundError("MediaThumb", media_id)
     path = resolve_stored_path(media.file_path)
@@ -301,10 +290,7 @@ def update_media(
         payload.lng,
     )
     media = get_media_by_id(media_id, db=db)
-    if media is None:
-        raise NotFoundError("Media", media_id)
-    if media.user_id != current_user.id:
-        raise ForbiddenError("У вас нет доступа к этому файлу")
+    require_media_edit(current_user.id, media, media_id)
 
     if payload.clear_coordinates:
         updated = clear_media_coordinates(media_id, db=db)
@@ -338,10 +324,7 @@ def delete_media(
     """Переместить файл медиа в корзину (uploads/trash) и удалить запись БД."""
     logger.info("ACTION media.delete user_id=%s media_id=%s", current_user.id, media_id)
     media = get_media_by_id(media_id, db=db)
-    if media is None:
-        raise NotFoundError("Media", media_id)
-    if media.user_id != current_user.id:
-        raise ForbiddenError("У вас нет доступа к этому файлу")
+    require_media_edit(current_user.id, media, media_id)
     # Delete DB record first (can rollback), then move file to trash best-effort.
     try:
         clear_cover_media_references(media_id, db=db)

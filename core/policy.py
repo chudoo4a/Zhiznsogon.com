@@ -61,6 +61,22 @@ def can_rate_trip(actor_user_id: str | None, trip: Any) -> bool:
     return can_view_trip(actor_user_id, trip)
 
 
+def require_media_view(actor_user_id: str | None, media: Any, trip: Any | None, media_id: str) -> Any:
+    if media is None:
+        raise NotFoundError("Media", media_id)
+    if not can_view_media(actor_user_id, media, trip=trip):
+        raise ForbiddenError("У вас нет доступа к этому файлу")
+    return media
+
+
+def require_media_edit(actor_user_id: str | None, media: Any, media_id: str) -> Any:
+    if media is None:
+        raise NotFoundError("Media", media_id)
+    if not can_edit_media(actor_user_id, media):
+        raise ForbiddenError("У вас нет доступа к этому файлу")
+    return media
+
+
 def require_trip_view(actor_user_id: str | None, trip: Any, trip_id: str) -> Any:
     if trip is None:
         raise NotFoundError("Trip", trip_id)

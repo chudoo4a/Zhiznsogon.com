@@ -6,7 +6,8 @@ from api.deps import get_current_user
 from api.helpers import resolve_user_names
 from api.schemas import GeneralChatListResponse, TripChatListResponse, TripChatMessageCreate
 from core.database import UserModel, create_general_chat_message, create_trip_chat_message, get_db, get_trip_by_id, list_general_chat_messages, list_trip_chat_messages
-from core.error_handling import ForbiddenError, NotFoundError
+from core.policy import can_post_trip_chat, require_trip_edit, require_trip_view
+from core.error_handling import NotFoundError
 
 logger = logging.getLogger("travel_website.api")
 router = APIRouter()
@@ -16,13 +17,6 @@ def _require_trip(trip_id: str, db: Session):
     trip = get_trip_by_id(trip_id, db=db)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
-    return trip
-
-
-def _require_owned_trip(trip_id: str, user: UserModel, db: Session):
-    trip = _require_trip(trip_id, db)
-    if trip.user_id != user.id:
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
     return trip
 
 
@@ -79,7 +73,8 @@ def list_trip_chat(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    _require_trip(trip_id, db, current_user=current_user, read_access=True)
+    trip = _require_trip(trip_id, db)
+    require_trip_view(current_user.id, trip, trip_id)
     limit = max(1, min(int(limit), 200))
     offset = max(0, int(offset))
     msgs = list_trip_chat_messages(trip_id, limit=limit, offset=offset, db=db)
@@ -105,7 +100,10 @@ def post_trip_chat(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    _require_owned_trip(trip_id, current_user, db)
+    trip = _require_trip(trip_id, db)
+    if not can_post_trip_chat(current_user.id, trip):
+        # policy: owner-only for now
+        require_trip_edit(current_user.id, trip, trip_id)
     create_trip_chat_message(trip_id=trip_id, user_id=current_user.id, text=payload.text, db=db)
     msgs = list_trip_chat_messages(trip_id, db=db)
     authors = resolve_user_names({m.user_id for m in msgs}, db=db)

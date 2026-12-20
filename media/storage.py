@@ -208,3 +208,29 @@ def move_to_trash(file_path: str) -> bool:
         return True
     except OSError:
         return False
+
+class StorageBackend:
+    """Minimal storage interface (Stage 2)."""
+
+    def save(self, file_bytes: bytes, file_name: str, subdir: Optional[str] = None) -> str:
+        raise NotImplementedError
+
+    def resolve(self, file_path: str) -> Optional[Path]:
+        raise NotImplementedError
+
+    def delete(self, file_path: str) -> bool:
+        raise NotImplementedError
+
+
+class LocalStorage(StorageBackend):
+    def save(self, file_bytes: bytes, file_name: str, subdir: Optional[str] = None) -> str:
+        return save_upload(file_bytes, file_name, subdir=subdir)
+
+    def resolve(self, file_path: str) -> Optional[Path]:
+        return resolve_stored_path(file_path)
+
+    def delete(self, file_path: str) -> bool:
+        return delete_stored_file(file_path)
+
+
+default_storage = LocalStorage()

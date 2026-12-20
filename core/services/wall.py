@@ -1,18 +1,15 @@
 from typing import Any, Optional
 
 from core.database import get_trip_by_id, get_trip_wall_item, get_trip_wall_items, upsert_trip_wall_item, upsert_trip_wall_items_batch
-from core.error_handling import ForbiddenError, NotFoundError, ValidationError
+from core.error_handling import NotFoundError, ValidationError
+from core.policy import require_trip_edit
 
 ALLOWED_WALL_BGS = {"page", "paper", "sand", "sea", "forest", "sunset", "photo-map", "photo-sea"}
 
 
 def _ensure_owned_trip(trip_id: str, user_id: str, db=None):
     trip = get_trip_by_id(trip_id, db=db)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    if trip.user_id != user_id:
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    return trip
+    return require_trip_edit(user_id, trip, trip_id)
 
 
 def get_wall_item(trip_id: str, db=None):
