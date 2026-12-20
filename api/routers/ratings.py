@@ -28,13 +28,14 @@ def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current
     """List top rated trips."""
     limit = max(1, min(int(limit), 100))
     items = get_visible_top_trips(limit=limit, current_user_id=current_user.id, db=db)
+    user_ids = list({it["user_id"] for it in items})
     user_cache = {}
+    if user_ids:
+        users = db.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
+        user_cache = {u.id: (u.display_name or u.username) for u in users}
     for it in items:
         uid = it["user_id"]
-        if uid not in user_cache:
-            u = get_user_by_id(uid, db=db)
-            user_cache[uid] = (u.display_name or u.username) if u else "Пользователь"
-        it["owner_name"] = user_cache[uid]
+        it["owner_name"] = user_cache.get(uid, "Пользователь")
         it["is_owner"] = uid == current_user.id
     return {"success": True, "trips": items}
 

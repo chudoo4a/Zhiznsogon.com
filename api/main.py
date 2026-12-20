@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import time
 import uuid
 import mimetypes
@@ -98,7 +99,7 @@ if not logger.handlers:
     _ok = False
     try:
         _log_dir.mkdir(parents=True, exist_ok=True)
-        _fh = logging.FileHandler(_log_dir / "api_actions.log", encoding="utf-8")
+        _fh = RotatingFileHandler(_log_dir / "api_actions.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
         _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         logger.addHandler(_fh)
         _ok = True
@@ -106,7 +107,7 @@ if not logger.handlers:
         pass
     if not _ok:
         try:
-            _fh2 = logging.FileHandler("/tmp/travel_api_actions.log", encoding="utf-8")
+            _fh2 = RotatingFileHandler("/tmp/travel_api_actions.log", maxBytes=2_000_000, backupCount=2, encoding="utf-8")
             _fh2.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
             logger.addHandler(_fh2)
         except Exception:

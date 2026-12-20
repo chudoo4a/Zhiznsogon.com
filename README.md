@@ -4,6 +4,11 @@
 
 > Текущая активная ветка: `main` (pre-MVP)
 
+## Поддерживаемый клиент
+
+- **Поддерживаемый UI:** `frontend/` (React + Vite + MUI).
+- **Legacy (не поддерживается):** `simple_frontend.py` / `legacy/streamlit_app.py` и `requirements-legacy.txt` (Streamlit). Возможны расхождения с текущим API/auth/policy.
+
 ## Возможности
 
 - **Авторизация**: регистрация и вход (JWT).
