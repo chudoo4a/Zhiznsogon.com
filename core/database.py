@@ -730,129 +730,15 @@ def update_trip(
         return trip
 
 
-def create_media(
-    trip_id: Optional[str],
-    user_id: str,
-    file_name: str,
-    media_type: str,
-    lat: Optional[float] = None,
-    lng: Optional[float] = None,
-    altitude: Optional[float] = None,
-    taken_at: Optional[datetime] = None,
-    file_path: Optional[str] = None,
-    db: Session | None = None,
-) -> MediaModel:
-    """Create a new media entry.
-
-    The owner (and trip, when supplied) must exist; a trip can only be
-    attached by its owner.
-    """
-    if not file_name or not media_type:
-        raise ValidationError("file_name и media_type обязательны")
-    if get_user_by_id(user_id, db=db) is None:
-        raise NotFoundError("User", user_id)
-    if trip_id is not None:
-        trip = get_trip_by_id(trip_id, db=db)
-        if trip is None:
-            raise NotFoundError("Trip", trip_id)
-        if trip.user_id != user_id:
-            raise ForbiddenError("Нельзя привязать медиа к чужой поездке")
-    with _managed_session(db) as session:
-        meta = {"lat": lat, "lng": lng, "altitude": altitude}
-        media = MediaModel(
-            id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id,
-            file_name=file_name, media_type=media_type,
-            file_path=file_path or f"uploads/{file_name}",
-            metadata_json=json.dumps(meta),
-            taken_at=taken_at or _utcnow(),
-            coordinate_lat=lat, coordinate_lng=lng, altitude=altitude,
-            created_at=_utcnow(), updated_at=_utcnow(),
-        )
-        session.add(media)
-        _commit(db, session)
-        if db is None:
-            session.refresh(media)
-        return media
-
-
-def get_media_by_id(media_id: str, db: Session | None = None) -> Optional[MediaModel]:
-    if db is not None:
-        return db.query(MediaModel).filter_by(id=media_id).first()
-    session = SessionLocal()
-    try:
-        return session.query(MediaModel).filter_by(id=media_id).first()
-    finally:
-        session.close()
-
-
-def update_media_coordinates(
-    media_id: str,
-    lat: Optional[float] = None,
-    lng: Optional[float] = None,
-    altitude: Optional[float] = None,
-    db: Session | None = None,
-) -> Optional[MediaModel]:
-    """Update media coordinates (sets both lat and lng together)."""
-    with _managed_session(db) as session:
-        media = session.query(MediaModel).filter_by(id=media_id).first() if db is not None else get_media_by_id(media_id)
-        if media is None:
-            return None
-        meta = {}
-        try:
-            meta = json.loads(media.metadata_json) if media.metadata_json else {}
-        except Exception:
-            meta = {}
-        meta["lat"] = lat
-        meta["lng"] = lng
-        meta["altitude"] = altitude
-        media.coordinate_lat = lat
-        media.coordinate_lng = lng
-        media.altitude = altitude
-        media.metadata_json = json.dumps(meta)
-        media.updated_at = _utcnow()
-        session.add(media)
-        _commit(db, session)
-        if db is None:
-            session.refresh(media)
-        return media
-
-
-def clear_media_coordinates(media_id: str, db: Session | None = None) -> Optional[MediaModel]:
-    """Clear media coordinates (remove geotags)."""
-    with _managed_session(db) as session:
-        media = session.query(MediaModel).filter_by(id=media_id).first() if db is not None else get_media_by_id(media_id)
-        if media is None:
-            return None
-        meta = {}
-        try:
-            meta = json.loads(media.metadata_json) if media.metadata_json else {}
-        except Exception:
-            meta = {}
-        meta["lat"] = None
-        meta["lng"] = None
-        meta["altitude"] = None
-        media.coordinate_lat = None
-        media.coordinate_lng = None
-        media.altitude = None
-        media.metadata_json = json.dumps(meta)
-        media.updated_at = _utcnow()
-        session.add(media)
-        _commit(db, session)
-        if db is None:
-            session.refresh(media)
-        return media
-
-def get_media_by_trip(trip_id: str, limit: int = 500, offset: int = 0, db: Session | None = None) -> list[MediaModel]:
-    with _managed_session(db) as session:
-        return (
-            session.query(MediaModel)
-            .filter_by(trip_id=trip_id)
-            .order_by(MediaModel.created_at.desc())
-            .offset(offset)
-            .limit(limit)
-            .all()
-        )
-
+# === Media (moved to core.repos.media) ===
+from core.repos.media import (  # noqa: E402
+    create_media,
+    get_media_by_id,
+    update_media_coordinates,
+    clear_media_coordinates,
+    get_media_by_trip,
+    clear_cover_media_references,
+)
 
 def create_trip_chat_message(trip_id: str, user_id: str, text: str, db: Session | None = None) -> TripChatMessageModel:
     if not text or not text.strip():
@@ -928,94 +814,12 @@ def list_general_chat_messages(limit: int = 100, offset: int = 0, db: Session | 
         rows.reverse()
         return rows
 
-def upsert_trip_rating(trip_id: str, user_id: str, rating: float, db: Session | None = None) -> TripRatingModel:
-    """Create or update a user's rating for a trip (one rating per user/trip)."""
-    allowed = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
-    if rating not in allowed:
-        raise ValidationError("Рейтинг должен быть от 1 до 5 с шагом 0.5", field="rating")
-    with _managed_session(db) as session:
-        existing = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
-        if existing:
-            try:
-                existing.rating = rating
-                _commit(db, session)
-                if db is None:
-                    session.refresh(existing)
-                return existing
-            except SQLAlchemyError:
-                if db is None:
-                    session.rollback()
-                raise
-        obj = TripRatingModel(id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id, rating=rating, created_at=_utcnow())
-        try:
-            session.add(obj)
-            _commit(db, session)
-            if db is None:
-                session.refresh(obj)
-            return obj
-        except IntegrityError:
-            if db is None:
-                session.rollback()
-            else:
-                session.rollback()
-            # Race: another request inserted first — update instead.
-            existing = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
-            if existing is None:
-                raise
-            existing.rating = rating
-            _commit(db, session)
-            if db is None:
-                session.refresh(existing)
-            return existing
-
-
-def get_trip_rating_summary(trip_id: str, user_id: str | None = None, db: Session | None = None) -> dict:
-    with _managed_session(db) as session:
-        from sqlalchemy import func
-        row = session.query(func.avg(TripRatingModel.rating), func.count(TripRatingModel.id)).filter_by(trip_id=trip_id).first()
-        avg = float(row[0]) if row and row[0] is not None else None
-        count = int(row[1]) if row else 0
-        my = None
-        if user_id:
-            mine = session.query(TripRatingModel).filter_by(trip_id=trip_id, user_id=user_id).first()
-            if mine:
-                my = float(mine.rating)
-        return {"avg_rating": avg, "ratings_count": count, "my_rating": my}
-
-
-def list_top_trips(limit: int = 20, db: Session | None = None, current_user_id: str | None = None) -> list[dict]:
-    with _managed_session(db) as session:
-        from sqlalchemy import func, or_
-        q = (
-            session.query(
-                TripModel,
-                func.avg(TripRatingModel.rating).label("avg_rating"),
-                func.count(TripRatingModel.id).label("ratings_count"),
-            )
-            .join(TripRatingModel, TripRatingModel.trip_id == TripModel.id)
-        )
-        if current_user_id:
-            q = q.filter(or_(TripModel.user_id == current_user_id, TripModel.visibility == "public"))
-        else:
-            q = q.filter(TripModel.visibility == "public")
-        rows = (
-            q.group_by(TripModel.id)
-            .order_by(func.avg(TripRatingModel.rating).desc(), func.count(TripRatingModel.id).desc(), TripModel.created_at.desc())
-            .limit(max(1, min(int(limit), 100)))
-            .all()
-        )
-        result = []
-        for trip, avg_rating, ratings_count in rows:
-            result.append({
-                "id": trip.id,
-                "name": trip.name,
-                "user_id": trip.user_id,
-                "avg_rating": float(avg_rating) if avg_rating is not None else None,
-                "ratings_count": int(ratings_count),
-            })
-        return result
-
-
+# === Ratings (moved to core.repos.ratings) ===
+from core.repos.ratings import (  # noqa: E402
+    upsert_trip_rating,
+    get_trip_rating_summary,
+    list_top_trips,
+)
 
 # === Expenses (moved to core.repos.expenses) ===
 from core.repos.expenses import (  # noqa: E402
@@ -1028,9 +832,3 @@ from core.repos.expenses import (  # noqa: E402
     delete_trip_expense,
 )
 
-def clear_cover_media_references(media_id: str, db: Session | None = None) -> None:
-    """Clear cover references when a media is deleted."""
-    with _managed_session(db) as session:
-        session.query(TripModel).filter(TripModel.cover_media_id == media_id).update({TripModel.cover_media_id: None})
-        session.query(TripWallItemModel).filter(TripWallItemModel.cover_media_id == media_id).update({TripWallItemModel.cover_media_id: None})
-        _commit(db, session)
