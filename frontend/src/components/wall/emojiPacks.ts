@@ -27,15 +27,17 @@ export const EMOJI_PACKS: EmojiPack[] = [
 const ALLOWED_EMOJI_URL_PREFIXES = ["https://fonts.gstatic.com/s/e/notoemoji/"];
 
 export function resolveEmojiToken(token: string): string | null {
+  // legacy format: full URL (allowlisted only)
+  if (token.startsWith("https://") && ALLOWED_EMOJI_URL_PREFIXES.some(p => token.startsWith(p))) {
+    return token;
+  }
+  // new format: packId:key
   const parts = token.split(":");
   if (parts.length === 2) {
     const [packId, key] = parts;
     const pack = EMOJI_PACKS.find(p => p.id === packId);
     const item = pack?.items.find(i => i.key === key);
     return item?.url || null;
-  }
-  if (token.startsWith("https://") && ALLOWED_EMOJI_URL_PREFIXES.some(p => token.startsWith(p))) {
-    return token;
   }
   return null;
 }

@@ -27,11 +27,13 @@ export async function apiFetch<T>(
   const res = await fetch(`${getApiBase()}${path.startsWith("/") ? path : `/${path}`}`, {
     ...options,
     headers,
+    credentials: "include",
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401) {
       setAuthToken(null);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("auth:unauthorized"));
       throw new Error("UNAUTHORIZED");
     }
     const msg = (data && data.error && data.error.message) || res.statusText || "Request failed";

@@ -6,6 +6,7 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersC
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
+import { CompassOverlay } from "../components/map/CompassOverlay";
 import { useAuth } from "../contexts/AuthContext";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
@@ -218,8 +219,7 @@ export default function StartPage() {
   }) : null;
 
   const userMarkers = locations.map((u) => {
-    const token = getAuthToken();
-    const avatarSrc = u.avatar_url ? base + u.avatar_url + (token ? `&token=${encodeURIComponent(token)}` : "") : null;
+    const avatarSrc = u.avatar_url ? base + u.avatar_url : null;
     const label = (u.display_name || u.username || "?").slice(0, 1).toUpperCase();
     const html = avatarSrc
       ? `<div style="width:36px;height:36px;border-radius:50%;overflow:hidden;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};box-shadow:0 2px 4px rgba(0,0,0,0.3);background:#fff;"><img src="${avatarSrc.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`
@@ -279,7 +279,7 @@ export default function StartPage() {
               <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />} sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
                 Мой профиль (поездки и карта)
               </Button>
-              <Button component={RouterLink as any} to="/wall" variant="contained" sx={{ bgcolor: "#d7c7ef", color: "#000", "&:hover": { bgcolor: "#c7b0e8" } }}>
+              <Button component={RouterLink as any} to="/wall" variant="contained" sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
                 Стена
               </Button>
             </Box>
@@ -301,9 +301,12 @@ export default function StartPage() {
                 Развернуть
               </button>
               {!mapExpanded ? (
-                <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
-                  {renderMapLayers()}
-                </MapContainer>
+                <>
+                  <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
+                    {renderMapLayers()}
+                  </MapContainer>
+                  <CompassOverlay position="bottom-left" />
+                </>
               ) : (
                 <Box sx={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "text.secondary", border: "1px dashed #9bbad1", borderRadius: 1 }}>
                   Карта открыта в полноэкранном режиме
@@ -387,10 +390,11 @@ export default function StartPage() {
               Свернуть
             </button>
           </div>
-          <div style={{ flex: 1, minHeight: 0, margin: "0 12px 12px 12px", borderRadius: 8, overflow: "hidden", background: "#E5F0FA" }}>
+          <div style={{ flex: 1, minHeight: 0, margin: "0 12px 12px 12px", borderRadius: 8, overflow: "hidden", background: "#E5F0FA", position: "relative" }}>
             <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
               {renderMapLayers()}
             </MapContainer>
+            <CompassOverlay position="bottom-left" />
           </div>
         </div>
       )}

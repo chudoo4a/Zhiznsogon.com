@@ -20,8 +20,8 @@ export function normalizeRect(input: any, index: number): WallRect {
   return {
     x: typeof input.wall_x === "number" ? input.wall_x : d.x,
     y: typeof input.wall_y === "number" ? input.wall_y : d.y,
-    w: Math.max(240, Math.min(1000, w < 24 ? w * 120 : w)),
-    h: Math.max(200, Math.min(900, h < 24 ? h * 120 : h)),
+    w: Math.max(200, Math.min(1000, w < 24 ? w * 120 : w)),
+    h: Math.max(150, Math.min(900, h < 24 ? h * 120 : h)),
   };
 }
 
@@ -36,10 +36,10 @@ export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: nu
   for (const t of list) {
     const hasPos = typeof t.wall_x === 'number' && typeof t.wall_y === 'number';
     const anyT: any = t;
-    const w = typeof t.wall_w === "number" ? t.wall_w : (anyT.wall_size === "s" ? 240 : anyT.wall_size === "l" ? 420 : 320);
-    const h = typeof t.wall_h === "number" ? t.wall_h : (anyT.wall_size === "s" ? 210 : anyT.wall_size === "l" ? 360 : 280);
-    const rw = Math.max(240, Math.min(1000, w < 24 ? w * 120 : w));
-    const rh = Math.max(200, Math.min(900, h < 24 ? h * 120 : h));
+    const w = typeof t.wall_w === "number" ? t.wall_w : (anyT.wall_size === "s" ? 220 : anyT.wall_size === "l" ? 400 : 290);
+    const h = typeof t.wall_h === "number" ? t.wall_h : (anyT.wall_size === "s" ? 170 : anyT.wall_size === "l" ? 320 : 235);
+    const rw = Math.max(200, Math.min(1000, w < 24 ? w * 120 : w));
+    const rh = Math.max(150, Math.min(900, h < 24 ? h * 120 : h));
     let x = hasPos ? (t.wall_x as number) : autoX;
     let y = hasPos ? (t.wall_y as number) : autoY;
     if (!hasPos) {
@@ -66,6 +66,7 @@ export function useWallLayout(trips: WallTrip[]) {
   const layoutRef = useRef<Record<string, WallRect>>({});
   const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
   const [maxZ, setMaxZ] = useState(10);
+  const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'>('idle');
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
 
@@ -89,7 +90,7 @@ export function useWallLayout(trips: WallTrip[]) {
         if (d.mode === 'move') {
           next[d.id] = { ...cur, x: Math.max(12, snap(d.ox + dx)), y: Math.max(12, snap(d.oy + dy)) };
         } else {
-          next[d.id] = { ...cur, w: Math.max(240, snap(d.ow + dx)), h: Math.max(200, snap(d.oh + dy)) };
+          next[d.id] = { ...cur, w: Math.max(200, snap(d.ow + dx)), h: Math.max(150, snap(d.oh + dy)) };
         }
         const moving = next[d.id];
         const ids = Object.keys(next).filter((id) => id !== d.id);
@@ -133,13 +134,23 @@ export function useWallLayout(trips: WallTrip[]) {
         return b.x !== cur.x || b.y !== cur.y || b.w !== cur.w || b.h !== cur.h;
       });
       if (changed.length === 0) return;
-      try {
-        await apiFetch('/wall/layout', {
-          method: 'PATCH',
-          body: JSON.stringify({ items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h })) }),
-        });
-      } catch (e) {
-        console.warn('Wall layout save failed', e);
+      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h })) };
+      setSaveStatus('saving');
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(payload) });
+          setSaveStatus('saved');
+          window.setTimeout(() => setSaveStatus((s) => s === 'saved' ? 'idle' : s), 1200);
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      if (lastErr) {
+        console.warn('Wall layout save failed', lastErr);
+        setSaveStatus('error');
       }
     }
     window.addEventListener('mousemove', onMove);
@@ -157,5 +168,5 @@ export function useWallLayout(trips: WallTrip[]) {
 
   const setRect = (id: string, rect: WallRect) => setLayout(prev => ({ ...prev, [id]: rect }));
 
-  return { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, setMaxZ, setRect, dragRef };
+  return { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, setMaxZ, setRect, dragRef, saveStatus };
 }

@@ -57,7 +57,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const avatarSrc = user.avatar_url
-    ? getApiBase() + user.avatar_url + (getAuthToken() ? `&token=${encodeURIComponent(getAuthToken()!)}` : "")
+    ? getApiBase() + user.avatar_url
     : null;
 
   async function onSave(e: FormEvent) {

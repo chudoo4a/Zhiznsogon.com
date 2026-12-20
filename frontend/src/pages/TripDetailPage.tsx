@@ -5,9 +5,12 @@ import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { snapToRoute } from "../utils/geo";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
+import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
+import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
+import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -25,6 +28,8 @@ type TripDetail = {
   description?: string | null;
   route_format?: string;
   route_json?: string;
+  original_route_json?: string | null;
+  visibility?: "private" | "public";
   is_owner?: boolean;
   owner_name?: string | null;
 };
@@ -39,59 +44,9 @@ type MediaItem = {
   coordinate_lng?: number | null;
 };
 
-type RoutePoint = { lat: number; lng: number };
+type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
 
-function MapClickHandler({
-  bindMediaId,
-  onPick,
-  isDrawingRoute,
-  onAddDrawPoint,
-}: {
-  bindMediaId: string | null;
-  onPick: (lat: number, lng: number) => void;
-  isDrawingRoute?: boolean;
-  onAddDrawPoint?: (lat: number, lng: number) => void;
-}) {
-  useMapEvents({
-    click(e) {
-      if (isDrawingRoute && onAddDrawPoint) {
-        onAddDrawPoint(e.latlng.lat, e.latlng.lng);
-        return;
-      }
-      if (!bindMediaId) return;
-      onPick(e.latlng.lat, e.latlng.lng);
-    },
-  });
-  return null;
-}
 
-function MapController({ center, zoom, fitKey }: { center: [number, number]; zoom: number; fitKey: string }) {
-  const map = useMap();
-  const lastKeyRef = useRef<string>("");
-  useEffect(() => {
-    if (!fitKey || fitKey === lastKeyRef.current) return;
-    lastKeyRef.current = fitKey;
-    map.setView(center, zoom);
-  }, [fitKey, map, center, zoom]);
-  return null;
-}
-
-function InvalidateSizeOnChange({ w, h }: { w: number; h: number }) {
-  const map = useMap();
-  useEffect(() => {
-    const t = window.setTimeout(() => { map.invalidateSize(); }, 60);
-    return () => window.clearTimeout(t);
-  }, [w, h, map]);
-  return null;
-}
-
-function safeMediaUrl(base: string, p?: string | null): string | null {
-  if (!p || typeof p !== "string") return null;
-  if (!p.startsWith("/") || p.startsWith("//")) return null;
-  const token = getAuthToken();
-  const sep = p.includes("?") ? "&" : "?";
-  return base + p + (token ? `${sep}token=${encodeURIComponent(token)}` : "");
-}
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371;
@@ -496,8 +451,8 @@ export default function TripDetailPage() {
 
   function startDrawingRoute() {
     setIsDrawingRoute(true);
-    // If there is an existing route, edit only kilometer markers (downsampled points)
-    const basePoints = routePoints.length > 0 ? downsampledRoutePoints.slice() : [];
+    // Edit full route to avoid data loss; keep points including elevation/time.
+    const basePoints = routePoints.length > 0 ? routePoints.map(p => ({...p})) : [];
     setDrawnPoints(basePoints);
     setBindMediaId(null);
   }
@@ -511,14 +466,35 @@ export default function TripDetailPage() {
   function undoLastDrawnPoint() {
     setDrawnPoints((prev) => prev.slice(0, -1));
   }
+  async function restoreOriginalRoute() {
+    if (!id || !trip?.original_route_json) return;
+    try {
+      const parsed = JSON.parse(trip.original_route_json);
+      if (!Array.isArray(parsed) || parsed.length < 2) return;
+      const pts = parsed.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null }))
+        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      await apiFetch(`/trips/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ route_points: pts, route_format: trip.route_format || "gpx" }),
+      });
+      setLastRouteInfo({ count: pts.length, distanceKm: drawnDistanceKm, format: trip.route_format || "gpx" });
+      setDrawnPoints([]);
+      setIsDrawingRoute(false);
+      await loadData({ silent: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Не удалось восстановить исходный маршрут");
+    }
+  }
+
   async function saveDrawnRoute() {
     if (!id || drawnPoints.length < 2) return;
     try {
+      const format = trip?.route_format || "gpx";
       await apiFetch(`/trips/${id}`, {
         method: "PUT",
-        body: JSON.stringify({ route_points: drawnPoints, route_format: "gpx" }),
+        body: JSON.stringify({ route_points: drawnPoints, route_format: format }),
       });
-      setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format: "gpx" });
+      setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format });
       setDrawnPoints([]);
       setIsDrawingRoute(false);
       await loadData({ silent: true });
@@ -545,9 +521,11 @@ export default function TripDetailPage() {
       const parsed = JSON.parse(trip.route_json);
       if (!Array.isArray(parsed)) return [];
       return parsed
-        .map((p: { lat?: number; lng?: number }) => ({
+        .map((p: any) => ({
           lat: Number(p.lat),
           lng: Number(p.lng),
+          elevation: p.elevation ?? null,
+          time: p.time ?? null,
         }))
         .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     } catch {
@@ -666,6 +644,27 @@ export default function TripDetailPage() {
         </h2>
       )}
       {!isOwner && trip.owner_name && <p style={{ color: "#666" }}>Автор: {trip.owner_name}</p>}
+      <p style={{ color: "#666", marginTop: 4 }}>
+        Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
+        {isOwner && (
+          <button
+            type="button"
+            style={{ marginLeft: 8, padding: "2px 8px" }}
+            onClick={async () => {
+              if (!id || !trip) return;
+              const next = trip.visibility === "public" ? "private" : "public";
+              try {
+                await apiFetch(`/trips/${id}`, { method: "PUT", body: JSON.stringify({ visibility: next }) });
+                await loadData({ silent: true });
+              } catch (err) {
+                setActionError(err instanceof Error ? err.message : "Не удалось изменить доступ");
+              }
+            }}
+          >
+            {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
+          </button>
+        )}
+      </p>
       {trip.description && <p>{trip.description}</p>}
       {bindMediaId && (
         <p style={{ color: "#6a1b9a", fontWeight: 600 }}>
@@ -679,9 +678,16 @@ export default function TripDetailPage() {
         <div style={{ position: "relative", height: mapBox.h, width: mapBox.w, minWidth: 320, minHeight: 260, maxWidth: "calc(100vw - 48px)", border: "1px solid #9bbad1", borderRadius: 8 }}>
           <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {isOwner && (!isDrawingRoute ? (
+              <>
               <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
                 {routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
               </button>
+              {trip?.original_route_json && (
+                <button type="button" onClick={() => void restoreOriginalRoute()} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+                  Восстановить исходный
+                </button>
+              )}
+              </>
             ) : (
               <>
                 <button type="button" onClick={finishDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #6a1b9a", background: "#6a1b9a", color: "#fff", cursor: "pointer" }}>
@@ -729,6 +735,7 @@ export default function TripDetailPage() {
               canEdit={isOwner}
             />
           </MapContainer>
+          <CompassOverlay position="bottom-left" />
           <div
             style={{ position: "absolute", right: 4, bottom: 4, width: 16, height: 16, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #666 50%)", borderRadius: 2, zIndex: 1000 }}
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
@@ -788,7 +795,7 @@ export default function TripDetailPage() {
       <TripMediaSection
         media={media}
         base={base}
-        token={getAuthToken()}
+        token={null}
         isOwner={isOwner}
         uploading={uploading}
         uploadError={uploadError}
@@ -803,6 +810,8 @@ export default function TripDetailPage() {
         onDelete={(mid) => void onDeleteMedia(mid)}
       />
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
+
+      {id && <TripExpensesLauncher tripId={id} canEdit={isOwner} />}
       {mapExpanded && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setMapExpanded(false)}>
           <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
@@ -851,6 +860,7 @@ export default function TripDetailPage() {
                 canEdit={isOwner}
               />
             </MapContainer>
+            <CompassOverlay position="bottom-left" />
             {isOwner && (isDrawingRoute || drawnPoints.length > 0) && (
               <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: 8, fontSize: 13, zIndex: 2001 }}>
                 <div>Нарисовано точек: {drawnPoints.length}, длина: ~{drawnDistanceKm.toFixed(2)} км</div>

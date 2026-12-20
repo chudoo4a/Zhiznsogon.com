@@ -16,6 +16,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import { MapContainer, Marker, Popup, Polyline, useMap, CircleMarker } from "react-leaflet";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
+import { CompassOverlay } from "../components/map/CompassOverlay";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
@@ -60,9 +61,7 @@ type MapTrip = {
 function safeMediaUrl(base: string, url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith("http")) return url;
-  const token = getAuthToken();
-  const sep = url.includes("?") ? "&" : "?";
-  return base + url + (token ? `${sep}token=${encodeURIComponent(token)}` : "");
+  return base + url;
 }
 
 
@@ -197,8 +196,7 @@ export default function HomePage() {
   let userIcon: L.DivIcon | undefined;
   if (hasUserPos) {
     const avatarUrl = user?.avatar_url;
-    const token = getAuthToken();
-    const fullAvatarUrl = avatarUrl ? getApiBase() + avatarUrl + (token ? `&token=${encodeURIComponent(token)}` : "") : null;
+    const fullAvatarUrl = avatarUrl ? getApiBase() + avatarUrl : null;
     const label = (user?.display_name || user?.username || "?").slice(0, 1).toUpperCase();
     const html = fullAvatarUrl
       ? `<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;border:3px solid #6a1b9a;box-shadow:0 2px 6px rgba(0,0,0,0.35);background:#fff;"><img src="${fullAvatarUrl.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`
@@ -345,6 +343,7 @@ export default function HomePage() {
             </Marker>
           )}
         </MapContainer>
+        <CompassOverlay position="bottom-left" />
       </Box>
     </Box>
     </Box>

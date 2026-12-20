@@ -9,6 +9,8 @@ import type { CSSProperties } from "react";
 import { resolveEmojiToken } from "../components/wall/emojiPacks";
 import { WallEmojiPicker } from "../components/wall/WallEmojiPicker";
 import { computeWallLayout, useWallLayout } from "../components/wall/useWallLayout";
+import journalBgUrl from "../assets/ui/journal-bg.jpg";
+import compassUrl from "../assets/ui/compass.png";
 
 type Trip = {
   id: string; name: string; description?: string | null; cover_media_id?: string | null;
@@ -32,16 +34,15 @@ const BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
 function mediaThumbUrl(mediaId: string | null | undefined): string | null {
   if (!mediaId) return null;
   const base = getApiBase();
-  const token = getAuthToken();
-  return `${base}/media/${encodeURIComponent(mediaId)}/thumb${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+  return `${base}/media/${encodeURIComponent(mediaId)}/thumb`;
 }
 
 function defaultSize(t: Trip) {
-  const w = typeof t.wall_w === "number" ? t.wall_w : (t.wall_size === "s" ? 260 : t.wall_size === "l" ? 520 : 360);
-  const h = typeof t.wall_h === "number" ? t.wall_h : (t.wall_size === "s" ? 220 : t.wall_size === "l" ? 420 : 320);
-  const ww = w <= 8 ? (w <= 1 ? 260 : w <= 2 ? 360 : w <= 3 ? 520 : 680) : w;
-  const hh = h <= 6 ? (h <= 1 ? 220 : h <= 2 ? 320 : h <= 3 ? 420 : 520) : h;
-  return { w: Math.max(240, Math.min(900, Math.round(ww))), h: Math.max(200, Math.min(800, Math.round(hh))) };
+  const w = typeof t.wall_w === "number" ? t.wall_w : (t.wall_size === "s" ? 220 : t.wall_size === "l" ? 400 : 290);
+  const h = typeof t.wall_h === "number" ? t.wall_h : (t.wall_size === "s" ? 170 : t.wall_size === "l" ? 320 : 235);
+  const ww = w <= 8 ? (w <= 1 ? 220 : w <= 2 ? 290 : w <= 3 ? 400 : 520) : w;
+  const hh = h <= 6 ? (h <= 1 ? 170 : h <= 2 ? 235 : h <= 3 ? 320 : 400) : h;
+  return { w: Math.max(210, Math.min(900, Math.round(ww))), h: Math.max(160, Math.min(800, Math.round(hh))) };
 }
 
 function rectsOverlap(a: {x:number;y:number;w:number;h:number}, b:{x:number;y:number;w:number;h:number}) {
@@ -49,13 +50,23 @@ function rectsOverlap(a: {x:number;y:number;w:number;h:number}, b:{x:number;y:nu
 }
 
 function titleFontSize(name: string, w: number, h: number) {
-  const base = Math.max(20, Math.min(46, Math.min(w / 9.5, h / 6.5)));
+  const base = Math.max(15, Math.min(30, Math.min(w / 11.5, h / 7.8)));
   const len = (name || "").trim().length;
   const factor = len > 40 ? 0.72 : len > 28 ? 0.82 : len > 18 ? 0.92 : 1;
   return Math.round(base * factor);
 }
 function bodyFontSize(w: number, h: number) {
-  return Math.round(Math.max(12, Math.min(18, Math.min(w / 22, h / 16))));
+  return Math.round(Math.max(10, Math.min(14, Math.min(w / 26, h / 19))));
+}
+function shortDescription(text: string, max = 120) {
+  const clean = (text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  let cut = clean.slice(0, max).trimEnd();
+  // avoid broken emoji marker at the end
+  const open = cut.lastIndexOf("![");
+  const close = cut.lastIndexOf("]");
+  if (open > close) cut = cut.slice(0, open).trimEnd();
+  return cut + "…";
 }
 
 function renderDescription(text: string) {
@@ -88,8 +99,9 @@ export default function WallPage() {
   const [newOpacity, setNewOpacity] = useState<number>(1);
   const [newBg, setNewBg] = useState<string>("page");
   const [newCover, setNewCover] = useState<string | null>(null);
-  const [newRoutePoints, setNewRoutePoints] = useState<Array<{lat:number;lng:number}> | null>(null);
+  const [newRoutePoints, setNewRoutePoints] = useState<Array<{lat:number;lng:number;elevation?:number|null;time?:string|null}> | null>(null);
   const [newRouteName, setNewRouteName] = useState<string>("");
+  const [newRouteFormat, setNewRouteFormat] = useState<string>("gpx");
   const [droppingId, setDroppingId] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, TripRating>>({});
 
@@ -99,8 +111,9 @@ export default function WallPage() {
   const [draftOpacity, setDraftOpacity] = useState<number>(1);
   const [draftCover, setDraftCover] = useState<string | null>(null);
   const [draftBg, setDraftBg] = useState<string>("page");
-  const [draftRoutePoints, setDraftRoutePoints] = useState<Array<{lat:number;lng:number}> | null>(null);
+  const [draftRoutePoints, setDraftRoutePoints] = useState<Array<{lat:number;lng:number;elevation?:number|null;time?:string|null}> | null>(null);
   const [draftRouteName, setDraftRouteName] = useState<string>("");
+  const [draftRouteFormat, setDraftRouteFormat] = useState<string>("gpx");
   const descInputRef = useRef<HTMLTextAreaElement | null>(null);
   const newDescInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [album, setAlbum] = useState<MediaItem[]>([]);
@@ -108,7 +121,7 @@ export default function WallPage() {
   const [albumFor, setAlbumFor] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef } = useWallLayout(trips);
+  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips);
   const tripsRef = useRef(trips);
   useEffect(() => { tripsRef.current = trips; }, [trips]);
 
@@ -150,7 +163,7 @@ export default function WallPage() {
     setEditId(t.id); setDraftName(t.name); setDraftDesc(t.description || "");
     setDraftOpacity(typeof t.wall_opacity === "number" ? t.wall_opacity : 1);
     setDraftCover(t.cover_media_id || null); setDraftBg(t.wall_bg || "page");
-    setDraftRoutePoints(null); setDraftRouteName("");
+    setDraftRoutePoints(null); setDraftRouteName(""); setDraftRouteFormat("gpx");
     setAlbumFor(null); setAlbum([]);
   };
 
@@ -208,7 +221,7 @@ export default function WallPage() {
   const createTrip = async () => {
     if (!newName.trim()) return; setCreating(true);
     try {
-      const created = await apiFetch<{ trip: Trip }>("/trips", { method: "POST", body: JSON.stringify({ name: newName.trim(), description: newDesc, route_points: newRoutePoints || [], route_format: "gpx" }) });
+      const created = await apiFetch<{ trip: Trip }>("/trips", { method: "POST", body: JSON.stringify({ name: newName.trim(), description: newDesc, route_points: newRoutePoints || [], route_format: newRouteFormat || "gpx" }) });
       const trip = (created as any).trip as Trip;
       const target = findBottomPlacement(360, 320);
       const patch: any = { wall_x: target.x, wall_y: target.y, wall_w: target.w, wall_h: target.h, wall_order: (trips.length + 1), wall_opacity: newOpacity, wall_bg: newBg };
@@ -238,9 +251,9 @@ export default function WallPage() {
   const uploadCover = async (tripId: string, file: File) => {
     setBusyId(tripId);
     try {
-      const base = getApiBase(); const token = getAuthToken();
+      const base = getApiBase(); 
       const form = new FormData(); form.append("file", file);
-      const res = await fetch(`${base}/media/upload`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+      const res = await fetch(`${base}/media/upload`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
       const data = await res.json(); if (!res.ok || !data?.media?.id) throw new Error(data?.error?.message || "Ошибка загрузки");
       setDraftCover(data.media.id);
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка загрузки аватара"); }
@@ -250,9 +263,9 @@ export default function WallPage() {
   const uploadCoverForNew = async (file: File) => {
     setBusyId("new");
     try {
-      const base = getApiBase(); const token = getAuthToken();
+      const base = getApiBase(); 
       const form = new FormData(); form.append("file", file);
-      const res = await fetch(`${base}/media/upload`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+      const res = await fetch(`${base}/media/upload`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
       const data = await res.json(); if (!res.ok || !data?.media?.id) throw new Error(data?.error?.message || "Ошибка загрузки");
       setNewCover(data.media.id);
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка загрузки аватара"); }
@@ -261,14 +274,15 @@ export default function WallPage() {
 
   const parseRouteFile = async (file: File, target: 'new' | 'edit') => {
     try {
-      const base = getApiBase(); const token = getAuthToken();
+      const base = getApiBase(); 
       const form = new FormData(); form.append("file", file);
-      const res = await fetch(`${base}/routes/parse`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+      const res = await fetch(`${base}/routes/parse`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
       const data = await res.json();
       if (!res.ok || !data?.points) throw new Error(data?.error?.message || "Не удалось разобрать маршрут");
-      const pts = (data.points as any[]).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-      if (target === 'new') { setNewRoutePoints(pts); setNewRouteName(file.name); }
-      else { setDraftRoutePoints(pts); setDraftRouteName(file.name); }
+      const pts = (data.points as any[]).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      const fmt = (data.format || 'gpx');
+      if (target === 'new') { setNewRoutePoints(pts); setNewRouteName(file.name); setNewRouteFormat(fmt); }
+      else { setDraftRoutePoints(pts); setDraftRouteName(file.name); setDraftRouteFormat(fmt); }
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка загрузки маршрута"); }
   };
 
@@ -389,7 +403,14 @@ export default function WallPage() {
                   <Box sx={{ position: "absolute", top: 0, right: 0, width: 0, height: 0, borderStyle: "solid", borderWidth: "0 48px 48px 0", borderColor: "transparent #f9fcff transparent transparent" }} />
                 </Box>
                 <Box sx={{ position: "absolute", inset: 8, border: "1px solid #b7c8d6", borderRadius: "4px", pointerEvents: "none", zIndex: 1 }} />
-                <Box ref={canvasRef} sx={{ position: "relative", minHeight: canvasHeight, maxWidth: "100%", mx: "auto", pb: 10, pt: 3, px: 2.5 }}>
+                <Box ref={canvasRef} sx={{ position: "relative", minHeight: `max(${canvasHeight}px, calc(100vh - 40px))`, maxWidth: "100%", mx: "auto", pb: 10, pt: 3, px: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
+                  <Box component="img" src={compassUrl} alt="" aria-hidden
+                    sx={{ position: "fixed", right: 28, bottom: 28, width: { xs: 110, md: 160 }, height: "auto", zIndex: 0, pointerEvents: "none", userSelect: "none", filter: "drop-shadow(0 6px 10px rgba(0,0,0,0.22))", opacity: 0.9 }} />
+                  {saveStatus !== 'idle' && (
+                    <Box sx={{ position: 'sticky', top: 8, left: 8, zIndex: 50, display: 'inline-flex', mb: 1, px: 1, py: 0.25, borderRadius: 1, fontSize: 12, bgcolor: 'rgba(255,255,255,0.8)', color: saveStatus==='error' ? '#b71c1c' : '#4f6a57', border: '1px solid rgba(0,0,0,0.08)' }}>
+                      {saveStatus==='saving' ? 'Сохранение макета…' : saveStatus==='saved' ? 'Макет сохранён' : 'Ошибка сохранения макета'}
+                    </Box>
+                  )}
                   {trips.map((t) => {
                     const r = layout[t.id] || { x: 20, y: 20, ...defaultSize(t) };
                     const isEditing = unlocked && editId === t.id;
@@ -405,10 +426,11 @@ export default function WallPage() {
                     return (
                       <Paper key={t.id} elevation={0}
                         onMouseDown={() => { if (unlocked) void bringToFront(t.id); }}
-                        sx={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, p: 2, overflow: "hidden", opacity, borderRadius: 6, border: "1px solid #d8e2ea", boxShadow: "0 10px 28px rgba(25,35,45,0.10)", zIndex: z, ...bg,
+                        sx={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", zIndex: z, bgcolor: "transparent",
                           animation: dropping ? "dropIn 0.65s cubic-bezier(.2,.8,.2,1)" : "none",
                           '@keyframes dropIn': { '0%': { transform: 'translateY(-260px) scale(0.96)', opacity: 0.2 }, '70%': { transform: 'translateY(12px) scale(1.01)', opacity: 1 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } },
                           transition: "box-shadow .2s ease" }}>
+                        <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
                         {rating && rating.ratings_count > 0 && (
                           <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
                             <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
@@ -423,25 +445,25 @@ export default function WallPage() {
                           {!isEditing ? (
                             <>
                               <Box sx={{ display: "flow-root", minHeight: 0, overflow: "hidden", flex: 1 }}>
-                                <Box sx={{ float: "left", width: Math.max(96, Math.min(180, r.w * 0.38)), height: Math.max(96, Math.min(180, r.w * 0.38)), mr: 1.75, mb: 1, borderRadius: 4, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
-                                  {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 13 }}>фото</Box>}
+                                <Box sx={{ float: "left", width: Math.max(72, Math.min(120, r.w * 0.32)), height: Math.max(72, Math.min(120, r.w * 0.32)), mr: 1.25, mb: 0.75, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
+                                  {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
                                 </Box>
-                                <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.4, lineHeight: 1.2 }}>Путешествие</Typography>
-                                <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: titleFontSize(name, r.w, r.h), lineHeight: 1.08, fontWeight: 700, mb: 1, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
+                                <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.2, lineHeight: 1.2, fontSize: 9 }}>Путешествие</Typography>
+                                <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: titleFontSize(name, r.w, r.h), lineHeight: 1.1, fontWeight: 700, mb: 0.6, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
                                   {unlocked ? (
                                     <span style={{ color: "inherit" }}>{name || "Без названия"}</span>
                                   ) : (
                                     <RouterLink to={`/trips/${t.id}`} state={{ from: "/wall" }} style={{ color: "inherit", textDecoration: "none", pointerEvents: "auto" }}>{name || "Без названия"}</RouterLink>
                                   )}
                                 </Typography>
-                                <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: bodyFontSize(r.w, r.h), lineHeight: 1.65 }}>
-                                  {desc ? renderDescription(desc) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
+                                <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: bodyFontSize(r.w, r.h), lineHeight: 1.45 }}>
+                                  {desc ? renderDescription(shortDescription(desc, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
                                 </Typography>
                               </Box>
-                              {unlocked && <Box sx={{ pt: 1, pointerEvents: "auto" }}><Button size="small" onClick={() => openEdit(t)}>Редактировать</Button></Box>}
+                              {unlocked && <Box sx={{ pt: 1, pointerEvents: "auto" }}><Button size="small" variant="contained" onClick={() => openEdit(t)} sx={{ fontWeight: 700, bgcolor: "#2f6ea5", color: "#fff", '&:hover': { bgcolor: '#255f90' } }}>Редактировать</Button></Box>}
                             </>
                           ) : (
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1, height: "100%", overflowY: "auto", pr: 0.5, fontSize: bodyFontSize(r.w, r.h), '& .MuiInputBase-input': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1) }, '& .MuiInputLabel-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1) } }}>
+                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1, height: "100%", overflowY: "auto", pr: 0.5, fontSize: bodyFontSize(r.w, r.h), '& .MuiInputBase-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1), bgcolor: 'rgba(255,255,255,0.72)' }, '& .MuiInputLabel-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1) } }}>
                               <TextField label="Название" size="small" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
                               <TextField label="Описание / заметка" size="small" value={draftDesc} onChange={(e) => setDraftDesc(e.target.value)} multiline minRows={3} inputRef={descInputRef} />
                               <Box>

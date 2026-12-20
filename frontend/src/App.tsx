@@ -1,5 +1,21 @@
 import { Routes, Route, Link as RouterLink, Navigate, useLocation } from "react-router-dom";
 import { AppBar, Toolbar, Typography, Button, Container, Box, CircularProgress } from "@mui/material";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
+
+const theme = createTheme({
+  palette: {
+    primary: { main: "#b7d7ef", dark: "#9cc7e8", contrastText: "#000" },
+  },
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        contained: {
+          boxShadow: "none",
+        },
+      },
+    },
+  },
+});
 import LogoutIcon from "@mui/icons-material/Logout";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -22,6 +38,7 @@ export default function App() {
   const pageTitle = location.pathname === "/" ? "Стартовая" : location.pathname === "/my" ? "Мои поездки" : location.pathname === "/profile" ? "Профиль" : location.pathname === "/wall" ? "Стена" : location.pathname.startsWith("/trips/") ? "Поездка" : "";
   const isWall = location.pathname === "/wall";
   return (
+    <ThemeProvider theme={theme}>
     <Box sx={{ minHeight: "100vh", bgcolor: "#E5F0FA" }}>
       <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: "#E5F0FA", borderBottom: "1px solid #9bbad1", color: "#000" }}>
         <Toolbar sx={{ gap: 1 }}>
@@ -114,5 +131,6 @@ export default function App() {
         </Routes>
       </Container>
     </Box>
+    </ThemeProvider>
   );
 }
