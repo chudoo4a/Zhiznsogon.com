@@ -1,9 +1,19 @@
 import { useMemo, useState } from "react";
 import { haversineKm } from "../../utils/geo";
+import { apiFetch } from "../../api/client";
 
 export type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
 
-export function useTripRouteEditor(initialPoints: RoutePoint[] = []) {
+type TripLike = { id: string; route_format?: string | null; original_route_json?: string | null } | null;
+
+export function useTripRouteEditor(opts: {
+  trip: TripLike;
+  id?: string;
+  loadData: (opts?: { silent?: boolean }) => Promise<void>;
+  setActionError: (v: string | null) => void;
+  setLastRouteInfo: (v: { count: number; distanceKm: number; format: string } | null) => void;
+}) {
+  const { trip, id, loadData, setActionError, setLastRouteInfo } = opts;
   const [drawnPoints, setDrawnPoints] = useState<RoutePoint[]>([]);
   const [isDrawingRoute, setIsDrawingRoute] = useState(false);
 
@@ -20,10 +30,48 @@ export function useTripRouteEditor(initialPoints: RoutePoint[] = []) {
   function finishDrawingRoute() { setIsDrawingRoute(false); }
   function clearDrawnRoute() { setDrawnPoints([]); setIsDrawingRoute(false); }
 
+  async function restoreOriginalRoute() {
+    if (!id || !trip?.original_route_json) return;
+    try {
+      const parsed = JSON.parse(trip.original_route_json);
+      if (!Array.isArray(parsed) || parsed.length < 2) return;
+      const pts = parsed.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null }))
+        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      await apiFetch(`/trips/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ route_points: pts, route_format: trip.route_format || "gpx" }),
+      });
+      setLastRouteInfo({ count: pts.length, distanceKm: drawnDistanceKm, format: trip.route_format || "gpx" });
+      setDrawnPoints([]);
+      setIsDrawingRoute(false);
+      await loadData({ silent: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Не удалось восстановить исходный маршрут");
+    }
+  }
+
+  async function saveDrawnRoute() {
+    if (!id || drawnPoints.length < 2) return;
+    try {
+      const format = trip?.route_format || "gpx";
+      await apiFetch(`/trips/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ route_points: drawnPoints, route_format: format }),
+      });
+      setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format });
+      setDrawnPoints([]);
+      setIsDrawingRoute(false);
+      await loadData({ silent: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
+    }
+  }
+
   return {
     drawnPoints, setDrawnPoints,
     isDrawingRoute, setIsDrawingRoute,
     drawnDistanceKm,
     startDrawingRoute, finishDrawingRoute, clearDrawnRoute,
+    restoreOriginalRoute, saveDrawnRoute,
   };
 }

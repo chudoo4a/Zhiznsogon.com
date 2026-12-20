@@ -86,7 +86,7 @@ export default function TripDetailPage() {
   const [mapExpanded, setMapExpanded] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
-  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, startDrawingRoute: startDrawingRouteHook } = useTripRouteEditor();
+  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const currentIdRef = useRef(id);
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
@@ -307,42 +307,7 @@ export default function TripDetailPage() {
   function undoLastDrawnPoint() {
     setDrawnPoints((prev) => prev.slice(0, -1));
   }
-  async function restoreOriginalRoute() {
-    if (!id || !trip?.original_route_json) return;
-    try {
-      const parsed = JSON.parse(trip.original_route_json);
-      if (!Array.isArray(parsed) || parsed.length < 2) return;
-      const pts = parsed.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null }))
-        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-      await apiFetch(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ route_points: pts, route_format: trip.route_format || "gpx" }),
-      });
-      setLastRouteInfo({ count: pts.length, distanceKm: drawnDistanceKm, format: trip.route_format || "gpx" });
-      setDrawnPoints([]);
-      setIsDrawingRoute(false);
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось восстановить исходный маршрут");
-    }
-  }
 
-  async function saveDrawnRoute() {
-    if (!id || drawnPoints.length < 2) return;
-    try {
-      const format = trip?.route_format || "gpx";
-      await apiFetch(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ route_points: drawnPoints, route_format: format }),
-      });
-      setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format });
-      setDrawnPoints([]);
-      setIsDrawingRoute(false);
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
-    }
-  }
 
   async function onDeleteMedia(mediaId: string) {
     setActionError(null);
