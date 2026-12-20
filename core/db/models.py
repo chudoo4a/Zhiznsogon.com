@@ -1,15 +1,179 @@
-"""ORM models (transitional re-exports)."""
-from core.database import (  # noqa: F401
-    Base,
-    UserModel,
-    TripModel,
-    TripWallItemModel,
-    MediaModel,
-    TripChatMessageModel,
-    GeneralChatMessageModel,
-    TripEventModel,
-    TripRatingModel,
-    TripExpenseParticipantModel,
-    TripExpenseModel,
-    TripExpenseShareModel,
-)
+"""ORM models (Stage 3.1)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, MetaData, String, Text
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base(metadata=MetaData())
+
+
+def _utcnow() -> datetime:
+    """Naive UTC timestamp (stored as SQLite DATETIME)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class UserModel(Base):
+    """User model - core identity entity."""
+    __tablename__ = "users"
+    id = Column(String, primary_key=True)
+    email = Column(String, unique=True, nullable=False, index=True)
+    username = Column(String, unique=True, nullable=False, index=True)
+    password_hash = Column(String, nullable=False)
+    display_name = Column(String, nullable=False)
+    # Profile extras (may be extended later)
+    avatar_path = Column(String, nullable=True)
+    home_lat = Column(Float, nullable=True)
+    home_lng = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class TripModel(Base):
+    """Trip model representing a user's journey with route and media."""
+    __tablename__ = "trips"
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    route_json = Column(Text, nullable=False)
+    original_route_json = Column(Text, nullable=True)
+    route_format = Column(String, nullable=False)  # gpx, tcx, ktm, kml
+    route_distance_km = Column(Float, nullable=True)
+    visibility = Column(String, nullable=False, default="private")
+    cover_media_id = Column(String, nullable=True)
+    wall_size = Column(String, nullable=True, default="m")  # s|m|l
+    wall_opacity = Column(Float, nullable=True, default=1.0)
+    wall_order = Column(Float, nullable=True)  # for wall drag-drop ordering
+    wall_w = Column(Float, nullable=True)  # grid columns span
+    wall_h = Column(Float, nullable=True)  # grid rows span
+    wall_x = Column(Float, nullable=True)
+    wall_y = Column(Float, nullable=True)
+    wall_bg = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class MediaModel(Base):
+    """Media file model with geotagging metadata."""
+    __tablename__ = "media"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=True, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_path = Column(String, nullable=False)
+    file_name = Column(String, nullable=False)
+    media_type = Column(String, nullable=False)  # photo, video, gopro
+    metadata_json = Column(Text, nullable=False)
+    taken_at = Column(DateTime, nullable=False)
+    coordinate_lat = Column(Float, nullable=True)
+    coordinate_lng = Column(Float, nullable=True)
+    altitude = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class TripChatMessageModel(Base):
+    """Chat message attached to a trip (group chat for now)."""
+    __tablename__ = "trip_chat_messages"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripWallItemModel(Base):
+    """Wall/layout presentation for a trip (one-to-one)."""
+    __tablename__ = "trip_wall_items"
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
+    cover_media_id = Column(String, nullable=True)
+    wall_size = Column(String, nullable=True, default="m")
+    wall_opacity = Column(Float, nullable=True, default=1.0)
+    wall_order = Column(Float, nullable=True)
+    wall_w = Column(Float, nullable=True)
+    wall_h = Column(Float, nullable=True)
+    wall_x = Column(Float, nullable=True)
+    wall_y = Column(Float, nullable=True)
+    wall_bg = Column(String, nullable=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class TripEventModel(Base):
+    """Activity/event log for trips (shown on start page)."""
+    __tablename__ = "trip_events"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String, nullable=False)  # created, updated
+    trip_name = Column(String, nullable=False)
+    message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class GeneralChatMessageModel(Base):
+    """General chat message (all authenticated users)."""
+    __tablename__ = "general_chat_messages"
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripRatingModel(Base):
+    """One rating per user per trip."""
+    __tablename__ = "trip_ratings"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating = Column(Float, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripExpenseParticipantModel(Base):
+    """Expense participant within a trip (can be non-registered person)."""
+    __tablename__ = "trip_expense_participants"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripExpenseModel(Base):
+    """A shared expense in a trip."""
+    __tablename__ = "trip_expenses"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String, nullable=False)
+    amount = Column(Float, nullable=False)
+    currency = Column(String, nullable=False, default="RUB")
+    paid_by_participant_id = Column(String, ForeignKey("trip_expense_participants.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class TripExpenseShareModel(Base):
+    """Equal/manual share of an expense for a participant."""
+    __tablename__ = "trip_expense_shares"
+    id = Column(String, primary_key=True)
+    expense_id = Column(String, ForeignKey("trip_expenses.id", ondelete="CASCADE"), nullable=False, index=True)
+    participant_id = Column(String, ForeignKey("trip_expense_participants.id", ondelete="CASCADE"), nullable=False, index=True)
+    share_amount = Column(Float, nullable=False)
+
+
+# Create indexes after model definitions
+Index("ix_users_email", UserModel.email, unique=True)
+Index("ix_users_username", UserModel.username, unique=True)
+Index("ix_trips_user_id", TripModel.user_id)
+Index("ix_media_trip_id", MediaModel.trip_id)
+Index("ix_media_user_id", MediaModel.user_id)
+Index("ix_trip_chat_trip_id", TripChatMessageModel.trip_id)
+Index("ix_trip_chat_created_at", TripChatMessageModel.created_at)
+Index("ix_general_chat_created_at", GeneralChatMessageModel.created_at)
+Index("ix_trip_ratings_trip_id", TripRatingModel.trip_id)
+Index("ix_trip_ratings_user_trip", TripRatingModel.user_id, TripRatingModel.trip_id, unique=True)
+Index("ix_trip_expense_participants_trip_id", TripExpenseParticipantModel.trip_id)
+Index("ix_trip_expenses_trip_id", TripExpenseModel.trip_id)
+Index("ix_trip_expense_shares_expense_id", TripExpenseShareModel.expense_id)
+Index("ix_trip_expense_shares_participant_id", TripExpenseShareModel.participant_id)
