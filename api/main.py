@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 import mimetypes
 import os
 from contextlib import asynccontextmanager
@@ -235,6 +236,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(TravelError)
 async def travel_error_handler(request: Request, exc: TravelError):
     """Handle TravelError with standardized format."""
+    rid = getattr(getattr(request, "state", None), "request_id", None)
+    metadata = dict(exc.metadata or {})
+    if rid:
+        metadata.setdefault("request_id", rid)
     return JSONResponse(
         status_code=exc.status,
         content={
@@ -243,9 +248,10 @@ async def travel_error_handler(request: Request, exc: TravelError):
                 "code": exc.code,
                 "message": exc.message,
                 "status": exc.status,
-                "metadata": exc.metadata,
+                "metadata": metadata,
             },
         },
+        headers={"X-Request-ID": rid} if rid else None,
     )
 
 

@@ -66,7 +66,7 @@ export function useWallLayout(trips: WallTrip[]) {
   const layoutRef = useRef<Record<string, WallRect>>({});
   const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
   const [maxZ, setMaxZ] = useState(10);
-  const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'>('idle');
+  const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'conflict'>('idle');
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
 
@@ -150,7 +150,8 @@ export function useWallLayout(trips: WallTrip[]) {
       }
       if (lastErr) {
         console.warn('Wall layout save failed', lastErr);
-        setSaveStatus('error');
+        const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
+        setSaveStatus(msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена') ? 'conflict' : 'error');
       }
     }
     window.addEventListener('mousemove', onMove);

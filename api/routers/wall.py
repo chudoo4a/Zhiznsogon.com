@@ -44,7 +44,7 @@ class WallItemUpdateRequest(StrictModel):
 
 @router.patch("/wall/layout")
 def patch_wall_layout(payload: WallLayoutBatchRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    batch_update_layout(user_id=current_user.id, items=[i.model_dump(exclude_none=True) for i in payload.items], db=db)
+    batch_update_layout(user_id=current_user.id, items=[i.model_dump(exclude_none=True) for i in payload.items], expected_updated_at=payload.expected_updated_at, db=db)
     return {"success": True, "updated": len(payload.items)}
 
 

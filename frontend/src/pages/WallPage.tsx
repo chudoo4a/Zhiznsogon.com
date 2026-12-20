@@ -374,8 +374,8 @@ export default function WallPage() {
                   <Box component="img" src={compassUrl} alt="" aria-hidden
                     sx={{ position: "fixed", right: 28, bottom: 28, width: { xs: 110, md: 160 }, height: "auto", zIndex: 0, pointerEvents: "none", userSelect: "none", filter: "drop-shadow(0 6px 10px rgba(0,0,0,0.22))", opacity: 0.9 }} />
                   {saveStatus !== 'idle' && (
-                    <Box sx={{ position: 'sticky', top: 8, left: 8, zIndex: 50, display: 'inline-flex', mb: 1, px: 1, py: 0.25, borderRadius: 1, fontSize: 12, bgcolor: 'rgba(255,255,255,0.8)', color: saveStatus==='error' ? '#b71c1c' : '#4f6a57', border: '1px solid rgba(0,0,0,0.08)' }}>
-                      {saveStatus==='saving' ? 'Сохранение макета…' : saveStatus==='saved' ? 'Макет сохранён' : 'Ошибка сохранения макета'}
+                    <Box sx={{ position: 'sticky', top: 8, left: 8, zIndex: 50, display: 'inline-flex', mb: 1, px: 1, py: 0.25, borderRadius: 1, fontSize: 12, bgcolor: 'rgba(255,255,255,0.8)', color: (saveStatus==='error' || saveStatus==='conflict') ? '#b71c1c' : '#4f6a57', border: '1px solid rgba(0,0,0,0.08)' }}>
+                      {saveStatus==='saving' ? 'Сохранение макета…' : saveStatus==='saved' ? 'Макет сохранён' : saveStatus==='conflict' ? 'Конфликт: обновите страницу' : 'Ошибка сохранения макета'}
                     </Box>
                   )}
                   {trips.map((t) => {
