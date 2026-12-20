@@ -44,6 +44,7 @@ def remove_session() -> None:
 
 
 def run_after_commit(db: Session, fn, *args, **kwargs) -> None:
+    """Register side effect to run only after a successful DB commit."""
     db.info.setdefault("after_commit", []).append((fn, args, kwargs))
 
 
@@ -57,8 +58,33 @@ def _run_after_commit_callbacks(db: Session) -> None:
             pass
 
 
+def commit_db(db: Session) -> None:
+    """Explicit commit point. Runs after_commit callbacks only on success."""
+    db.commit()
+    _run_after_commit_callbacks(db)
+
+
+def rollback_db(db: Session) -> None:
+    db.rollback()
+    db.info.pop("after_commit", None)
+
+
+@contextmanager
+def atomic(db: Session):
+    """Explicit transaction boundary for request-scoped session."""
+    try:
+        yield db
+        commit_db(db)
+    except Exception:
+        rollback_db(db)
+        raise
+
+
 def get_db():
-    """FastAPI dependency: request-scoped session."""
+    """FastAPI dependency: request-scoped session (legacy auto-commit during migration).
+
+    New write endpoints should use get_db_tx()/atomic(); read endpoints may keep get_db().
+    """
     if _session_factory is None:
         raise TravelError(
             code=ErrorCodes.INTERNAL_ERROR,
@@ -68,12 +94,31 @@ def get_db():
     db = _session_factory()
     try:
         yield db
-        db.commit()
-        _run_after_commit_callbacks(db)
+        # Legacy compat: auto-commit on success (slice A/B bridge).
+        if db.in_transaction():
+            commit_db(db)
     except Exception:
-        db.rollback()
-        db.info.pop("after_commit", None)
+        rollback_db(db)
         raise
+    finally:
+        if db.in_transaction():
+            db.rollback()
+            db.info.pop("after_commit", None)
+        db.close()
+
+
+def get_db_tx():
+    """FastAPI dependency for write/mixed endpoints: explicit tx boundary."""
+    if _session_factory is None:
+        raise TravelError(
+            code=ErrorCodes.INTERNAL_ERROR,
+            message="Database not initialized. Call init_db() first.",
+            status=500,
+        )
+    db = _session_factory()
+    try:
+        with atomic(db):
+            yield db
     finally:
         db.close()
 
@@ -97,11 +142,9 @@ def _managed_session(db: Session | None = None):
     session.expire_on_commit = False
     try:
         yield session
-        session.commit()
-        _run_after_commit_callbacks(session)
+        commit_db(session)
     except Exception:
-        session.rollback()
-        session.info.pop("after_commit", None)
+        rollback_db(session)
         raise
     finally:
         session.close()
