@@ -58,13 +58,11 @@ from core.error_handling import (
 from core.route_map import haversine
 from media.metadata import extract_exif_metadata
 from media.storage import (
-    delete_stored_file,
+    default_storage,
     get_max_upload_bytes,
     infer_media_type,
     move_to_trash,
-    resolve_stored_path,
     sanitize_filename,
-    save_upload,
     validate_image_magic_bytes,
     validate_media_type,
 )
@@ -448,11 +446,11 @@ async def upload_avatar(
         raise TravelError(code=ErrorCodes.UPLOAD_FAILED, message="Файл слишком большой", status=413)
     validate_image_magic_bytes(content)
     old_path = current_user.avatar_path
-    stored_path = save_upload(content, filename)
+    stored_path = default_storage.save(content, filename)
     updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path, db=db)
     if old_path and old_path != stored_path:
         try:
-            delete_stored_file(old_path)
+            default_storage.delete(old_path)
         except Exception as e:
             logger.warning("Failed to delete old avatar for user_id=%s: %s", current_user.id, e)
     if updated is None:
@@ -467,7 +465,7 @@ def get_my_avatar(
     """Return current user's avatar image."""
     if not current_user.avatar_path:
         raise NotFoundError("Avatar", current_user.id)
-    path = resolve_stored_path(current_user.avatar_path)
+    path = default_storage.resolve(current_user.avatar_path)
     if path is None or not path.is_file():
         raise NotFoundError("AvatarFile", current_user.id)
     media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
@@ -501,7 +499,7 @@ def get_avatar_by_uid(
     user = get_user_by_id(uid, db=db)
     if user is None or not user.avatar_path:
         raise NotFoundError("Avatar", uid)
-    path = resolve_stored_path(user.avatar_path)
+    path = default_storage.resolve(user.avatar_path)
     if path is None or not path.is_file():
         raise NotFoundError("AvatarFile", uid)
     media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"

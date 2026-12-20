@@ -28,13 +28,11 @@ from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, Trave
 from core.policy import require_media_edit, require_media_view
 from media.metadata import extract_exif_metadata
 from media.storage import (
-    delete_stored_file,
+    default_storage,
     get_max_upload_bytes,
     infer_media_type,
     move_to_trash,
-    resolve_stored_path,
     sanitize_filename,
-    save_upload,
     validate_image_magic_bytes,
     validate_media_type,
 )
@@ -143,7 +141,7 @@ async def upload_media(
         if taken_at is None:
             taken_at = exif.get("taken_at")
 
-    stored_path = save_upload(content, filename)
+    stored_path = default_storage.save(content, filename)
     try:
         media = db_create_media(
             trip_id=trip_id or None,
@@ -157,7 +155,7 @@ async def upload_media(
             file_path=stored_path,
         )
     except Exception:
-        delete_stored_file(stored_path)
+        default_storage.delete(stored_path)
         raise
     logger.info("RESULT media.upload ok user_id=%s media_id=%s trip_id=%s", current_user.id, media.id, media.trip_id)
     if trip_id:
@@ -205,7 +203,7 @@ def download_media_file(
     media = get_media_by_id(media_id, db=db)
     trip = get_trip_by_id(media.trip_id, db=db) if media and media.trip_id else None
     require_media_view(current_user.id, media, trip, media_id)
-    path = resolve_stored_path(media.file_path)
+    path = default_storage.resolve(media.file_path)
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
@@ -241,7 +239,7 @@ def download_media_thumb(
     require_media_view(current_user.id, media, trip, media_id)
     if (media.media_type or "").lower() != "photo":
         raise NotFoundError("MediaThumb", media_id)
-    path = resolve_stored_path(media.file_path)
+    path = default_storage.resolve(media.file_path)
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
     thumb_path = path.with_name(path.name + ".thumb.jpg")
@@ -346,7 +344,7 @@ def delete_media(
         logger.warning("media.delete file not moved to trash (will remain orphan) media_id=%s file_path=%s", media_id, file_path)
     # best-effort thumb cache cleanup
     try:
-        pth = resolve_stored_path(file_path)
+        pth = default_storage.resolve(file_path)
         if pth is not None:
             tp = pth.with_name(pth.name + ".thumb.jpg")
             if tp.exists():
