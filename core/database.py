@@ -280,6 +280,7 @@ def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
     else:
         _engine = create_engine(database_url, poolclass=QueuePool, pool_size=5, max_overflow=10, pool_pre_ping=True)
     _session_factory = sessionmaker(bind=_engine)
+    set_session_factory(_engine, _session_factory)
 
 
 def init_db(
@@ -336,6 +337,7 @@ def init_db(
         event.listen(_engine, "connect", _enable_sqlite_foreign_keys)
 
     _session_factory = sessionmaker(bind=_engine)
+    set_session_factory(_engine, _session_factory)
 
     # Create tables using raw SQL for SQLite reliability
     try:
@@ -557,77 +559,16 @@ def _create_tables_raw(db_path: str) -> None:
     conn.close()
 
 
-# === Session helpers ===
-
-import weakref
-from contextlib import contextmanager
-
-@contextmanager
-def _managed_session(db: Session | None = None):
-    """Borrow request session or create an owned session.
-
-    Owned sessions auto-commit on success. Request-scoped sessions flush on
-    success (request lifecycle owns final commit/rollback).
-    """
-    if db is not None:
-        try:
-            yield db
-            db.flush()
-        except Exception:
-            db.rollback()
-            raise
-        return
-    session = SessionLocal()
-    session.expire_on_commit = False
-    try:
-        yield session
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
-
-
-def _commit(db: Session | None, session: Session) -> None:
-    # Compat shim during migration: explicit flush for callers that still call it.
-    session.flush()
-
-
-def SessionLocal() -> Session:
-    """Create a raw DB session (caller must close)."""
-    if _session_factory is None:
-        raise TravelError(code=ErrorCodes.INTERNAL_ERROR, message="Database not initialized. Call init_db() first.", status=500)
-    return _session_factory()
-
-
-def get_session() -> Session:
-    """Compat helper for scripts/tests. Prefer get_db()/SessionLocal()."""
-    return SessionLocal()
-
-
-def remove_session() -> None:
-    """No-op compat (scoped sessions removed)."""
-    return None
-
-
-def get_db():
-    """FastAPI dependency: request-scoped session (P0 #2 migration path)."""
-    if _session_factory is None:
-        raise TravelError(
-            code=ErrorCodes.INTERNAL_ERROR,
-            message="Database not initialized. Call init_db() first.",
-            status=500,
-        )
-    db = _session_factory()
-    try:
-        yield db
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    finally:
-        db.close()
+# === Session helpers (moved to core.db.session) ===
+from core.db.session import (  # noqa: E402
+    SessionLocal,
+    get_db,
+    get_session,
+    remove_session,
+    _managed_session,
+    _commit,
+    set_session_factory,
+)
 
 
 
