@@ -12,6 +12,7 @@ import { computeWallLayout, useWallLayout } from "../components/wall/useWallLayo
 import journalBgUrl from "../assets/ui/journal-bg.jpg";
 import compassUrl from "../assets/ui/compass.png";
 import { WallTripCardView } from "../components/wall/WallTripCardView";
+import { WallTripCardEditor } from "../components/wall/WallTripCardEditor";
 
 type Trip = {
   id: string; name: string; description?: string | null; cover_media_id?: string | null;
@@ -462,55 +463,28 @@ export default function WallPage() {
                               onOpenEdit={() => openEdit(t)}
                             />
                           ) : (
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1, height: "100%", overflowY: "auto", pr: 0.5, fontSize: bodyFontSize(r.w, r.h), '& .MuiInputBase-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1), bgcolor: 'rgba(255,255,255,0.72)' }, '& .MuiInputLabel-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1) } }}>
-                              <TextField label="Название" size="small" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
-                              <TextField label="Описание / заметка" size="small" value={draftDesc} onChange={(e) => setDraftDesc(e.target.value)} multiline minRows={3} inputRef={descInputRef} />
-                              <Box>
-                                <Typography variant="caption">Прозрачность: {Math.round(draftOpacity * 100)}%</Typography>
-                                <Slider min={0.1} max={1} step={0.05} value={draftOpacity} onChange={(_, v) => setDraftOpacity(Number(v))} />
-                              </Box>
-                              <Box>
-                                <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>Фон карточки</Typography>
-                                <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
-                                  {BACKGROUNDS.map((bgOpt) => (
-                                    <button key={bgOpt.id} type="button" onClick={() => setDraftBg(bgOpt.id)} title={bgOpt.name}
-                                      style={{ width: 34, height: 34, borderRadius: 10, border: draftBg === bgOpt.id ? "2px solid #1976d2" : "1px solid #c8d6e2", padding: 0, cursor: "pointer", ... (bgOpt.style as any) }} />
-                                  ))}
-                                </Box>
-                              </Box>
-                              <Box>
-                                <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>Аватар поездки</Typography>
-                                <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-                                  <Box sx={{ width: 64, height: 64, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.6)", border: "1px solid #cfdbe6" }}>
-                                    {draftCover ? <img src={mediaThumbUrl(draftCover) || ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
-                                  </Box>
-                                  <Button size="small" component="label" variant="outlined" disabled={busyId === t.id}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadCover(t.id, f); e.currentTarget.value = ""; }} /></Button>
-                                  <Button size="small" variant="outlined" onClick={() => void loadAlbum(t.id)} disabled={albumLoading}>Из альбома</Button>
-                                  {draftCover && <Button size="small" color="warning" onClick={() => setDraftCover(null)}>Убрать</Button>}
-                                </Box>
-                                {albumFor === t.id && (
-                                  <Box sx={{ mt: 1, display: "flex", gap: 0.75, flexWrap: "wrap", maxHeight: 140, overflowY: "auto", p: 0.75, border: "1px solid #d0deea", borderRadius: 3, bgcolor: "rgba(255,255,255,0.7)" }}>
-                                    {albumLoading ? <CircularProgress size={20} /> : album.length === 0 ? <Typography variant="caption" color="text.secondary">В альбоме нет фото</Typography> : album.map((m) => {
-                                      const src = mediaThumbUrl(m.id);
-                                      return <button key={m.id} type="button" onClick={() => setDraftCover(m.id)} style={{ padding: 0, border: draftCover === m.id ? "2px solid #1976d2" : "1px solid #ccd8e2", borderRadius: 8, background: "transparent", cursor: "pointer", overflow: "hidden" }}>{src ? <img src={src} alt="" style={{ width: 52, height: 52, objectFit: "cover", display: "block" }} /> : null}</button>;
-                                    })}
-                                  </Box>
-                                )}
-                              </Box>
-                              <Box>
-                                <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>GPS маршрут (GPX/KML/TCX)</Typography>
-                                <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-                                  <Button size="small" component="label" variant="outlined">Загрузить маршрут<input hidden type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={(e) => { const f = e.target.files?.[0]; if (f) void parseRouteFile(f, 'edit'); e.currentTarget.value = ""; }} /></Button>
-                                  <Typography variant="caption" color="text.secondary">{draftRouteName ? `Выбран: ${draftRouteName}${draftRoutePoints ? ` (${draftRoutePoints.length} точек)` : ""} — сохранится по кнопке «Сохранить»` : "Маршрут не выбран"}</Typography>
-                                  {draftRoutePoints && <Button size="small" color="warning" onClick={() => { setDraftRoutePoints(null); setDraftRouteName(""); }}>Убрать</Button>}
-                                </Box>
-                              </Box>
-                              <WallEmojiPicker onInsert={(token) => insertEmoji('edit', token)} />
-                              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: "auto" }}>
-                                <Button size="small" variant="contained" onClick={() => void saveEdit(t.id)} disabled={busyId === t.id}>Сохранить</Button>
-                                <Button size="small" onClick={() => setEditId(null)}>Отмена</Button>
-                              </Box>
-                            </Box>
+                            <WallTripCardEditor
+                              tripId={t.id}
+                              draftName={draftName} setDraftName={setDraftName}
+                              draftDesc={draftDesc} setDraftDesc={setDraftDesc}
+                              draftOpacity={draftOpacity} setDraftOpacity={setDraftOpacity}
+                              draftBg={draftBg} setDraftBg={setDraftBg}
+                              draftCover={draftCover} setDraftCover={setDraftCover}
+                              draftRouteName={draftRouteName} draftRoutePoints={draftRoutePoints}
+                              busyId={busyId} albumLoading={albumLoading} albumFor={albumFor}
+                              album={album}
+                              backgrounds={BACKGROUNDS}
+                              bodyFontSize={bodyFontSize(r.w, r.h)}
+                              mediaThumbUrl={mediaThumbUrl}
+                              onUploadCover={(tripId, file) => { void uploadCover(tripId, file); }}
+                              onLoadAlbum={(tripId) => { void loadAlbum(tripId); }}
+                              onParseRouteFile={(file) => { void parseRouteFile(file, 'edit'); }}
+                              onClearRoute={() => { setDraftRoutePoints(null); setDraftRouteName(""); }}
+                              onInsertEmoji={(token) => insertEmoji('edit', token)}
+                              onSave={() => { void saveEdit(t.id); }}
+                              onCancel={() => setEditId(null)}
+                              descInputRef={descInputRef}
+                            />
                           )}
                         </Box>
                         {unlocked && (
