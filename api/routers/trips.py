@@ -20,6 +20,7 @@ from core.database import (
     update_trip as db_update_trip,
 )
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
+from core.policy import require_trip_edit, require_trip_view
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -114,10 +115,7 @@ def update_trip_endpoint(
 ) -> dict:
     """Update a trip (name/description/route) if owned by the current user."""
     trip = get_trip_by_id(trip_id=trip_id, db=db)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    if trip.user_id != current_user.id:
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
+    require_trip_edit(current_user.id, trip, trip_id)
     if payload.expected_updated_at is not None and trip.updated_at is not None:
         # optimistic concurrency guard (P1 #12)
         if trip.updated_at.replace(tzinfo=None) != payload.expected_updated_at.replace(tzinfo=None):

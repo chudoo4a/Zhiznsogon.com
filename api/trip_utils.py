@@ -1,5 +1,6 @@
 from core.database import UserModel, get_trip_by_id
 from core.error_handling import ForbiddenError, NotFoundError
+from core.policy import require_trip_view
 
 
 def trip_summary_dict(trip, wall=None) -> dict:
@@ -59,17 +60,13 @@ def require_trip_exists(trip_id: str, db=None) -> object:
 
 
 def require_trip_read_access(trip_id: str, user, db=None):
-    """Read access: owner or public trip (authenticated required at router)."""
+    """Read access: owner or public trip (policy-controlled)."""
     trip = require_trip_exists(trip_id, db=db)
-    visibility = getattr(trip, "visibility", "private") or "private"
-    if trip.user_id != user.id and visibility != "public":
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    return trip
+    return require_trip_view(user.id if user else None, trip, trip_id)
 
 
 def require_owned_trip(trip_id: str, user: UserModel, db=None):
     """Validate that the trip exists and belongs to the current user."""
+    from core.policy import require_trip_edit
     trip = require_trip_exists(trip_id, db=db)
-    if trip.user_id != user.id:
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    return trip
+    return require_trip_edit(user.id if user else None, trip, trip_id)
