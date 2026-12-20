@@ -25,6 +25,14 @@ jobs:
           TRAVEL_AUTO_INIT_DB: "1"
         run: pytest -q
 
+      - name: Alembic clean-db upgrade
+        env:
+          TRAVEL_AUTO_INIT_DB: "0"
+          TRAVEL_DATABASE_URL: "sqlite:////tmp/ci_travel.db"
+        run: |
+          rm -f /tmp/ci_travel.db
+          alembic upgrade head
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
