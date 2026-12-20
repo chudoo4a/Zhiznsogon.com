@@ -24,6 +24,7 @@ class WallLayoutItem(StrictModel):
 
 class WallLayoutBatchRequest(StrictModel):
     items: List[WallLayoutItem] = Field(default_factory=list, max_length=500)
+    expected_updated_at: Optional[str] = None
 
 
 class WallItemUpdateRequest(StrictModel):
