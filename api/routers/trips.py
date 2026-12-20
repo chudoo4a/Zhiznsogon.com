@@ -134,9 +134,10 @@ def update_trip_endpoint(
                 t = t.isoformat()
             route_points.append({"lat": p.lat, "lng": p.lng, "elevation": p.elevation, "time": t})
     try:
-        cover_media_id = ...  # not provided
+        # Compat: wall fields accepted here, but wall mutations are routed through wall service (#14).
+        wall_fields: dict = {}
         if payload.clear_cover:
-            cover_media_id = None
+            wall_fields["cover_media_id"] = None
         elif payload.cover_media_id is not None:
             media = get_media_by_id(payload.cover_media_id, db=db)
             if media is None:
@@ -145,36 +146,46 @@ def update_trip_endpoint(
                 raise ForbiddenError("Нельзя использовать чужое медиа как обложку")
             if media.media_type != "photo":
                 raise ValidationError("Обложкой может быть только фото", field="cover_media_id")
-            cover_media_id = payload.cover_media_id
-        wall_order = None if payload.clear_wall_layout else (payload.wall_order if payload.wall_order is not None else ...)
-        wall_w = None if payload.clear_wall_layout else (payload.wall_w if payload.wall_w is not None else ...)
-        wall_h = None if payload.clear_wall_layout else (payload.wall_h if payload.wall_h is not None else ...)
-        wall_x = None if payload.clear_wall_layout else (payload.wall_x if payload.wall_x is not None else ...)
-        wall_y = None if payload.clear_wall_layout else (payload.wall_y if payload.wall_y is not None else ...)
+            wall_fields["cover_media_id"] = payload.cover_media_id
+
         if payload.clear_wall_bg:
-            wall_bg = None
+            wall_fields["wall_bg"] = None
         elif payload.wall_bg is not None:
             allowed_bgs = {"page","paper","sand","sea","forest","sunset","photo-map","photo-sea"}
             if payload.wall_bg not in allowed_bgs:
                 raise ValidationError("Недопустимый фон карточки", field="wall_bg")
-            wall_bg = payload.wall_bg
+            wall_fields["wall_bg"] = payload.wall_bg
+
+        if payload.wall_size is not None:
+            wall_fields["wall_size"] = payload.wall_size
+        if payload.wall_opacity is not None:
+            wall_fields["wall_opacity"] = payload.wall_opacity
+
+        if payload.clear_wall_layout:
+            for k in ("wall_order","wall_w","wall_h","wall_x","wall_y"):
+                wall_fields[k] = None
         else:
-            wall_bg = ...
+            for k in ("wall_order","wall_w","wall_h","wall_x","wall_y"):
+                v = getattr(payload, k)
+                if v is not None:
+                    wall_fields[k] = v
+
+        if wall_fields:
+            from core.services.wall import update_wall_item
+            update_wall_item(
+                trip_id=trip_id,
+                user_id=current_user.id,
+                db=db,
+                expected_updated_at=payload.expected_updated_at.isoformat() if payload.expected_updated_at else None,
+                **wall_fields,
+            )
+
         updated = db_update_trip(
             trip_id=trip_id,
             name=payload.name,
             description=payload.description,
             route_points=route_points,
             route_format=payload.route_format,
-            cover_media_id=cover_media_id,
-            wall_size=payload.wall_size,
-            wall_opacity=payload.wall_opacity,
-            wall_order=wall_order,
-            wall_w=wall_w,
-            wall_h=wall_h,
-            wall_x=wall_x,
-            wall_y=wall_y,
-            wall_bg=wall_bg,
             visibility=payload.visibility,
             db=db,
         )
