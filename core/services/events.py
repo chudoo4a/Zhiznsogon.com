@@ -4,7 +4,8 @@ from core.database import get_trip_by_id, get_user_by_id, list_trip_events
 def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: str, db=None) -> list[dict]:
     """List trip events collapsed by same user+trip+type within a 15-minute window."""
     safe_limit = max(1, min(int(limit), 200))
-    raw = list_trip_events(limit=max(safe_limit, 50), q=q, db=db)
+    # Filter visibility in SQL before limit to avoid private-event starvation (#36).
+    raw = list_trip_events(limit=max(safe_limit * 3, 50), q=q, db=db, current_user_id=current_user_id)
     window_sec = 15 * 60
     collapsed = []
     for e in raw:

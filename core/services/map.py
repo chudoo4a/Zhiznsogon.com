@@ -22,6 +22,33 @@ def get_user_locations(current_user_id: str, db=None) -> list[dict]:
     return items
 
 
+def _trip_map_item(t, current_user_id: str, owner_name: str) -> dict:
+    pts = []
+    try:
+        parsed = json.loads(t.route_json or "[]")
+        if isinstance(parsed, list):
+            if len(parsed) > 300:
+                step = max(1, len(parsed)//300)
+                parsed = parsed[::step]
+            for p in parsed:
+                lat = p.get("lat"); lng = p.get("lng")
+                if lat is None or lng is None:
+                    continue
+                lat=float(lat); lng=float(lng)
+                if -90 <= lat <= 90 and -180 <= lng <= 180:
+                    pts.append({"lat": lat, "lng": lng})
+    except Exception:
+        pts = []
+    return {
+        "id": t.id,
+        "name": t.name,
+        "user_id": t.user_id,
+        "owner_name": owner_name,
+        "is_owner": t.user_id == current_user_id,
+        "route_points": pts,
+    }
+
+
 def get_map_trips(*, limit: int = 100, current_user_id: str, db) -> list[dict]:
     safe_limit = max(1, min(int(limit), 200))
     session = db
@@ -38,30 +65,10 @@ def get_map_trips(*, limit: int = 100, current_user_id: str, db) -> list[dict]:
     if user_ids:
         users = session.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
         names = {u.id: (u.display_name or u.username) for u in users}
-    items = []
-    for t in rows:
-        pts = []
-        try:
-            parsed = json.loads(t.route_json or "[]")
-            if isinstance(parsed, list):
-                if len(parsed) > 300:
-                    step = max(1, len(parsed)//300)
-                    parsed = parsed[::step]
-                for p in parsed:
-                    lat = p.get("lat"); lng = p.get("lng")
-                    if lat is None or lng is None:
-                        continue
-                    lat=float(lat); lng=float(lng)
-                    if -90 <= lat <= 90 and -180 <= lng <= 180:
-                        pts.append({"lat": lat, "lng": lng})
-        except Exception:
-            pts = []
-        items.append({
-            "id": t.id,
-            "name": t.name,
-            "user_id": t.user_id,
-            "owner_name": names.get(t.user_id, "Пользователь"),
-            "is_owner": t.user_id == current_user_id,
-            "route_points": pts,
-        })
-    return items
+    return [_trip_map_item(t, current_user_id, names.get(t.user_id, "Пользователь")) for t in rows]
+
+
+def get_map_trip(*, trip, current_user_id: str, db) -> dict:
+    owner = db.query(UserModel).filter(UserModel.id == trip.user_id).first()
+    owner_name = (owner.display_name or owner.username) if owner else "Пользователь"
+    return _trip_map_item(trip, current_user_id, owner_name)

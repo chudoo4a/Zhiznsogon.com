@@ -16,8 +16,12 @@ depends_on = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if not insp.has_table("trips"):
+        return
+    cols = {c["name"] for c in insp.get_columns("trips")}
     with op.batch_alter_table("trips") as batch:
-        cols = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("trips")}
         if "original_route_json" not in cols:
             batch.add_column(sa.Column("original_route_json", sa.Text(), nullable=True))
         if "route_distance_km" not in cols:

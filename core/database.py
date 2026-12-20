@@ -792,13 +792,17 @@ def create_trip_event(trip_id: str, user_id: str, event_type: str, trip_name: st
         return ev
 
 
-def list_trip_events(limit: int = 50, q: str | None = None, db: Session | None = None) -> list[TripEventModel]:
+def list_trip_events(limit: int = 50, q: str | None = None, db: Session | None = None, current_user_id: str | None = None) -> list[TripEventModel]:
     with _managed_session(db) as session:
+        from sqlalchemy import or_
         limit = max(1, min(int(limit), 200))
-        query = session.query(TripEventModel)
+        query = session.query(TripEventModel).join(TripModel, TripModel.id == TripEventModel.trip_id)
+        if current_user_id:
+            query = query.filter(or_(TripModel.visibility == "public", TripModel.user_id == current_user_id))
+        else:
+            query = query.filter(TripModel.visibility == "public")
         if q and q.strip():
             like = f"%{q.strip()}%"
-            from sqlalchemy import or_
             query = query.filter(or_(TripEventModel.trip_name.ilike(like), TripEventModel.message.ilike(like), TripEventModel.event_type.ilike(like)))
         return query.order_by(TripEventModel.created_at.desc()).limit(limit).all()
 

@@ -2,12 +2,34 @@
 """Backfill trips.route_distance_km for existing rows."""
 from __future__ import annotations
 
+import argparse
 import json
-from core.database import init_db, SessionLocal, TripModel, _compute_route_distance_km
+import os
+from pathlib import Path
+
+from core.database import init_engine, SessionLocal, TripModel, _compute_route_distance_km
+
+
+def _sqlite_path_from_url(url: str) -> Path | None:
+    if not url.startswith("sqlite:///"):
+        return None
+    p = url.replace("sqlite:///", "", 1)
+    if p == ":memory:":
+        return None
+    return Path(p).expanduser().resolve()
 
 
 def main() -> int:
-    init_db()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default=os.getenv("TRAVEL_DATABASE_URL", "sqlite:///./data/travel.db"))
+    args = parser.parse_args()
+
+    db_path = _sqlite_path_from_url(args.db)
+    if db_path is not None and not db_path.exists():
+        print(f"Refusing to run: SQLite DB does not exist: {db_path}")
+        return 2
+
+    init_engine(args.db)
     session = SessionLocal()
     try:
         trips = session.query(TripModel).all()
