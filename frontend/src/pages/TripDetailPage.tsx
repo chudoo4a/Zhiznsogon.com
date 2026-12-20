@@ -11,6 +11,7 @@ import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
 import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
 import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
+import { TripRouteMapView } from "../components/trip/TripRouteMapView";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -58,166 +59,6 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   const sinDLng = Math.sin(dLng / 2);
   const h = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLng * sinDLng;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-type MapViewProps = {
-  center: [number, number];
-  zoom: number;
-  fitKey: string;
-  bindMediaId: string | null;
-  onPickMap: (lat: number, lng: number) => void;
-  isDrawingRoute?: boolean;
-  onAddDrawPoint?: (lat: number, lng: number) => void;
-  onUpdateDrawPoint?: (index: number, lat: number, lng: number) => void;
-  drawnPoints?: RoutePoint[];
-  routePoints: RoutePoint[];
-  showRoutePoints: boolean;
-  downsampledRoutePoints: RoutePoint[];
-  mediaWithCoords: MediaItem[];
-  base: string;
-  onUnbind: (id: string) => void;
-  setActionError: (s: string | null) => void;
-  loadData: () => Promise<void>;
-  canEdit?: boolean;
-};
-
-function MapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true } = props;
-  const map = useMap();
-  const [zoom, setZoom] = useState(map.getZoom());
-  const fittedRouteRef = useRef(false);
-  useEffect(() => {
-    if (routePoints.length === 0) {
-      fittedRouteRef.current = false;
-      return;
-    }
-    if (!fittedRouteRef.current && routePoints.length >= 1) {
-      if (routePoints.length === 1) {
-        map.setView([routePoints[0].lat, routePoints[0].lng], 14);
-      } else {
-        const bounds = L.latLngBounds(routePoints.map((p) => L.latLng(p.lat, p.lng)));
-        map.fitBounds(bounds, { padding: [30, 30] });
-      }
-      fittedRouteRef.current = true;
-    }
-  }, [routePoints, map]);
-  useEffect(() => {
-    const onZoom = () => setZoom(map.getZoom());
-    map.on("zoomend", onZoom);
-    return () => { map.off("zoomend", onZoom); };
-  }, [map]);
-  const iconSize = Math.max(18, Math.min(48, zoom * 4));
-  return (
-    <>
-      <MapController center={center} zoom={propZoom} fitKey={fitKey} />
-      <MapClickHandler bindMediaId={canEdit ? bindMediaId : null} onPick={onPickMap} isDrawingRoute={canEdit && !!isDrawingRoute} onAddDrawPoint={onAddDrawPoint} />
-      {drawnPoints.length > 1 && (
-        <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
-      )}
-      {drawnPoints.map((p, idx) => (
-        <Marker
-          key={`draw-${idx}`}
-          position={[p.lat, p.lng]}
-          draggable
-          eventHandlers={{
-            dragend: (e) => {
-              const pos = e.target.getLatLng();
-              onUpdateDrawPoint?.(idx, pos.lat, pos.lng);
-            },
-          }}
-        />
-      ))}
-      {routePoints.length > 1 && (
-        <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
-      )}
-      {routePoints.length >= 1 && (
-        <Marker position={[routePoints[0].lat, routePoints[0].lng]}>
-          <Popup>Старт маршрута</Popup>
-        </Marker>
-      )}
-      {routePoints.length > 1 && (
-        <Marker position={[routePoints[routePoints.length - 1].lat, routePoints[routePoints.length - 1].lng]}>
-          <Popup>Финиш маршрута</Popup>
-        </Marker>
-      )}
-      {showRoutePoints &&
-        downsampledRoutePoints.map((p, idx) => (
-          <CircleMarker
-            key={`rp-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}-${idx}`}
-            center={[p.lat, p.lng]}
-            radius={Math.max(3, Math.min(8, zoom * 0.6))}
-            pathOptions={{ color: "green", fillColor: "green", fillOpacity: 0.8 }}
-          />
-        ))}
-      {mediaWithCoords.map((m) => {
-        const thumbSrc = safeMediaUrl(base, m.thumb_url);
-        const original = { lat: Number(m.coordinate_lat), lng: Number(m.coordinate_lng) };
-        const display = snapToRoute(original, routePoints, 0.05);
-        const icon =
-          thumbSrc && m.media_type === "photo"
-            ? L.divIcon({
-                className: "",
-                html: `<div style="width:${iconSize}px;height:${iconSize}px;border-radius:50%;overflow:hidden;border:2px solid #6a1b9a;box-shadow:0 1px 4px rgba(0,0,0,0.4);background:#fff;"><img src="${thumbSrc.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`,
-                iconSize: [iconSize, iconSize],
-                iconAnchor: [iconSize / 2, iconSize / 2],
-              })
-            : undefined;
-        return (
-          <Marker
-            key={m.id}
-            position={[display.lat, display.lng]}
-            draggable={canEdit}
-            {...(icon ? { icon } : {})}
-            eventHandlers={canEdit ? {
-              dragend: (e) => {
-                const pos = e.target.getLatLng();
-                void (async () => {
-                  try {
-                    setActionError(null);
-                    await apiFetch(`/media/${m.id}`, {
-                      method: "PATCH",
-                      body: JSON.stringify({ lat: pos.lat, lng: pos.lng }),
-                    });
-                    await (loadData as (opts?: { silent?: boolean }) => Promise<void>)({ silent: true });
-                  } catch (err) {
-                    setActionError(err instanceof Error ? err.message : "Не удалось переместить маркер");
-                  }
-                })();
-              },
-            } : {}}
-          >
-            <Popup>
-              <div>
-                <strong>{m.file_name}</strong>
-                <br />
-                {thumbSrc && (
-                  <img
-                    src={thumbSrc}
-                    alt={m.file_name}
-                    style={{ maxWidth: 200, display: "block", marginTop: 4 }}
-                  />
-                )}
-                {canEdit && (
-                  <div style={{ marginTop: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm("Удалить привязку координат у этого фото? Маркер будет убран с карты.")) {
-                          void onUnbind(m.id);
-                        }
-                      }}
-                    >
-                      Удалить привязку
-                    </button>
-                  </div>
-                )}
-              </div>
-            </Popup>
-          </Marker>
-        );
-      })}
-    </>
-  );
 }
 
 export default function TripDetailPage() {
@@ -714,7 +555,7 @@ export default function TripDetailPage() {
           <MapContainer className="trip-map" center={center} zoom={mapZoom} style={{ height: "100%", width: "100%", borderRadius: 8 }}>
             <BaseMapLayers />
             <InvalidateSizeOnChange w={mapBox.w} h={mapBox.h} />
-            <MapView
+            <TripRouteMapView
               center={center}
               zoom={mapZoom}
               fitKey={String(id ?? "")}
@@ -839,7 +680,7 @@ export default function TripDetailPage() {
             </div>
             <MapContainer className="trip-map" center={center} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
               <BaseMapLayers />
-              <MapView
+              <TripRouteMapView
                 center={center}
                 zoom={mapZoom}
                 fitKey={String(id ?? "")}
