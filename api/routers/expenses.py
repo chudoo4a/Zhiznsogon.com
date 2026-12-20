@@ -58,7 +58,7 @@ class ExpenseCreateRequest(StrictModel):
 
 
 @router.get("/trips/{trip_id}/expenses/participants")
-def get_expense_participants(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_expense_participants(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
     require_trip_view(current_user.id, trip, trip_id)
     participants = list_trip_expense_participants(trip_id, db=db)
@@ -87,7 +87,7 @@ def delete_expense_participant(trip_id: str, participant_id: str, current_user: 
 
 
 @router.get("/trips/{trip_id}/expenses")
-def get_expenses(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_expenses(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
     require_trip_view(current_user.id, trip, trip_id)
     expenses = list_trip_expenses(trip_id, db=db)
@@ -137,7 +137,7 @@ def delete_expense(trip_id: str, expense_id: str, current_user: UserModel = Depe
 
 
 @router.get("/trips/{trip_id}/expenses/summary")
-def get_expenses_summary(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_expenses_summary(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
     require_trip_view(current_user.id, trip, trip_id)
     participants = list_trip_expense_participants(trip_id, db=db)

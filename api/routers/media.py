@@ -200,7 +200,7 @@ def list_trip_media(
 def download_media_file(
     media_id: str,
     request: Request,
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ):
     """Download the stored file of a media entry owned by the current user."""
     current_user = _resolve_media_user(request, db=db)
@@ -234,7 +234,7 @@ def download_media_file(
 def download_media_thumb(
     media_id: str,
     request: Request,
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ):
     """Return a JPEG thumbnail for a photo owned by the current user."""
     current_user = _resolve_media_user(request, db=db)

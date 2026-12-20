@@ -24,7 +24,7 @@ class TripRatingRequest(StrictModel):
 
 
 @router.get("/trips/top")
-def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """List top rated trips."""
     limit = max(1, min(int(limit), 100))
     items = get_visible_top_trips(limit=limit, current_user_id=current_user.id, db=db)
@@ -41,7 +41,7 @@ def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current
 
 
 @router.get("/trips/ratings/batch")
-def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """Return rating summaries for multiple trips (ids comma-separated)."""
     raw = [x.strip() for x in ids.split(",") if x.strip()]
     seen = set()
@@ -91,7 +91,7 @@ def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_
 
 
 @router.get("/trips/{trip_id}/rating")
-def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     summary = get_rating_summary(trip_id, current_user_id=current_user.id, db=db)
     return {"success": True, **summary}
 

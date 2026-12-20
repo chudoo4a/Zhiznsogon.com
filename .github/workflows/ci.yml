@@ -18,6 +18,9 @@ jobs:
           pip install -r requirements.txt
       - name: Compile
         run: python -m py_compile api/main.py core/database.py
+
+      - name: DB commit boundary guard
+        run: bash scripts/check_no_direct_db_commit.sh
       - name: Tests
         env:
           TRAVEL_ENV: test

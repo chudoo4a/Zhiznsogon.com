@@ -308,7 +308,7 @@ from api.trip_utils import trip_summary_dict as _trip_summary_dict, trip_detail_
 # ============ Health check ============
 
 @app.get("/health")
-def health_check(db: Session = Depends(get_db_tx)):
+def health_check(db: Session = Depends(get_db)):
     """Health check for deployment monitoring."""
     try:
         db.execute(text("SELECT 1"))

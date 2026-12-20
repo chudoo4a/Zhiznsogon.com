@@ -25,7 +25,7 @@ def list_general_chat(
     limit: int = 100,
     offset: int = 0,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ) -> dict:
     limit = max(1, min(int(limit), 200))
     offset = max(0, int(offset))
@@ -71,7 +71,7 @@ def list_trip_chat(
     limit: int = 100,
     offset: int = 0,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ) -> dict:
     trip = _require_trip(trip_id, db)
     require_trip_view(current_user.id, trip, trip_id)

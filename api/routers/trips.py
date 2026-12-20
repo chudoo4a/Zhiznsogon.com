@@ -84,7 +84,7 @@ def list_trips(
     current_user: UserModel = Depends(get_current_user),
     limit: int = 500,
     offset: int = 0,
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ) -> dict:
     """List all trips of the authenticated user (without route_json)."""
     limit = max(1, min(int(limit), 500))
@@ -101,7 +101,7 @@ def list_trips(
 def get_trip(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Get a specific trip (owner or public)."""
     trip = require_trip_read_access(trip_id, current_user, db=db)
