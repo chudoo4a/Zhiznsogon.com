@@ -32,6 +32,7 @@ from sqlalchemy import (
     event,
 )
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool, QueuePool
 from sqlalchemy.orm import (
     declarative_base,
     sessionmaker,
@@ -96,10 +97,18 @@ def _enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:
 def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
     """Initialize engine/session without schema migrations."""
     global _engine, _session_factory
+    engine_kwargs: dict[str, Any] = {"echo": False}
     if database_url.startswith("sqlite"):
-        _engine = create_engine(database_url, connect_args={"check_same_thread": False}, poolclass=NullPool)
+        engine_kwargs["connect_args"] = {"check_same_thread": False}
+        engine_kwargs["poolclass"] = NullPool
     else:
-        _engine = create_engine(database_url, poolclass=QueuePool, pool_size=5, max_overflow=10, pool_pre_ping=True)
+        engine_kwargs["poolclass"] = QueuePool
+        engine_kwargs["pool_size"] = 5
+        engine_kwargs["max_overflow"] = 10
+        engine_kwargs["pool_pre_ping"] = True
+    _engine = create_engine(database_url, **engine_kwargs)
+    if database_url.startswith("sqlite"):
+        event.listen(_engine, "connect", _enable_sqlite_foreign_keys)
     _session_factory = sessionmaker(bind=_engine)
     set_session_factory(_engine, _session_factory)
 
@@ -769,12 +778,17 @@ def list_trip_chat_messages(trip_id: str, limit: int = 100, offset: int = 0, db:
         return rows
 
 def create_trip_event(trip_id: str, user_id: str, event_type: str, trip_name: str, message: str | None = None, db: Session | None = None) -> TripEventModel:
-    with _managed_session(db) as session:
-        ev = TripEventModel(id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id, event_type=event_type, trip_name=trip_name, message=(message or "")[:500] or None, created_at=_utcnow())
+    ev = TripEventModel(id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id, event_type=event_type, trip_name=trip_name, message=(message or "")[:500] or None, created_at=_utcnow())
+    if db is not None:
+        # Use savepoint so event failure doesn't roll back the main request transaction.
+        with db.begin_nested():
+            db.add(ev)
+            db.flush()
+        return ev
+    with _managed_session(None) as session:
         session.add(ev)
-        _commit(db, session)
-        if db is None:
-            session.refresh(ev)
+        _commit(None, session)
+        session.refresh(ev)
         return ev
 
 

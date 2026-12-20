@@ -84,6 +84,9 @@ def create_trip_expense(*, trip_id: str, title: str, amount: float, currency: st
         currency = (currency or "RUB").strip().upper() or "RUB"
         if len(currency) > 8:
             raise ValidationError("Некорректная валюта", field="currency")
+        existing_currency = session.query(TripExpenseModel.currency).filter(TripExpenseModel.trip_id == trip_id).first()
+        if existing_currency and (existing_currency[0] or "RUB").upper() != currency:
+            raise ValidationError("Все расходы поездки должны быть в одной валюте", field="currency")
         participants = session.query(TripExpenseParticipantModel).filter_by(trip_id=trip_id).all()
         ids = {p.id for p in participants}
         if paid_by_participant_id not in ids:
@@ -95,10 +98,9 @@ def create_trip_expense(*, trip_id: str, title: str, amount: float, currency: st
                 clean_ids.append(pid); seen.add(pid)
         if not clean_ids:
             raise ValidationError("Нужно выбрать хотя бы одного участника для разделения", field="participant_ids")
-        share = round(float(amount) / len(clean_ids), 2)
-        shares = [share for _ in clean_ids]
-        diff = round(float(amount) - sum(shares), 2)
-        shares[-1] = round(shares[-1] + diff, 2)
+        amount_cents = int(round(float(amount) * 100))
+        base, rem = divmod(amount_cents, len(clean_ids))
+        shares = [(base + (1 if i < rem else 0)) / 100.0 for i in range(len(clean_ids))]
 
         expense = TripExpenseModel(
             id=str(uuid.uuid4()), trip_id=trip_id, title=title, amount=float(amount), currency=currency,
@@ -129,6 +131,9 @@ def update_trip_expense(*, trip_id: str, expense_id: str, title: str, amount: fl
         currency = (currency or "RUB").strip().upper() or "RUB"
         if len(currency) > 8:
             raise ValidationError("Некорректная валюта", field="currency")
+        existing_currency = session.query(TripExpenseModel.currency).filter(TripExpenseModel.trip_id == trip_id, TripExpenseModel.id != expense_id).first()
+        if existing_currency and (existing_currency[0] or "RUB").upper() != currency:
+            raise ValidationError("Все расходы поездки должны быть в одной валюте", field="currency")
         participants = session.query(TripExpenseParticipantModel).filter_by(trip_id=trip_id).all()
         ids = {p.id for p in participants}
         if paid_by_participant_id not in ids:
@@ -140,10 +145,9 @@ def update_trip_expense(*, trip_id: str, expense_id: str, title: str, amount: fl
                 clean_ids.append(pid); seen.add(pid)
         if not clean_ids:
             raise ValidationError("Нужно выбрать хотя бы одного участника для разделения", field="participant_ids")
-        share = round(float(amount) / len(clean_ids), 2)
-        shares = [share for _ in clean_ids]
-        diff = round(float(amount) - sum(shares), 2)
-        shares[-1] = round(shares[-1] + diff, 2)
+        amount_cents = int(round(float(amount) * 100))
+        base, rem = divmod(amount_cents, len(clean_ids))
+        shares = [(base + (1 if i < rem else 0)) / 100.0 for i in range(len(clean_ids))]
 
         e.title = title
         e.amount = float(amount)

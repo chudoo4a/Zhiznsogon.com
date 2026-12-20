@@ -26,7 +26,7 @@ type AuthState = {
   error: string | null;
   login: (username: string, password: string) => Promise<void>;
   register: (email: string, username: string, password: string, displayName: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
 };
 
@@ -92,9 +92,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(() => {
-    setAuthToken(null);
-    setUser(null);
+  const logout = useCallback(async () => {
+    try {
+      await apiFetch("/auth/logout", { method: "POST" });
+    } catch {
+      // best-effort server logout; still clear local state
+    } finally {
+      setAuthToken(null);
+      setUser(null);
+    }
   }, []);
 
   useEffect(() => {

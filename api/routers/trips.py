@@ -36,9 +36,12 @@ def _trip_detail_dict(trip, wall=None) -> dict:
 
 def _enrich_trip_detail(trip, current_user, wall=None, db: Session | None = None) -> dict:
     data = _trip_detail_dict(trip, wall=wall)
-    data["is_owner"] = trip.user_id == current_user.id
+    is_owner = trip.user_id == current_user.id
+    data["is_owner"] = is_owner
     owner = get_user_by_id(trip.user_id, db=db)
     data["owner_name"] = (owner.display_name or owner.username) if owner else None
+    if not is_owner:
+        data["original_route_json"] = None
     return data
 
 

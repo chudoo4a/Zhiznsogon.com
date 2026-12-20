@@ -22,6 +22,7 @@ from core.database import (
     update_trip_expense,
 )
 from core.error_handling import ForbiddenError, NotFoundError
+from core.policy import require_trip_edit, require_trip_view
 from core.services.expenses import calculate_balances, calculate_settlements
 
 router = APIRouter()
@@ -58,7 +59,8 @@ class ExpenseCreateRequest(StrictModel):
 
 @router.get("/trips/{trip_id}/expenses/participants")
 def get_expense_participants(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    _get_trip_or_404(trip_id, db)
+    trip = _get_trip_or_404(trip_id, db)
+    require_trip_view(current_user.id, trip, trip_id)
     participants = list_trip_expense_participants(trip_id, db=db)
     return {"success": True, "participants": [_participant_dict(p) for p in participants]}
 
@@ -66,7 +68,7 @@ def get_expense_participants(trip_id: str, current_user: UserModel = Depends(get
 @router.post("/trips/{trip_id}/expenses/participants")
 def post_expense_participant(trip_id: str, payload: ParticipantCreateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
-    _require_owner(trip, current_user)
+    require_trip_edit(current_user.id, trip, trip_id)
     user_id = payload.user_id
     if user_id:
         # allow linking to known user; ignore if not found
@@ -79,14 +81,15 @@ def post_expense_participant(trip_id: str, payload: ParticipantCreateRequest, cu
 @router.delete("/trips/{trip_id}/expenses/participants/{participant_id}")
 def delete_expense_participant(trip_id: str, participant_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
-    _require_owner(trip, current_user)
+    require_trip_edit(current_user.id, trip, trip_id)
     delete_trip_expense_participant(trip_id, participant_id, db=db)
     return {"success": True}
 
 
 @router.get("/trips/{trip_id}/expenses")
 def get_expenses(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    _get_trip_or_404(trip_id, db)
+    trip = _get_trip_or_404(trip_id, db)
+    require_trip_view(current_user.id, trip, trip_id)
     expenses = list_trip_expenses(trip_id, db=db)
     return {"success": True, "expenses": expenses}
 
@@ -94,7 +97,7 @@ def get_expenses(trip_id: str, current_user: UserModel = Depends(get_current_use
 @router.post("/trips/{trip_id}/expenses")
 def post_expense(trip_id: str, payload: ExpenseCreateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
-    _require_owner(trip, current_user)
+    require_trip_edit(current_user.id, trip, trip_id)
     expense = create_trip_expense(
         trip_id=trip_id,
         title=payload.title,
@@ -111,7 +114,7 @@ def post_expense(trip_id: str, payload: ExpenseCreateRequest, current_user: User
 @router.put("/trips/{trip_id}/expenses/{expense_id}")
 def put_expense(trip_id: str, expense_id: str, payload: ExpenseCreateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
-    _require_owner(trip, current_user)
+    require_trip_edit(current_user.id, trip, trip_id)
     expense = update_trip_expense(
         trip_id=trip_id,
         expense_id=expense_id,
@@ -128,24 +131,27 @@ def put_expense(trip_id: str, expense_id: str, payload: ExpenseCreateRequest, cu
 @router.delete("/trips/{trip_id}/expenses/{expense_id}")
 def delete_expense(trip_id: str, expense_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     trip = _get_trip_or_404(trip_id, db)
-    _require_owner(trip, current_user)
+    require_trip_edit(current_user.id, trip, trip_id)
     delete_trip_expense(trip_id, expense_id, db=db)
     return {"success": True}
 
 
 @router.get("/trips/{trip_id}/expenses/summary")
 def get_expenses_summary(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    _get_trip_or_404(trip_id, db)
+    trip = _get_trip_or_404(trip_id, db)
+    require_trip_view(current_user.id, trip, trip_id)
     participants = list_trip_expense_participants(trip_id, db=db)
     expenses = list_trip_expenses(trip_id, db=db)
     participant_dicts = [{"id": p.id, "name": p.name, "user_id": p.user_id} for p in participants]
     balances = calculate_balances(participant_dicts, expenses)
     settlements = calculate_settlements(balances)
+    currency = (expenses[0]["currency"] if expenses else "RUB")
     return {
         "success": True,
         "participants": [_participant_dict(p) for p in participants],
         "expenses_count": len(expenses),
         "total": round(sum(float(e["amount"]) for e in expenses), 2),
+        "currency": currency,
         "balances": balances,
         "settlements": settlements,
     }
