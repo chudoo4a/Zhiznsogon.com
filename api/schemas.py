@@ -163,6 +163,7 @@ class TripSummary(BaseModel):
     route_distance_km: Optional[float] = None
     visibility: Optional[str] = "private"
     created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 class TripDetail(TripSummary):

@@ -20,6 +20,7 @@ type Trip = {
   id: string; name: string; description?: string | null; cover_media_id?: string | null;
   wall_size?: "s" | "m" | "l" | null; wall_opacity?: number | null; wall_order?: number | null;
   wall_w?: number | null; wall_h?: number | null; wall_x?: number | null; wall_y?: number | null; wall_bg?: string | null;
+  updated_at?: string | null;
 };
 type TripRating = { avg_rating: number | null; ratings_count: number };
 type MediaItem = { id: string; thumb_url?: string | null; file_url?: string | null; media_type: string; file_name: string };

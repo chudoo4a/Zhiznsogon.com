@@ -3,14 +3,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import MediaCreateRequest, MediaListResponse, MediaPublic, MediaResponse, MediaUpdateRequest
 from api.trip_utils import media_dict as _media_dict, require_owned_trip as _require_owned_trip, require_trip_exists as _require_trip_exists, require_trip_read_access as _require_trip_read_access
-from core.auth import decode_access_token
+from core.auth import decode_access_token, password_fingerprint
 from core.database import (
     UserModel,
     clear_cover_media_references,
@@ -55,6 +55,9 @@ def _resolve_media_user(request: Request, db: Session | None = None) -> UserMode
     try:
         payload = decode_access_token(raw)
         user = get_user_by_id(payload["sub"], db=db)
+        token_ph = payload.get("ph")
+        if user is not None and token_ph and token_ph != password_fingerprint(user.password_hash):
+            user = None
     except Exception:
         user = None
     if user is None:
@@ -313,9 +316,30 @@ def update_media(
     return {"success": True, "media": _media_dict(updated)}
 
 
+def _cleanup_deleted_media_file(file_path: str | None) -> None:
+    if not file_path:
+        return
+    try:
+        moved_ok = move_to_trash(file_path)
+    except Exception as e:
+        logger.error("media.delete move_to_trash failed err=%s path=%s", e, file_path)
+        moved_ok = False
+    if moved_ok is False:
+        logger.warning("media.delete file not moved to trash (will remain orphan) file_path=%s", file_path)
+    try:
+        pth = default_storage.resolve(file_path)
+        if pth is not None:
+            tp = pth.with_name(pth.name + ".thumb.jpg")
+            if tp.exists():
+                tp.unlink()
+    except Exception:
+        pass
+
+
 @router.delete("/media/{media_id}")
 def delete_media(
     media_id: str,
+    background_tasks: BackgroundTasks,
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -323,7 +347,6 @@ def delete_media(
     logger.info("ACTION media.delete user_id=%s media_id=%s", current_user.id, media_id)
     media = get_media_by_id(media_id, db=db)
     require_media_edit(current_user.id, media, media_id)
-    # Delete DB record first (can rollback), then move file to trash best-effort.
     try:
         clear_cover_media_references(media_id, db=db)
     except Exception:
@@ -335,22 +358,8 @@ def delete_media(
     except IntegrityError as exc:
         logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
         raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
-    try:
-        moved_ok = move_to_trash(file_path)
-    except Exception as e:
-        logger.error("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
-        moved_ok = False
-    if moved_ok is False:
-        logger.warning("media.delete file not moved to trash (will remain orphan) media_id=%s file_path=%s", media_id, file_path)
-    # best-effort thumb cache cleanup
-    try:
-        pth = default_storage.resolve(file_path)
-        if pth is not None:
-            tp = pth.with_name(pth.name + ".thumb.jpg")
-            if tp.exists():
-                tp.unlink()
-    except Exception:
-        pass
+    # Move file only after response/commit succeeds.
+    background_tasks.add_task(_cleanup_deleted_media_file, file_path)
     logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
     return {"success": True, "deleted_id": media_id}
 

@@ -84,6 +84,7 @@ export function useWallEditor(opts: {
     setBusyId(tripId);
     try {
       const body: any = { name: draftName.trim() || undefined, description: draftDesc, wall_opacity: draftOpacity, wall_bg: draftBg };
+      if (original?.updated_at) body.expected_updated_at = original.updated_at;
       const origCover = original?.cover_media_id || null;
       if (draftCover !== origCover) { if (draftCover) body.cover_media_id = draftCover; else body.clear_cover = true; }
       if (draftRoutePoints) { body.route_points = draftRoutePoints; body.route_format = draftRouteFormat || "gpx"; }

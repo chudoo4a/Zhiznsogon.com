@@ -145,6 +145,8 @@ cd frontend && npm test -- --run
 - `TRAVEL_JWT_SECRET` is required (no default secret in run scripts).
 - `TRAVEL_AUTO_INIT_DB=1` (default) keeps legacy auto-init for dev/tests; set `0` in prod and run Alembic migrations.
 - Alembic is the canonical schema migration path: `alembic upgrade head`.
+- Для существующей БД, созданной старым bootstrap/init_db (без alembic_version): сначала сделать backup, проверить схему, затем выполнить `alembic stamp 0001_baseline` и `alembic upgrade head` (не запускать на неизвестной/непроверенной БД).
+- Перед применением миграций на проде: `./scripts/check_migrations.sh` (на чистой БД) и backup файла/тома БД.
 - Existing DB (legacy): `alembic stamp 0001_baseline` once, then `alembic upgrade head`.
 - Legacy `scripts/run_migrations.py` / `migrations/*.sql` are kept for compatibility only; do not add new schema changes there.
 - Auth: HttpOnly cookie + Authorization header; media/avatar do not accept JWT in URL.

@@ -121,12 +121,20 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+def password_fingerprint(password_hash: str) -> str:
+    """Short stable fingerprint used to invalidate tokens after password change."""
+    if not password_hash:
+        return ""
+    return password_hash[-12:]
+
+
 def create_access_token(
     user_id: str,
     username: str,
     expires_delta: Optional[timedelta] = None,
     *,
     remember: bool = False,
+    password_hash: str | None = None,
 ) -> str:
     """Create a signed JWT access token for the given user.
 
@@ -142,6 +150,8 @@ def create_access_token(
     }
     if remember:
         payload["remember"] = True
+    if password_hash is not None:
+        payload["ph"] = password_fingerprint(password_hash)
     ttl = expires_delta if expires_delta is not None else _token_ttl(remember=remember)
     payload["exp"] = now + ttl
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)

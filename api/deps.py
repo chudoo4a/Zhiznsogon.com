@@ -4,7 +4,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from core.auth import decode_access_token
+from core.auth import decode_access_token, password_fingerprint
 from core.database import UserModel, get_db, get_user_by_id
 from core.error_handling import UnauthorizedError
 
@@ -29,4 +29,7 @@ async def get_current_user(
     user = get_user_by_id(payload["sub"], db=db)
     if user is None:
         raise UnauthorizedError("Пользователь не найден")
+    token_ph = payload.get("ph")
+    if token_ph and token_ph != password_fingerprint(user.password_hash):
+        raise UnauthorizedError("Сессия недействительна. Войдите снова.")
     return user
