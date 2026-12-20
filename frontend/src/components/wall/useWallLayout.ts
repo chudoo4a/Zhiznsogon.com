@@ -61,7 +61,7 @@ export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: nu
   return next;
 }
 
-export function useWallLayout(trips: WallTrip[]) {
+export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId: string) => string | null | undefined) {
   const [layout, setLayout] = useState<Record<string, WallRect>>({});
   const layoutRef = useRef<Record<string, WallRect>>({});
   const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
@@ -134,7 +134,7 @@ export function useWallLayout(trips: WallTrip[]) {
         return b.x !== cur.x || b.y !== cur.y || b.w !== cur.w || b.h !== cur.h;
       });
       if (changed.length === 0) return;
-      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h })) };
+      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAt?.(id) ?? undefined })) };
       setSaveStatus('saving');
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {

@@ -43,11 +43,21 @@ def update_wall_item(*, trip_id: str, user_id: str, db=None, expected_updated_at
     return upsert_trip_wall_item(trip_id, db=db, **clean)
 
 
+def _parse_iso_dt(value: str | None):
+    if not value:
+        return None
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    except Exception:
+        return None
+
+
 def batch_update_layout(*, user_id: str, items: list[dict[str, Any]], expected_updated_at: str | None = None, db=None):
     # Validate all first (no writes before validation passes)
     prepared: list[dict[str, Any]] = []
     seen: set[str] = set()
-    affected_trips = []
+    affected: list[tuple[object, str | None]] = []
     for item in items:
         trip_id = str(item.get("trip_id") or "")
         if not trip_id:
@@ -55,9 +65,10 @@ def batch_update_layout(*, user_id: str, items: list[dict[str, Any]], expected_u
         if trip_id in seen:
             # keep last occurrence for same trip
             prepared = [p for p in prepared if p["trip_id"] != trip_id]
+            affected = [(t, ts) for (t, ts) in affected if getattr(t, "id", None) != trip_id]
         seen.add(trip_id)
         trip = _ensure_owned_trip(trip_id, user_id, db=db)
-        affected_trips.append(trip)
+        affected.append((trip, item.get("expected_updated_at") or expected_updated_at))
         fields: dict[str, Any] = {"trip_id": trip_id}
         for key in ("wall_x", "wall_y", "wall_w", "wall_h", "wall_order"):
             if key in item:
@@ -65,17 +76,13 @@ def batch_update_layout(*, user_id: str, items: list[dict[str, Any]], expected_u
         if len(fields) == 1:
             continue
         prepared.append(fields)
-    if expected_updated_at:
-        from datetime import datetime
-        from core.error_handling import TravelError, ErrorCodes
-        try:
-            expected = datetime.fromisoformat(expected_updated_at.replace("Z", "+00:00")).replace(tzinfo=None)
-        except Exception:
-            expected = None
-        if expected is not None:
-            for t in affected_trips:
-                if t.updated_at is not None and t.updated_at.replace(tzinfo=None) > expected:
-                    raise TravelError(code=ErrorCodes.CONFLICT, message="Стена была изменена. Обновите страницу.", status=409, metadata={"trip_id": t.id})
+
+    for trip, expected_raw in affected:
+        expected = _parse_iso_dt(expected_raw)
+        if expected is not None and getattr(trip, "updated_at", None) is not None and trip.updated_at.replace(tzinfo=None) > expected:
+            from core.error_handling import TravelError, ErrorCodes
+            raise TravelError(code=ErrorCodes.CONFLICT, message="Стена была изменена. Обновите страницу.", status=409, metadata={"trip_id": trip.id})
+
     if not prepared:
         return []
     return upsert_trip_wall_items_batch(prepared, db=db)

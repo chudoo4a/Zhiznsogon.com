@@ -20,6 +20,7 @@ class WallLayoutItem(StrictModel):
     wall_w: Optional[float] = Field(default=None, ge=1, le=2000)
     wall_h: Optional[float] = Field(default=None, ge=1, le=1200)
     wall_order: Optional[float] = Field(default=None, ge=-100000, le=100000)
+    expected_updated_at: Optional[str] = None
 
 
 class WallLayoutBatchRequest(StrictModel):
