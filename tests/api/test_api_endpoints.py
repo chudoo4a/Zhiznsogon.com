@@ -135,6 +135,13 @@ def test_trip_owner_verification(client, register_user):
     )
     trip_id = create_response.json()["trip"]["id"]
 
+    # Private trip: other user cannot read.
+    response = client.get(f"/trips/{trip_id}", headers=other_headers)
+    assert response.status_code == 403
+
+    # Public trip: other user can read but is not owner.
+    pub = client.put(f"/trips/{trip_id}", headers=owner_headers, json={"visibility": "public"})
+    assert pub.status_code == 200
     response = client.get(f"/trips/{trip_id}", headers=other_headers)
     assert response.status_code == 200
     assert response.json()["trip"]["is_owner"] is False

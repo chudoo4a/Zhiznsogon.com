@@ -12,8 +12,8 @@
 - [ ] **PR-1 (P1 #6 + #7, S/M)** — контракты trip + события медиа/ленты
 - [x] **PR-2 (P1 #5, S/M)** — атомарный batch layout стены
 - [~] **PR-3 (P0 #1, M/L)** — защита исходного GPS-трека от потери (частично: original_route_json + фронт не теряет точки/формат)
-- [ ] **PR-4 (P0 #3, M)** — JWT/секреты/TTL/убрать токен из URL
-- [ ] **PR-5 (P0 #2, L)** — per-request DB sessions (unit of work)
+- [~] **PR-4 (P0 #3, M)** — JWT/секреты/TTL/убрать токен из URL (в основном сделано)
+- [~] **PR-5 (P0 #2, L)** — per-request DB sessions (unit of work) (основной путь мигрирован)
 - [ ] **PR-6+** — P1/P2 хвост по ревью
 
 ---
@@ -28,18 +28,18 @@
 - [x] Тест: update сохраняет original_route_json и метаданные.
 Файлы: `frontend/src/pages/TripDetailPage.tsx`, `frontend/src/pages/WallPage.tsx`, `api/routers/trips.py`, `core/database.py`, `routes/*`.
 
-### P0 #2 SQLAlchemy session на async API (L) — в работе (пилот)
+### P0 #2 SQLAlchemy session на async API (L) — в основном сделано
 - [x] Добавлен `get_db()` (request-scoped SessionLocal) в `core/database.py`.
 - [x] Пилотная миграция модулей `expenses`, `ratings`, `chat`, `events`, `map`, `wall`, `trips`, `media`, `auth/main` + `api/deps` (router/service/DB функции принимают `db`, commit/flush через `_commit`).
-- [ ] Добить хвостовые endpoints/legacy DB вызовы и убрать shared `scoped_session`/middleware `remove_session()` после полной миграции.
-- [ ] Убрать shared `_session`/`remove_session()` side-effect из middleware.
+- [~] Добить хвостовые endpoints/legacy DB вызовы и убрать shared `scoped_session`/middleware `remove_session()` после полной миграции.
+- [x] Убрать shared `_session`/`remove_session()` side-effect из middleware.
 - [ ] Проверка конкурентных запросов.
 Файлы: `core/database.py`, `api/deps.py`, `api/main.py`, роутеры/сервисы.
 
-### P0 #3 JWT/секреты (M) — частично
+### P0 #3 JWT/секреты (M) — в основном сделано
 - [x] Удалить дефолтный secret из `scripts/run_backend.sh` (требуется env / local secret file в restart).
 - [x] Добавить TTL для всех access token; remember-me = длинный TTL (refresh-механизм позже).
-- [~] Убрать JWT из URL медиа/аватаров (фронт не кладёт JWT в URL; backend принимает cookie/header, query token оставлен как deprecated fallback).
+- [x] Убрать JWT из URL медиа/аватаров (фронт не кладёт JWT в URL; backend принимает cookie/header).
 - [x] Не логировать чувствительные query params (не логируются).
 Файлы: `core/auth.py`, `scripts/run_backend.sh`, `api/routers/media.py`, `api/main.py`, `frontend/*`.
 

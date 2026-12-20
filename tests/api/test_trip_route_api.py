@@ -72,11 +72,18 @@ def test_trip_detail_not_found_returns_404(client, register_user):
     assert body["error"]["code"] == "ERR_NOT_FOUND"
 
 
-def test_trip_detail_other_user_can_read_but_not_owner(client, register_user):
+def test_trip_detail_other_user_can_read_public_but_not_owner(client, register_user):
     _, owner_headers = register_user()
     _, other_headers = register_user()
     trip_id = _create_trip(client, owner_headers, [{"lat": 1.0, "lng": 2.0}], name="Owner Check")
 
+    # private by default -> forbidden for other user
+    resp = client.get(f"/trips/{trip_id}", headers=other_headers)
+    assert resp.status_code == 403
+
+    # publish -> readable
+    pub = client.put(f"/trips/{trip_id}", headers=owner_headers, json={"visibility": "public"})
+    assert pub.status_code == 200
     resp = client.get(f"/trips/{trip_id}", headers=other_headers)
 
     assert resp.status_code == 200
@@ -107,11 +114,17 @@ def test_trip_chat_post_and_list(client, register_user):
     assert "author_name" in data["messages"][0]
 
 
-def test_trip_chat_other_user_read_only(client, register_user):
+def test_trip_chat_other_user_read_only_for_public_trip(client, register_user):
     _, owner_headers = register_user()
     _, other_headers = register_user()
     trip_id = _create_trip(client, owner_headers, [{"lat": 1.0, "lng": 2.0}], name="Chat Trip")
-    # read is allowed
+    # private by default -> cannot read/post
+    resp = client.get(f"/trips/{trip_id}/chat", headers=other_headers)
+    assert resp.status_code == 403
+    # publish trip
+    pub = client.put(f"/trips/{trip_id}", headers=owner_headers, json={"visibility": "public"})
+    assert pub.status_code == 200
+    # read is allowed for public trip
     resp = client.get(f"/trips/{trip_id}/chat", headers=other_headers)
     assert resp.status_code == 200
     assert resp.json()["success"] is True
