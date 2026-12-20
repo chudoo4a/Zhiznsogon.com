@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import TripCreateRequest, TripListResponse, TripResponse, TripUpdateRequest
-from api.trip_utils import trip_detail_dict, trip_summary_dict
+from api.trip_utils import trip_detail_dict, trip_summary_dict, require_trip_read_access
 from core.database import (
     UserModel,
     create_trip as db_create_trip,
@@ -12,12 +15,14 @@ from core.database import (
     get_trip_wall_item,
     get_trip_wall_items,
     get_trips_by_user,
+    get_db,
     get_user_by_id,
     update_trip as db_update_trip,
 )
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _trip_summary_dict(trip, wall=None) -> dict:
@@ -28,10 +33,19 @@ def _trip_detail_dict(trip, wall=None) -> dict:
     return trip_detail_dict(trip, wall=wall)
 
 
+def _enrich_trip_detail(trip, current_user, wall=None, db: Session | None = None) -> dict:
+    data = _trip_detail_dict(trip, wall=wall)
+    data["is_owner"] = trip.user_id == current_user.id
+    owner = get_user_by_id(trip.user_id, db=db)
+    data["owner_name"] = (owner.display_name or owner.username) if owner else None
+    return data
+
+
 @router.post("/trips", response_model=TripResponse)
-async def create_trip(
+def create_trip(
     payload: TripCreateRequest,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Create a new trip owned by the authenticated user."""
     route_points = [
@@ -44,6 +58,7 @@ async def create_trip(
         description=payload.description,
         route_points=route_points,
         route_format=payload.route_format,
+        db=db,
     )
     try:
         create_trip_event(
@@ -52,28 +67,26 @@ async def create_trip(
             event_type="created",
             trip_name=trip.name,
             message=f"добавил(а) новую поездку «{trip.name}»! Кто с нами? 🚀",
+            db=db,
         )
     except Exception:
         pass
-    wall = get_trip_wall_item(trip.id)
-    return {"success": True, "trip": _trip_detail_dict(trip, wall=wall)}
+    wall = get_trip_wall_item(trip.id, db=db)
+    return {"success": True, "trip": _enrich_trip_detail(trip, current_user, wall=wall, db=db)}
 
 
 @router.get("/trips", response_model=TripListResponse)
-async def list_trips(
+def list_trips(
     current_user: UserModel = Depends(get_current_user),
     limit: int = 500,
     offset: int = 0,
+    db: Session = Depends(get_db),
 ) -> dict:
     """List all trips of the authenticated user (without route_json)."""
-    if limit < 1:
-        limit = 1
-    if limit > 1000:
-        limit = 1000
-    if offset < 0:
-        offset = 0
-    trips = get_trips_by_user(user_id=current_user.id, limit=limit, offset=offset)
-    wall_map = get_trip_wall_items([t.id for t in trips])
+    limit = max(1, min(int(limit), 500))
+    offset = max(0, int(offset))
+    trips = get_trips_by_user(user_id=current_user.id, limit=limit, offset=offset, db=db)
+    wall_map = get_trip_wall_items([t.id for t in trips], db=db)
     return {
         "success": True,
         "trips": [_trip_summary_dict(trip, wall=wall_map.get(trip.id)) for trip in trips],
@@ -81,34 +94,36 @@ async def list_trips(
 
 
 @router.get("/trips/{trip_id}", response_model=TripResponse)
-async def get_trip(
+def get_trip(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
-    """Get a specific trip (readable by any authenticated user)."""
-    trip = get_trip_by_id(trip_id=trip_id)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    wall = get_trip_wall_item(trip_id)
-    data = _trip_detail_dict(trip, wall=wall)
-    data["is_owner"] = trip.user_id == current_user.id
-    owner = get_user_by_id(trip.user_id)
-    data["owner_name"] = (owner.display_name or owner.username) if owner else None
-    return {"success": True, "trip": data}
+    """Get a specific trip (owner or public)."""
+    trip = require_trip_read_access(trip_id, current_user, db=db)
+    wall = get_trip_wall_item(trip_id, db=db)
+    return {"success": True, "trip": _enrich_trip_detail(trip, current_user, wall=wall, db=db)}
 
 
 @router.put("/trips/{trip_id}", response_model=TripResponse)
-async def update_trip_endpoint(
+def update_trip_endpoint(
     trip_id: str,
     payload: TripUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Update a trip (name/description/route) if owned by the current user."""
-    trip = get_trip_by_id(trip_id=trip_id)
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
     if trip.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому путешествию")
+    if payload.expected_updated_at is not None and trip.updated_at is not None:
+        # optimistic concurrency guard (P1 #12)
+        if trip.updated_at.replace(tzinfo=None) != payload.expected_updated_at.replace(tzinfo=None):
+            raise TravelError(code=ErrorCodes.CONFLICT, message="Поездка была изменена другим запросом. Обновите страницу.", status=409)
+    old_name = trip.name
+    old_description = trip.description or ""
     route_points = None
     if payload.route_points is not None:
         route_points = []
@@ -122,7 +137,7 @@ async def update_trip_endpoint(
         if payload.clear_cover:
             cover_media_id = None
         elif payload.cover_media_id is not None:
-            media = get_media_by_id(payload.cover_media_id)
+            media = get_media_by_id(payload.cover_media_id, db=db)
             if media is None:
                 raise NotFoundError("Media", payload.cover_media_id)
             if media.user_id != current_user.id:
@@ -159,6 +174,8 @@ async def update_trip_endpoint(
             wall_x=wall_x,
             wall_y=wall_y,
             wall_bg=wall_bg,
+            visibility=payload.visibility,
+            db=db,
         )
     except ValidationError as e:
         raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message=str(e.message), status=422, metadata=e.metadata)
@@ -166,27 +183,30 @@ async def update_trip_endpoint(
         raise NotFoundError("Trip", trip_id)
     try:
         changed = []
-        if payload.name is not None and payload.name != trip.name:
+        if payload.name is not None and payload.name != old_name:
             changed.append("название")
         if payload.route_points is not None:
             changed.append("маршрут")
-        if payload.description is not None and payload.description != (trip.description or ""):
+        if payload.description is not None and payload.description != old_description:
             changed.append("описание")
-        if "маршрут" in changed:
-            msg = f"обновил(а) маршрут в «{updated.name}» — зацените, что получилось! 🗺️"
-        elif "название" in changed:
-            msg = f"переименовал(а) поездку в «{updated.name}». Звучит бодро! ✨"
-        else:
-            msg = f"подкрутил(а) детали поездки «{updated.name}». Загляните! 👀"
-        create_trip_event(
-            trip_id=updated.id,
-            user_id=current_user.id,
-            event_type="updated",
-            trip_name=updated.name,
-            message=msg,
-        )
+        # Do not emit noisy feed events for wall/layout-only updates.
+        if changed:
+            if "маршрут" in changed:
+                msg = f"обновил(а) маршрут в «{updated.name}» — зацените, что получилось! 🗺️"
+            elif "название" in changed:
+                msg = f"переименовал(а) поездку в «{updated.name}». Звучит бодро! ✨"
+            else:
+                msg = f"подкрутил(а) детали поездки «{updated.name}». Загляните! 👀"
+            create_trip_event(
+                trip_id=updated.id,
+                user_id=current_user.id,
+                event_type="updated",
+                trip_name=updated.name,
+                message=msg,
+                db=db,
+            )
     except Exception:
-        pass
-    wall = get_trip_wall_item(trip_id)
-    return {"success": True, "trip": _trip_detail_dict(updated, wall=wall)}
+        logger.warning("Failed to create trip_updated event for trip %s", trip_id, exc_info=True)
+    wall = get_trip_wall_item(trip_id, db=db)
+    return {"success": True, "trip": _enrich_trip_detail(updated, current_user, wall=wall, db=db)}
 

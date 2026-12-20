@@ -312,11 +312,17 @@ def test_list_trip_media_and_ownership(client, register_user, upload_dir):
     assert {m["file_name"] for m in media} == {"first.jpg", "second.jpg"}
     assert all(m["coordinate_lat"] is not None for m in media)
 
-    # Чужой авторизованный пользователь может просматривать галерею поездки (read-only)
+    # Приватная поездка: чужой пользователь не может читать медиа
     resp_other = client.get(f"/trips/{trip_id}/media", headers=other_headers)
-    assert resp_other.status_code == 200
-    assert resp_other.json()["success"] is True
+    assert resp_other.status_code == 403
+    # После публикации поездки — может читать
+    pub = client.put(f"/trips/{trip_id}", headers=owner_headers, json={"visibility": "public"})
+    assert pub.status_code == 200
+    resp_other2 = client.get(f"/trips/{trip_id}/media", headers=other_headers)
+    assert resp_other2.status_code == 200
+    assert resp_other2.json()["success"] is True
     # Без токена — 401
+    client.cookies.clear()
     assert client.get(f"/trips/{trip_id}/media").status_code == 401
     # Несуществующая поездка — 404
     assert client.get("/trips/missing-trip/media", headers=owner_headers).status_code == 404
@@ -338,6 +344,7 @@ def test_download_media_file_and_ownership(client, register_user, upload_dir):
     assert resp.content == jpeg
     assert resp.headers["content-type"].startswith("image/jpeg")
 
+    client.cookies.clear()
     assert client.get(f"/media/{media_id}/file").status_code == 401
     assert client.get(f"/media/{media_id}/file", headers=other_headers).status_code == 403
     assert client.get("/media/missing-id/file", headers=owner_headers).status_code == 404
@@ -406,6 +413,7 @@ def test_patch_media_requires_auth(client, register_user):
     _, headers = register_user()
     created = client.post("/media", headers=headers, json={"file_name": "d.jpg"})
     media_id = created.json()["media"]["id"]
+    client.cookies.clear()
     resp = client.patch(f"/media/{media_id}", json={"lat": 1.0, "lng": 2.0})
     assert resp.status_code == 401
 
@@ -469,7 +477,7 @@ def test_get_media_thumb_success(client, register_user):
     assert r2.headers.get("X-Content-Type-Options") == "nosniff"
 
 
-def test_get_media_file_with_token_query(client, register_user):
+def test_get_media_file_rejects_token_query(client, register_user):
     _, headers = register_user()
     jpeg = _jpeg_with_exif()
     resp = client.post(
@@ -480,12 +488,12 @@ def test_get_media_file_with_token_query(client, register_user):
     assert resp.status_code == 200, resp.text
     media_id = resp.json()["media"]["id"]
     token = headers.get("Authorization", "").replace("Bearer ", "")
+    client.cookies.clear()
     r2 = client.get(f"/media/{media_id}/file?token={token}")
-    assert r2.status_code == 200
-    assert r2.headers.get("X-Content-Type-Options") == "nosniff"
+    assert r2.status_code == 401
 
 
-def test_get_media_thumb_with_token_query(client, register_user):
+def test_get_media_thumb_rejects_token_query(client, register_user):
     _, headers = register_user()
     jpeg = _jpeg_with_exif()
     resp = client.post(
@@ -496,9 +504,9 @@ def test_get_media_thumb_with_token_query(client, register_user):
     assert resp.status_code == 200, resp.text
     media_id = resp.json()["media"]["id"]
     token = headers.get("Authorization", "").replace("Bearer ", "")
+    client.cookies.clear()
     r2 = client.get(f"/media/{media_id}/thumb?token={token}")
-    assert r2.status_code == 200
-    assert r2.headers.get("content-type", "").startswith("image/jpeg")
+    assert r2.status_code == 401
 
 
 def test_get_media_thumb_requires_auth(client, register_user):
@@ -511,6 +519,7 @@ def test_get_media_thumb_requires_auth(client, register_user):
     )
     assert resp.status_code == 200
     media_id = resp.json()["media"]["id"]
+    client.cookies.clear()
     r2 = client.get(f"/media/{media_id}/thumb")
     assert r2.status_code == 401
 
@@ -543,6 +552,7 @@ def test_delete_media_requires_auth(client, register_user):
     )
     assert resp.status_code == 200
     media_id = resp.json()["media"]["id"]
+    client.cookies.clear()
     r2 = client.delete(f"/media/{media_id}")
     assert r2.status_code == 401
 
@@ -584,3 +594,28 @@ def test_list_trip_media_pagination(client, register_user):
     r2 = client.get(f"/trips/{trip_id}/media?limit=2&offset=2", headers=headers)
     assert r2.status_code == 200
     assert len(r2.json()["media"]) >= 1
+
+
+def test_delete_media_clears_cover_reference(client, register_user, upload_dir):
+    _, headers = register_user()
+    # create trip
+    trip = client.post("/trips", headers=headers, json={"name": "T", "route_points": []}).json()["trip"]
+    trip_id = trip["id"]
+    # upload photo
+    from PIL import Image
+    import io
+    buf = io.BytesIO(); Image.new("RGB", (10,10), (1,2,3)).save(buf, format="PNG")
+    r = client.post("/media/upload", headers=headers, files={"file": ("p.png", buf.getvalue(), "image/png")}, data={"trip_id": trip_id, "media_type": "photo"})
+    assert r.status_code == 200
+    media_id = r.json()["media"]["id"]
+    # set cover
+    r2 = client.put(f"/trips/{trip_id}", headers=headers, json={"cover_media_id": media_id})
+    assert r2.status_code == 200
+    assert r2.json()["trip"]["cover_media_id"] == media_id
+    # delete media
+    r3 = client.delete(f"/media/{media_id}", headers=headers)
+    assert r3.status_code == 200
+    # cover should be cleared
+    r4 = client.get(f"/trips/{trip_id}", headers=headers)
+    assert r4.status_code == 200
+    assert r4.json()["trip"]["cover_media_id"] is None

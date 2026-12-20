@@ -1,12 +1,15 @@
 import json
 
-from core.database import TripModel, UserModel, get_session, list_users_with_home_location
+from core.database import TripModel, UserModel, list_users_with_home_location
 
 
-def get_user_locations(current_user_id: str) -> list[dict]:
-    users = list_users_with_home_location()
+def get_user_locations(current_user_id: str, db=None) -> list[dict]:
+    # Privacy (P1 #11): expose only current user's location by default.
+    users = list_users_with_home_location(db=db)
     items = []
     for u in users:
+        if u.id != current_user_id:
+            continue
         items.append({
             "id": u.id,
             "display_name": u.display_name,
@@ -14,15 +17,22 @@ def get_user_locations(current_user_id: str) -> list[dict]:
             "avatar_url": f"/auth/avatar?uid={u.id}" if getattr(u, "avatar_path", None) else None,
             "home_lat": u.home_lat,
             "home_lng": u.home_lng,
-            "is_me": u.id == current_user_id,
+            "is_me": True,
         })
     return items
 
 
-def get_map_trips(*, limit: int = 100, current_user_id: str) -> list[dict]:
+def get_map_trips(*, limit: int = 100, current_user_id: str, db) -> list[dict]:
     safe_limit = max(1, min(int(limit), 200))
-    session = get_session()
-    rows = session.query(TripModel).order_by(TripModel.created_at.desc()).limit(safe_limit).all()
+    session = db
+    # Privacy: only own trips on map by default (pre-MVP).
+    rows = (
+        session.query(TripModel)
+        .filter(TripModel.user_id == current_user_id)
+        .order_by(TripModel.created_at.desc())
+        .limit(safe_limit)
+        .all()
+    )
     user_ids = list({t.user_id for t in rows})
     names = {}
     if user_ids:

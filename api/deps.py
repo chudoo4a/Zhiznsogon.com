@@ -1,23 +1,32 @@
 from typing import Optional
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from core.auth import decode_access_token
-from core.database import UserModel, get_user_by_id
+from core.database import UserModel, get_db, get_user_by_id
 from core.error_handling import UnauthorizedError
 
 _bearer_scheme = HTTPBearer(auto_error=False)
+COOKIE_NAME = "access_token"
 
 
 async def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> UserModel:
-    """Resolve the authenticated user from the Bearer JWT token."""
-    if credentials is None or credentials.scheme.lower() != "bearer":
+    """Resolve the authenticated user from Bearer JWT or HttpOnly cookie."""
+    token = None
+    if credentials is not None and credentials.scheme.lower() == "bearer":
+        token = credentials.credentials
+    if not token:
+        token = request.cookies.get(COOKIE_NAME)
+    if not token:
         raise UnauthorizedError("Требуется авторизация")
-    payload = decode_access_token(credentials.credentials)
-    user = get_user_by_id(payload["sub"])
+    payload = decode_access_token(token)
+    user = get_user_by_id(payload["sub"], db=db)
     if user is None:
         raise UnauthorizedError("Пользователь не найден")
     return user

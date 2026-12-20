@@ -2,8 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Dev defaults (override via environment)
-export TRAVEL_JWT_SECRET="${TRAVEL_JWT_SECRET:-dev-secret-change-me}"
+# Required/optional env (no insecure default secret)
+if [[ -z "${TRAVEL_JWT_SECRET:-}" ]]; then
+  echo "ERROR: TRAVEL_JWT_SECRET is not set. Export a strong secret before starting backend." >&2
+  exit 1
+fi
 export TRAVEL_CORS_ORIGINS="${TRAVEL_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
 
 # Optional: activate venv if present

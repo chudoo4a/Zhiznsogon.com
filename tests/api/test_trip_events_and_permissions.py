@@ -69,19 +69,28 @@ def test_trip_events_collapse_media_bursts(client, register_user):
     assert any("несколько раз" in (e["message"] or "") or len(upd) == 1 for e in upd) or len(upd) < 3
 
 
-def test_other_user_can_read_trip_and_media_but_cannot_mutate(client, register_user):
+def test_other_user_can_read_public_trip_but_not_private_and_cannot_mutate(client, register_user):
     _, owner = register_user()
     _, other = register_user()
     trip_id = _create_trip(client, owner, name="Foreign Trip")
 
-    # other can read trip
+    # private by default: other cannot read
+    r = client.get(f"/trips/{trip_id}", headers=other)
+    assert r.status_code == 403
+
+    # owner makes trip public
+    pub = client.put(f"/trips/{trip_id}", headers=owner, json={"visibility": "public"})
+    assert pub.status_code == 200
+    assert pub.json()["trip"]["visibility"] == "public"
+
+    # other can read public trip
     r = client.get(f"/trips/{trip_id}", headers=other)
     assert r.status_code == 200
     body = r.json()
     assert body["trip"]["is_owner"] is False
     assert body["trip"]["name"] == "Foreign Trip"
 
-    # other can read media list
+    # other can read media list of public trip
     r2 = client.get(f"/trips/{trip_id}/media", headers=other)
     assert r2.status_code == 200
     assert r2.json()["success"] is True
@@ -95,14 +104,22 @@ def test_other_user_can_read_trip_and_media_but_cannot_mutate(client, register_u
     assert r4.status_code == 200
 
 
-def test_events_visible_for_other_users(client, register_user):
+def test_events_visibility_for_other_users(client, register_user):
     _, owner = register_user()
     _, other = register_user()
-    _create_trip(client, owner, name="Public Feed Trip")
+    trip_id = _create_trip(client, owner, name="Public Feed Trip")
+    # private by default -> not visible
     resp = client.get("/events/trips", headers=other)
     assert resp.status_code == 200
     events = resp.json()["events"]
-    assert any(e["trip_name"] == "Public Feed Trip" for e in events)
+    assert not any(e["trip_name"] == "Public Feed Trip" for e in events)
+    # make public -> visible
+    pub = client.put(f"/trips/{trip_id}", headers=owner, json={"visibility": "public"})
+    assert pub.status_code == 200
+    resp2 = client.get("/events/trips", headers=other)
+    assert resp2.status_code == 200
+    events2 = resp2.json()["events"]
+    assert any(e["trip_name"] == "Public Feed Trip" for e in events2)
 
 def test_general_chat_post_and_list(client, register_user):
     _, headers = register_user()
@@ -158,6 +175,9 @@ def test_top_trips_endpoint(client, register_user):
     _, h2 = register_user("user2")
     t1 = client.post("/trips", headers=h1, json={"name": "Trip A"}).json()["trip"]["id"]
     t2 = client.post("/trips", headers=h1, json={"name": "Trip B"}).json()["trip"]["id"]
+    # make public so other user can rate
+    assert client.put(f"/trips/{t1}", headers=h1, json={"visibility": "public"}).status_code == 200
+    assert client.put(f"/trips/{t2}", headers=h1, json={"visibility": "public"}).status_code == 200
     client.post(f"/trips/{t1}/rating", headers=h1, json={"rating": 5.0})
     client.post(f"/trips/{t1}/rating", headers=h2, json={"rating": 4.0})
     client.post(f"/trips/{t2}/rating", headers=h1, json={"rating": 3.0})
@@ -204,3 +224,47 @@ def test_trip_rating_not_found(client, register_user):
 def test_general_chat_requires_auth(client):
     r = client.get("/chat/general")
     assert r.status_code in (401, 403)
+
+
+def test_trip_update_returns_owner_contract(client, register_user):
+    _, headers = register_user()
+    # create
+    resp = client.post("/trips", headers=headers, json={"name": "Contract Trip", "description": "", "route_points": [{"lat": 1.0, "lng": 2.0}], "route_format": "gpx"})
+    assert resp.status_code == 200
+    created = resp.json()["trip"]
+    assert created["is_owner"] is True
+    trip_id = created["id"]
+
+    # read
+    r = client.get(f"/trips/{trip_id}", headers=headers)
+    assert r.status_code == 200
+    assert r.json()["trip"]["is_owner"] is True
+
+    # update
+    r2 = client.put(f"/trips/{trip_id}", headers=headers, json={"name": "Contract Trip 2"})
+    assert r2.status_code == 200
+    updated = r2.json()["trip"]
+    assert updated["is_owner"] is True
+    assert updated["name"] == "Contract Trip 2"
+    assert "owner_name" in updated
+
+
+def test_media_upload_creates_media_added_event(client, register_user, tmp_path, monkeypatch):
+    monkeypatch.setenv("TRAVEL_UPLOAD_DIR", str(tmp_path))
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers, name="Photo Trip")
+
+    from PIL import Image
+    import io
+    buf = io.BytesIO()
+    Image.new("RGB", (10, 10), color=(255, 0, 0)).save(buf, format="PNG")
+    files = {"file": ("photo.png", buf.getvalue(), "image/png")}
+    data = {"trip_id": trip_id, "media_type": "photo"}
+    r = client.post("/media/upload", headers=headers, files=files, data=data)
+    assert r.status_code == 200, r.text
+
+    events_resp = client.get("/events/trips?limit=50", headers=headers)
+    assert events_resp.status_code == 200
+    events = events_resp.json()["events"]
+    media_events = [e for e in events if e["trip_id"] == trip_id and e["event_type"] == "media_added"]
+    assert len(media_events) >= 1

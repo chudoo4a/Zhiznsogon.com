@@ -48,6 +48,7 @@ class ErrorCodes:
     # User/auth errors
     DUPLICATE_RESOURCE = "ERR_DUPLICATE"
     RATE_LIMITED = "ERR_RATE_LIMITED"
+    CONFLICT = "ERR_CONFLICT"
 
 
 class TravelError(Exception):

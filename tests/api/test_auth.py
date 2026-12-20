@@ -158,6 +158,7 @@ def test_login_unknown_user_returns_401(client):
 def test_me_requires_valid_bearer_token(client, register_user):
     _, headers = register_user()
 
+    client.cookies.clear()
     assert client.get("/auth/me").status_code == 401
     assert client.get("/auth/me", headers={"Authorization": "Bearer broken"}).status_code == 401
     assert client.get("/auth/me", headers={"Authorization": "Basic abc"}).status_code == 401
@@ -289,7 +290,7 @@ def test_user_id_comes_only_from_token(client, register_user):
 
 # ============ «Запомнить меня» ============
 
-def test_login_remember_me_issues_non_expiring_token(client, register_user):
+def test_login_remember_me_issues_long_lived_expiring_token(client, register_user):
     user, _ = register_user(password="supersecret1")
 
     resp = client.post(
@@ -306,7 +307,9 @@ def test_login_remember_me_issues_non_expiring_token(client, register_user):
     payload = decode_access_token(token)
     assert payload["sub"] == user["id"]
     assert payload["remember"] is True
-    assert "exp" not in payload
+    # Security fix: remember-me tokens expire too (long TTL), not eternal.
+    assert "exp" in payload
+    assert payload["exp"] > payload["iat"]
 
     me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200

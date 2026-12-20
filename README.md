@@ -138,3 +138,12 @@ cd frontend && npm test -- --run
 - `uploads/`
 - `logs/`
 - `frontend/node_modules/`
+
+
+## Runtime/env notes (current)
+
+- `TRAVEL_JWT_SECRET` is required (no default secret in run scripts).
+- `TRAVEL_AUTO_INIT_DB=1` (default) keeps legacy auto-init for dev; set `0` in prod and run Alembic migrations.
+- Alembic baseline: `alembic stamp 0001_baseline` for existing DB, then `alembic upgrade head`.
+- Auth: HttpOnly cookie + Authorization header; media/avatar do not accept JWT in URL.
+- Trip visibility: `private|public` (public is readable by authenticated users).

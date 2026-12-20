@@ -5,17 +5,21 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
+from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import MediaCreateRequest, MediaListResponse, MediaPublic, MediaResponse, MediaUpdateRequest
-from api.trip_utils import media_dict as _media_dict, require_owned_trip as _require_owned_trip, require_trip_exists as _require_trip_exists
+from api.trip_utils import media_dict as _media_dict, require_owned_trip as _require_owned_trip, require_trip_exists as _require_trip_exists, require_trip_read_access as _require_trip_read_access
 from core.auth import decode_access_token
 from core.database import (
     UserModel,
+    clear_cover_media_references,
     clear_media_coordinates,
     create_media as db_create_media,
+    create_trip_event,
     get_media_by_id,
     get_media_by_trip,
+    get_db,
     get_user_by_id,
     update_media_coordinates,
     get_trip_by_id,
@@ -39,11 +43,31 @@ from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger("travel_website.api")
 router = APIRouter()
+def _resolve_media_user(request: Request, db: Session | None = None) -> UserModel:
+    # Auth via Authorization header or HttpOnly cookie (no JWT in URL).
+    auth = request.headers.get("authorization") or request.headers.get("Authorization")
+    raw = None
+    if auth and auth.lower().startswith("bearer "):
+        raw = auth.split(" ", 1)[1].strip()
+    if not raw:
+        raw = request.cookies.get("access_token")
+    if not raw:
+        raise UnauthorizedError("Требуется авторизация")
+    try:
+        payload = decode_access_token(raw)
+        user = get_user_by_id(payload["sub"], db=db)
+    except Exception:
+        user = None
+    if user is None:
+        raise UnauthorizedError("Требуется авторизация")
+    return user
+
 
 @router.post("/media", response_model=MediaResponse)
-async def create_media_entry(
+def create_media_entry(
     payload: MediaCreateRequest,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Create a metadata-only media entry owned by the authenticated user."""
     if payload.trip_id is not None:
@@ -57,6 +81,7 @@ async def create_media_entry(
         lng=payload.lng,
         altitude=payload.altitude,
         taken_at=payload.taken_at,
+        db=db,
     )
     return {"success": True, "media": _media_dict(media)}
 
@@ -71,11 +96,12 @@ async def upload_media(
     altitude: Optional[float] = Form(None),
     taken_at: Optional[datetime] = Form(None),
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Upload a media file and persist its metadata."""
     logger.info("ACTION media.upload user_id=%s trip_id=%s filename=%r", current_user.id, trip_id, file.filename)
     if trip_id:
-        _require_owned_trip(trip_id, current_user)
+        _require_owned_trip(trip_id, current_user, db=db)
 
     filename = file.filename or ""
     resolved_media_type = (
@@ -135,76 +161,53 @@ async def upload_media(
     logger.info("RESULT media.upload ok user_id=%s media_id=%s trip_id=%s", current_user.id, media.id, media.trip_id)
     if trip_id:
         try:
-            t = get_trip_by_id(trip_id)
+            t = get_trip_by_id(trip_id, db=db)
             if t:
                 if resolved_media_type == "photo":
                     msg = f"добавил(а) новые фото в «{t.name}» — зацените! 📸"
                 else:
                     msg = f"добавил(а) новые файлы в «{t.name}» — загляните! 🎬"
-                create_trip_event(trip_id=trip_id, user_id=current_user.id, event_type="media_added", trip_name=t.name, message=msg)
+                create_trip_event(trip_id=trip_id, user_id=current_user.id, event_type="media_added", trip_name=t.name, message=msg, db=db)
         except Exception:
-            pass
+            logger.warning("Failed to create media_added event for trip %s", trip_id, exc_info=True)
     return {"success": True, "media": _media_dict(media)}
 
 
 @router.get("/trips/{trip_id}/media", response_model=MediaListResponse)
-async def list_trip_media(
+def list_trip_media(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
     limit: int = 500,
     offset: int = 0,
+    db: Session = Depends(get_db),
 ) -> dict:
     """List media attached to a trip (readable by any authenticated user)."""
-    trip = get_trip_by_id(trip_id)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
+    _require_trip_read_access(trip_id, current_user, db=db)
     if limit < 1:
         limit = 1
     if limit > 1000:
         limit = 1000
     if offset < 0:
         offset = 0
-    items = get_media_by_trip(trip_id, limit=limit, offset=offset)
+    items = get_media_by_trip(trip_id, limit=limit, offset=offset, db=db)
     return {"success": True, "media": [_media_dict(item) for item in items]}
 
 
 @router.get("/media/{media_id}/file")
-async def download_media_file(
+def download_media_file(
     media_id: str,
     request: Request,
-    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
 ):
     """Download the stored file of a media entry owned by the current user."""
-    # Allow token via query param for <img>/<video> tags
-    if token:
-        try:
-            payload = decode_access_token(token)
-            user = get_user_by_id(payload["sub"])
-        except Exception:
-            user = None
-        if user is None:
-            raise UnauthorizedError("Требуется авторизация")
-        current_user = user
-    else:
-        # Fallback to Bearer header
-        auth = request.headers.get("authorization") or request.headers.get("Authorization")
-        if not auth or not auth.lower().startswith("bearer "):
-            raise UnauthorizedError("Требуется авторизация")
-        try:
-            payload = decode_access_token(auth.split(" ", 1)[1].strip())
-            user = get_user_by_id(payload["sub"])
-        except Exception:
-            raise UnauthorizedError("Требуется авторизация")
-        if user is None:
-            raise UnauthorizedError("Требуется авторизация")
-        current_user = user
-    media = get_media_by_id(media_id)
+    current_user = _resolve_media_user(request, db=db)
+    media = get_media_by_id(media_id, db=db)
     if media is None:
         raise NotFoundError("Media", media_id)
     if media.user_id != current_user.id:
         if not media.trip_id:
             raise ForbiddenError("У вас нет доступа к этому файлу")
-        trip = get_trip_by_id(media.trip_id)
+        trip = get_trip_by_id(media.trip_id, db=db)
         if trip is None:
             raise ForbiddenError("У вас нет доступа к этому файлу")
     path = resolve_stored_path(media.file_path)
@@ -229,35 +232,16 @@ async def download_media_file(
     )
 
 
+
 @router.get("/media/{media_id}/thumb")
-async def download_media_thumb(
+def download_media_thumb(
     media_id: str,
     request: Request,
-    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
 ):
     """Return a JPEG thumbnail for a photo owned by the current user."""
-    if token:
-        try:
-            payload = decode_access_token(token)
-            user = get_user_by_id(payload["sub"])
-        except Exception:
-            user = None
-        if user is None:
-            raise UnauthorizedError("Требуется авторизация")
-        current_user = user
-    else:
-        auth = request.headers.get("authorization") or request.headers.get("Authorization")
-        if not auth or not auth.lower().startswith("bearer "):
-            raise UnauthorizedError("Требуется авторизация")
-        try:
-            payload = decode_access_token(auth.split(" ", 1)[1].strip())
-            user = get_user_by_id(payload["sub"])
-        except Exception:
-            raise UnauthorizedError("Требуется авторизация")
-        if user is None:
-            raise UnauthorizedError("Требуется авторизация")
-        current_user = user
-    media = get_media_by_id(media_id)
+    current_user = _resolve_media_user(request, db=db)
+    media = get_media_by_id(media_id, db=db)
     if media is None:
         raise NotFoundError("Media", media_id)
     if media.user_id != current_user.id:
@@ -271,28 +255,41 @@ async def download_media_thumb(
     path = resolve_stored_path(media.file_path)
     if path is None or not path.is_file():
         raise NotFoundError("MediaFile", media_id)
-    try:
-        data = path.read_bytes()
-    except OSError:
-        raise NotFoundError("MediaFile", media_id)
-    thumb = make_thumbnail_bytes(data, max_size=320, quality=75)
+    thumb_path = path.with_name(path.name + ".thumb.jpg")
+    thumb = None
+    if thumb_path.is_file():
+        try:
+            thumb = thumb_path.read_bytes()
+        except OSError:
+            thumb = None
     if thumb is None:
-        raise NotFoundError("MediaThumb", media_id)
+        try:
+            data = path.read_bytes()
+        except OSError:
+            raise NotFoundError("MediaFile", media_id)
+        thumb = make_thumbnail_bytes(data, max_size=320, quality=75)
+        if thumb is None:
+            raise NotFoundError("MediaThumb", media_id)
+        try:
+            thumb_path.write_bytes(thumb)
+        except OSError:
+            pass
     return Response(
         content=thumb,
         media_type="image/jpeg",
         headers={
-            "Cache-Control": "private, max-age=60",
+            "Cache-Control": "private, max-age=86400",
             "X-Content-Type-Options": "nosniff",
         },
     )
 
 
 @router.patch("/media/{media_id}", response_model=MediaResponse)
-async def update_media(
+def update_media(
     media_id: str,
     payload: MediaUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Обновить координаты (геометки) для медиа, принадлежащего текущему пользователю."""
     logger.info(
@@ -303,14 +300,14 @@ async def update_media(
         payload.lat,
         payload.lng,
     )
-    media = get_media_by_id(media_id)
+    media = get_media_by_id(media_id, db=db)
     if media is None:
         raise NotFoundError("Media", media_id)
     if media.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому файлу")
 
     if payload.clear_coordinates:
-        updated = clear_media_coordinates(media_id)
+        updated = clear_media_coordinates(media_id, db=db)
     else:
         if payload.lat is None or payload.lng is None:
             raise TravelError(
@@ -324,6 +321,7 @@ async def update_media(
             lat=payload.lat,
             lng=payload.lng,
             altitude=payload.altitude,
+            db=db,
         )
     if updated is None:
         raise NotFoundError("Media", media_id)
@@ -332,40 +330,46 @@ async def update_media(
 
 
 @router.delete("/media/{media_id}")
-async def delete_media(
+def delete_media(
     media_id: str,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """Переместить файл медиа в корзину (uploads/trash) и удалить запись БД."""
     logger.info("ACTION media.delete user_id=%s media_id=%s", current_user.id, media_id)
-    media = get_media_by_id(media_id)
+    media = get_media_by_id(media_id, db=db)
     if media is None:
         raise NotFoundError("Media", media_id)
     if media.user_id != current_user.id:
         raise ForbiddenError("У вас нет доступа к этому файлу")
+    # Delete DB record first (can rollback), then move file to trash best-effort.
     try:
-        moved_ok = move_to_trash(media.file_path)
-    except Exception as e:
-        logger.error("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
-        raise TravelError(
-            code=ErrorCodes.STORAGE_FAILED,
-            message="Не удалось переместить файл в корзину; удаление отменено",
-            status=500,
-        )
-    if moved_ok is False:
-        logger.error("media.delete move_to_trash returned False media_id=%s file_path=%s", media_id, media.file_path)
-        raise TravelError(
-            code=ErrorCodes.STORAGE_FAILED,
-            message="Не удалось переместить файл в корзину; удаление отменено",
-            status=500,
-        )
-    from core.database import Repository
-    repo = Repository(type(media))
+        clear_cover_media_references(media_id, db=db)
+    except Exception:
+        logger.warning("Failed to clear cover references for media %s", media_id, exc_info=True)
+    file_path = media.file_path
     try:
-        repo.delete(media)
+        db.delete(media)
+        db.flush()
     except IntegrityError as exc:
         logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
         raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
+    try:
+        moved_ok = move_to_trash(file_path)
+    except Exception as e:
+        logger.error("media.delete move_to_trash failed media_id=%s err=%s", media_id, e)
+        moved_ok = False
+    if moved_ok is False:
+        logger.warning("media.delete file not moved to trash (will remain orphan) media_id=%s file_path=%s", media_id, file_path)
+    # best-effort thumb cache cleanup
+    try:
+        pth = resolve_stored_path(file_path)
+        if pth is not None:
+            tp = pth.with_name(pth.name + ".thumb.jpg")
+            if tp.exists():
+                tp.unlink()
+    except Exception:
+        pass
     logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
     return {"success": True, "deleted_id": media_id}
 

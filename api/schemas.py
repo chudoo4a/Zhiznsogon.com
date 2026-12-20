@@ -133,6 +133,8 @@ class TripUpdateRequest(StrictModel):
     wall_opacity: Optional[float] = Field(default=None, ge=0.05, le=1.0)
     wall_order: Optional[float] = Field(default=None, ge=-100000, le=100000)
     wall_w: Optional[float] = Field(default=None, ge=1, le=2000)
+    expected_updated_at: Optional[datetime] = None
+    visibility: Optional[Literal["private", "public"]] = None
     wall_h: Optional[float] = Field(default=None, ge=1, le=1200)
     wall_x: Optional[float] = Field(default=None, ge=-5000, le=50000)
     wall_y: Optional[float] = Field(default=None, ge=-5000, le=100000)
@@ -158,11 +160,14 @@ class TripSummary(BaseModel):
     wall_x: Optional[float] = None
     wall_y: Optional[float] = None
     wall_bg: Optional[str] = None
+    route_distance_km: Optional[float] = None
+    visibility: Optional[str] = "private"
     created_at: Optional[datetime] = None
 
 
 class TripDetail(TripSummary):
     route_json: str
+    original_route_json: Optional[str] = None
     updated_at: Optional[datetime] = None
     is_owner: bool = False
     owner_name: Optional[str] = None

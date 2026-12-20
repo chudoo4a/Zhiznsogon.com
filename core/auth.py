@@ -30,7 +30,7 @@ _SECRET_FILE_NAME = ".jwt_secret"
 # Ephemeral fallback secret by default; set TRAVEL_JWT_SECRET in production.
 _EPHEMERAL_SECRET = secrets.token_urlsafe(48)
 
-# WARNING: remember=True issues tokens without exp (long-lived). Use only with caution.
+# Remember-me uses a longer TTL (refresh-token mechanism can replace this later).
 
 
 def _load_or_create_secret() -> str:
@@ -75,13 +75,16 @@ if os.getenv("TRAVEL_ENV", "").lower() in ("prod", "production"):
         )
 
 
-def _token_ttl() -> timedelta:
-    raw = os.getenv("TRAVEL_TOKEN_TTL_HOURS", str(DEFAULT_TOKEN_TTL_HOURS))
+def _token_ttl(*, remember: bool = False) -> timedelta:
+    if remember:
+        raw = os.getenv("TRAVEL_TOKEN_TTL_REMEMBER_HOURS", "720")  # 30 days
+    else:
+        raw = os.getenv("TRAVEL_TOKEN_TTL_HOURS", str(DEFAULT_TOKEN_TTL_HOURS))
     try:
         hours = float(raw)
     except ValueError:
-        hours = float(DEFAULT_TOKEN_TTL_HOURS)
-    return timedelta(hours=hours)
+        hours = 720.0 if remember else float(DEFAULT_TOKEN_TTL_HOURS)
+    return timedelta(hours=max(1.0, hours))
 
 
 def hash_password(password: str) -> str:
@@ -127,9 +130,9 @@ def create_access_token(
 ) -> str:
     """Create a signed JWT access token for the given user.
 
-    Regular tokens expire after ``TRAVEL_TOKEN_TTL_HOURS`` (24h by default).
-    Remembered tokens (``remember=True``) intentionally have no ``exp`` claim:
-    they remain valid until the client clears them on explicit logout.
+    Tokens always expire (P0 security fix). Regular tokens use
+    ``TRAVEL_TOKEN_TTL_HOURS`` (24h default). Remembered tokens use
+    ``TRAVEL_TOKEN_TTL_REMEMBER_HOURS`` (30 days default).
     """
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
@@ -137,12 +140,10 @@ def create_access_token(
         "username": username,
         "iat": now,
     }
-    if expires_delta is not None:
-        payload["exp"] = now + expires_delta
-    elif remember:
+    if remember:
         payload["remember"] = True
-    else:
-        payload["exp"] = now + _token_ttl()
+    ttl = expires_delta if expires_delta is not None else _token_ttl(remember=remember)
+    payload["exp"] = now + ttl
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 

@@ -159,3 +159,25 @@ def test_trip_update_wall_fields_still_work_after_entity_split(client, register_
     body = r.json()["trip"]
     assert body["wall_bg"] is None
     assert body["wall_x"] is None
+
+
+def test_wall_layout_batch_is_atomic_on_ownership_error(client, register_user):
+    _, h1 = register_user("wbat1")
+    _, h2 = register_user("wbat2")
+    t1 = _create_trip(client, h1, "T1")
+    t2 = _create_trip(client, h2, "T2")  # belongs to other user
+
+    # set initial position for t1
+    r = client.patch("/wall/layout", headers=h1, json={"items": [{"trip_id": t1, "wall_x": 10, "wall_y": 10}]})
+    assert r.status_code == 200
+
+    # batch contains owned + foreign trip => should fail and not change t1
+    r = client.patch("/wall/layout", headers=h1, json={"items": [
+        {"trip_id": t1, "wall_x": 999, "wall_y": 999},
+        {"trip_id": t2, "wall_x": 1, "wall_y": 1},
+    ]})
+    assert r.status_code == 403
+
+    trips = {t["id"]: t for t in client.get("/trips", headers=h1).json()["trips"]}
+    assert trips[t1]["wall_x"] == 10
+    assert trips[t1]["wall_y"] == 10

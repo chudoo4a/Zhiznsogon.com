@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Optional
 
+from sqlalchemy.orm import Session
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from pydantic import field_validator
@@ -36,33 +37,12 @@ from core.auth import (
 )
 from core.database import (
     UserModel,
-    TripModel,
-    clear_media_coordinates,
-    create_media as db_create_media,
-    create_trip as db_create_trip,
-    create_trip_chat_message,
-    create_trip_event,
     create_user,
-    create_general_chat_message,
-    get_media_by_id,
-    get_media_by_trip,
-    get_trip_by_id,
-    get_trips_by_user,
+    get_db,
     get_user_by_email,
     get_user_by_id,
     get_user_by_username,
     init_db,
-    list_trip_chat_messages,
-    list_trip_events,
-    list_general_chat_messages,
-    list_top_trips,
-    get_trip_rating_summary,
-    upsert_trip_rating,
-    remove_session,
-    get_session,
-    list_users_with_home_location,
-    update_media_coordinates,
-    update_trip as db_update_trip,
     update_user_profile,
 )
 from core.error_handling import (
@@ -150,14 +130,17 @@ async def lifespan(app: FastAPI):
     Not executed at import time, so importing ``api.main`` (e.g. in tests)
     never touches the production database file.
     """
-    init_db(
-        database_url=os.getenv("TRAVEL_DATABASE_URL", DEFAULT_DATABASE_URL),
-        reset=os.getenv("TRAVEL_DB_RESET", "").lower() in ("1", "true", "yes"),
-    )
-    try:
-        yield
-    finally:
-        remove_session()
+    auto_init = os.getenv("TRAVEL_AUTO_INIT_DB", "1").lower() in ("1", "true", "yes")
+    if auto_init:
+        init_db(
+            database_url=os.getenv("TRAVEL_DATABASE_URL", DEFAULT_DATABASE_URL),
+            reset=os.getenv("TRAVEL_DB_RESET", "").lower() in ("1", "true", "yes"),
+        )
+    else:
+        # Production mode: expect Alembic migrations applied.
+        from core.database import init_engine
+        init_engine(os.getenv("TRAVEL_DATABASE_URL", DEFAULT_DATABASE_URL))
+    yield
 
 
 app = FastAPI(
@@ -177,6 +160,7 @@ from api.routers.wall import router as wall_router
 from api.routers.map import router as map_router
 from api.routers.media import router as media_router
 from api.routers.trips import router as trips_router
+from api.routers.expenses import router as expenses_router
 app.include_router(ratings_router)
 app.include_router(chat_router)
 app.include_router(events_router)
@@ -184,6 +168,7 @@ app.include_router(wall_router)
 app.include_router(map_router)
 app.include_router(trips_router)
 app.include_router(media_router)
+app.include_router(expenses_router)
 
 
 # CORS for Vite dev server (and optional prod origins via env)
@@ -200,17 +185,6 @@ app.add_middleware(
 )
 
 
-@app.middleware("http")
-async def db_session_cleanup(request: Request, call_next):
-    """Close the scoped DB session after each request.
-
-    Read-only queries leave transactions open; without this cleanup the
-    connection pool gets exhausted (QueuePool limit reached).
-    """
-    try:
-        return await call_next(request)
-    finally:
-        remove_session()
 
 
 # ============ Error handlers ============
@@ -309,11 +283,10 @@ from api.trip_utils import trip_summary_dict as _trip_summary_dict, trip_detail_
 # ============ Health check ============
 
 @app.get("/health")
-async def health_check():
+def health_check(db: Session = Depends(get_db)):
     """Health check for deployment monitoring."""
     try:
-        session = get_session()
-        session.execute(text("SELECT 1"))
+        db.execute(text("SELECT 1"))
         db_status = "connected"
     except Exception:
         db_status = "disconnected"
@@ -334,8 +307,21 @@ async def health_check():
 
 # ============ AUTHENTICATION ROUTES ============
 
+def _set_auth_cookie(response: JSONResponse, token: str, remember: bool = False) -> None:
+    max_age = 60 * 60 * 24 * 30 if remember else 60 * 60 * 24
+    response.set_cookie(
+        "access_token",
+        token,
+        max_age=max_age,
+        httponly=True,
+        samesite="lax",
+        secure=os.getenv("TRAVEL_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+        path="/",
+    )
+
+
 @app.post("/auth/register", response_model=AuthResponse)
-async def register(payload: RegisterRequest) -> dict:
+def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     """Register a new user and return an access token."""
     try:
         user = create_user(
@@ -343,6 +329,7 @@ async def register(payload: RegisterRequest) -> dict:
             username=payload.username,
             password_hash=hash_password(payload.password),
             display_name=payload.display_name,
+            db=db,
         )
     except IntegrityError:
         raise TravelError(
@@ -352,21 +339,23 @@ async def register(payload: RegisterRequest) -> dict:
         )
 
     token = create_access_token(user_id=user.id, username=user.username)
-    return {
+    resp = JSONResponse(jsonable_encoder({
         "success": True,
         "user": _user_dict(user),
         "access_token": token,
         "token_type": "bearer",
-    }
+    }))
+    _set_auth_cookie(resp, token, remember=False)
+    return resp
 
 
 @app.post("/auth/login", response_model=AuthResponse)
-async def login(payload: LoginRequest) -> dict:
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Login with username or email + password and return an access token."""
     login_name = payload.username
-    user = get_user_by_username(login_name)
+    user = get_user_by_username(login_name, db=db)
     if user is None:
-        user = get_user_by_email(login_name.lower()) or get_user_by_email(login_name)
+        user = get_user_by_email(login_name.lower(), db=db) or get_user_by_email(login_name, db=db)
     if user is None or not verify_password(payload.password, user.password_hash):
         # Same generic error for unknown user and wrong password.
         raise UnauthorizedError("Неверный логин или пароль")
@@ -376,24 +365,34 @@ async def login(payload: LoginRequest) -> dict:
         username=user.username,
         remember=payload.remember_me,
     )
-    return {
+    resp = JSONResponse(jsonable_encoder({
         "success": True,
         "user": _user_dict(user),
         "access_token": token,
         "token_type": "bearer",
-    }
+    }))
+    _set_auth_cookie(resp, token, remember=bool(payload.remember_me))
+    return resp
+
+
+@app.post("/auth/logout")
+def logout():
+    resp = JSONResponse({"success": True})
+    resp.delete_cookie("access_token", path="/")
+    return resp
 
 
 @app.get("/auth/me", response_model=UserResponse)
-async def get_me(current_user: UserModel = Depends(get_current_user)) -> dict:
+def get_me(current_user: UserModel = Depends(get_current_user)) -> dict:
     """Return the authenticated user's profile."""
     return {"success": True, "user": _user_dict(current_user)}
 
 
 @app.patch("/auth/me", response_model=UserResponse)
-async def update_me(
+def update_me(
     payload: UserUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Update current user's profile (display_name, home coordinates)."""
     updated = update_user_profile(
@@ -401,6 +400,7 @@ async def update_me(
         display_name=payload.display_name if "display_name" in payload.model_fields_set else None,
         home_lat=payload.home_lat if "home_lat" in payload.model_fields_set else ...,
         home_lng=payload.home_lng if "home_lng" in payload.model_fields_set else ...,
+        db=db,
     )
     if updated is None:
         raise NotFoundError("User", current_user.id)
@@ -411,6 +411,7 @@ async def update_me(
 async def upload_avatar(
     file: UploadFile = File(...),
     current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Upload and set current user's avatar (image only)."""
     filename = file.filename or ""
@@ -429,7 +430,7 @@ async def upload_avatar(
     validate_image_magic_bytes(content)
     old_path = current_user.avatar_path
     stored_path = save_upload(content, filename)
-    updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path)
+    updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path, db=db)
     if old_path and old_path != stored_path:
         try:
             delete_stored_file(old_path)
@@ -441,7 +442,7 @@ async def upload_avatar(
 
 
 @app.get("/auth/me/avatar")
-async def get_my_avatar(
+def get_my_avatar(
     current_user: UserModel = Depends(get_current_user),
 ):
     """Return current user's avatar image."""
@@ -455,24 +456,30 @@ async def get_my_avatar(
 
 
 @app.get("/auth/avatar")
-async def get_avatar_by_uid(
+def get_avatar_by_uid(
+    request: Request,
     uid: str = Query(...),
-    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
 ):
     """Return avatar by user id (requires auth; only own avatar allowed)."""
-    if token:
-        try:
-            payload = decode_access_token(token)
-            requester = get_user_by_id(payload["sub"])
-        except Exception:
-            raise UnauthorizedError("Требуется авторизация")
-    else:
+    auth = request.headers.get("authorization") or request.headers.get("Authorization")
+    raw = None
+    if auth and auth.lower().startswith("bearer "):
+        raw = auth.split(" ", 1)[1].strip()
+    if not raw:
+        raw = request.cookies.get("access_token")
+    if not raw:
         raise UnauthorizedError("Требуется авторизация")
+    try:
+        payload = decode_access_token(raw)
+        requester = get_user_by_id(payload["sub"], db=db)
+    except Exception:
+        requester = None
     if requester is None:
         raise UnauthorizedError("Требуется авторизация")
     if requester.id != uid:
         raise ForbiddenError("Нет доступа к этому аватару")
-    user = get_user_by_id(uid)
+    user = get_user_by_id(uid, db=db)
     if user is None or not user.avatar_path:
         raise NotFoundError("Avatar", uid)
     path = resolve_stored_path(user.avatar_path)
@@ -536,7 +543,7 @@ async def parse_route_file(
 # ============ MEDIA ROUTES ============
 
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], include_in_schema=False)
-async def catch_all_route(path: str, request: Request):
+def catch_all_route(path: str, request: Request):
     """Handle unmatched routes with standardized error format."""
     method = request.method
     return JSONResponse(

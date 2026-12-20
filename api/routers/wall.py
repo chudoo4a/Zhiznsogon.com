@@ -2,10 +2,11 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import Field
+from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import StrictModel
-from core.database import UserModel, get_media_by_id
+from core.database import UserModel, get_db, get_media_by_id
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 from core.services.wall import ALLOWED_WALL_BGS, batch_update_layout, update_wall_item
 
@@ -41,18 +42,18 @@ class WallItemUpdateRequest(StrictModel):
 
 
 @router.patch("/wall/layout")
-async def patch_wall_layout(payload: WallLayoutBatchRequest, current_user: UserModel = Depends(get_current_user)) -> dict:
-    batch_update_layout(user_id=current_user.id, items=[i.model_dump(exclude_none=True) for i in payload.items])
+def patch_wall_layout(payload: WallLayoutBatchRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    batch_update_layout(user_id=current_user.id, items=[i.model_dump(exclude_none=True) for i in payload.items], db=db)
     return {"success": True, "updated": len(payload.items)}
 
 
 @router.put("/wall/items/{trip_id}")
-async def put_wall_item(trip_id: str, payload: WallItemUpdateRequest, current_user: UserModel = Depends(get_current_user)) -> dict:
+def put_wall_item(trip_id: str, payload: WallItemUpdateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     fields = {}
     if payload.clear_cover:
         fields["cover_media_id"] = None
     elif payload.cover_media_id is not None:
-        media = get_media_by_id(payload.cover_media_id)
+        media = get_media_by_id(payload.cover_media_id, db=db)
         if media is None:
             raise NotFoundError("Media", payload.cover_media_id)
         if media.user_id != current_user.id:
@@ -82,7 +83,7 @@ async def put_wall_item(trip_id: str, payload: WallItemUpdateRequest, current_us
             if v is not None:
                 fields[k] = v
 
-    item = update_wall_item(trip_id=trip_id, user_id=current_user.id, **fields)
+    item = update_wall_item(trip_id=trip_id, user_id=current_user.id, db=db, **fields)
     return {"success": True, "item": {
         "trip_id": trip_id,
         "cover_media_id": item.cover_media_id if item else None,

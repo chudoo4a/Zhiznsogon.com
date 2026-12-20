@@ -5,6 +5,25 @@ cd "$(dirname "$0")/.."
 
 LOG_FILE="${TRAVEL_BACKEND_LOG:-/tmp/backend_v2.log}"
 
+# Load .env if present
+if [[ -f ".env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
+# Dev convenience: persist a local random secret (not committed) if none provided.
+if [[ -z "${TRAVEL_JWT_SECRET:-}" ]]; then
+  SECRET_FILE=".local_dev_secret"
+  if [[ ! -f "$SECRET_FILE" ]]; then
+    python3 -c 'import secrets; print(secrets.token_urlsafe(48))' > "$SECRET_FILE"
+    chmod 600 "$SECRET_FILE" 2>/dev/null || true
+    echo "Generated local dev TRAVEL_JWT_SECRET in $SECRET_FILE"
+  fi
+  export TRAVEL_JWT_SECRET="$(cat "$SECRET_FILE")"
+fi
+
 echo "Stopping existing uvicorn (api.main:app) if running..."
 # Try graceful stop first
 pkill -f "uvicorn .*api\.main:app" 2>/dev/null || true

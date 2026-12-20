@@ -1,13 +1,13 @@
 from typing import Any, Optional
 
-from core.database import get_trip_by_id, get_trip_wall_item, get_trip_wall_items, upsert_trip_wall_item
+from core.database import get_trip_by_id, get_trip_wall_item, get_trip_wall_items, upsert_trip_wall_item, upsert_trip_wall_items_batch
 from core.error_handling import ForbiddenError, NotFoundError, ValidationError
 
 ALLOWED_WALL_BGS = {"page", "paper", "sand", "sea", "forest", "sunset", "photo-map", "photo-sea"}
 
 
-def _ensure_owned_trip(trip_id: str, user_id: str):
-    trip = get_trip_by_id(trip_id)
+def _ensure_owned_trip(trip_id: str, user_id: str, db=None):
+    trip = get_trip_by_id(trip_id, db=db)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
     if trip.user_id != user_id:
@@ -15,16 +15,16 @@ def _ensure_owned_trip(trip_id: str, user_id: str):
     return trip
 
 
-def get_wall_item(trip_id: str):
-    return get_trip_wall_item(trip_id)
+def get_wall_item(trip_id: str, db=None):
+    return get_trip_wall_item(trip_id, db=db)
 
 
-def get_wall_items(trip_ids: list[str]):
-    return get_trip_wall_items(trip_ids)
+def get_wall_items(trip_ids: list[str], db=None):
+    return get_trip_wall_items(trip_ids, db=db)
 
 
-def update_wall_item(*, trip_id: str, user_id: str, **fields: Any):
-    _ensure_owned_trip(trip_id, user_id)
+def update_wall_item(*, trip_id: str, user_id: str, db=None, **fields: Any):
+    _ensure_owned_trip(trip_id, user_id, db=db)
     clean: dict[str, Any] = {}
     for k, v in fields.items():
         if v is ...:
@@ -33,22 +33,30 @@ def update_wall_item(*, trip_id: str, user_id: str, **fields: Any):
     if "wall_bg" in clean and clean["wall_bg"] is not None and clean["wall_bg"] not in ALLOWED_WALL_BGS:
         raise ValidationError("Недопустимый фон карточки", field="wall_bg")
     if not clean:
-        return get_trip_wall_item(trip_id)
-    return upsert_trip_wall_item(trip_id, **clean)
+        return get_trip_wall_item(trip_id, db=db)
+    return upsert_trip_wall_item(trip_id, db=db, **clean)
 
 
-def batch_update_layout(*, user_id: str, items: list[dict[str, Any]]):
-    updated = []
+def batch_update_layout(*, user_id: str, items: list[dict[str, Any]], db=None):
+    # Validate all first (no writes before validation passes)
+    prepared: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for item in items:
         trip_id = str(item.get("trip_id") or "")
         if not trip_id:
             raise ValidationError("trip_id обязателен", field="trip_id")
-        _ensure_owned_trip(trip_id, user_id)
-        fields = {}
+        if trip_id in seen:
+            # keep last occurrence for same trip
+            prepared = [p for p in prepared if p["trip_id"] != trip_id]
+        seen.add(trip_id)
+        _ensure_owned_trip(trip_id, user_id, db=db)
+        fields: dict[str, Any] = {"trip_id": trip_id}
         for key in ("wall_x", "wall_y", "wall_w", "wall_h", "wall_order"):
             if key in item:
                 fields[key] = item[key]
-        if not fields:
+        if len(fields) == 1:
             continue
-        updated.append(upsert_trip_wall_item(trip_id, **fields))
-    return updated
+        prepared.append(fields)
+    if not prepared:
+        return []
+    return upsert_trip_wall_items_batch(prepared, db=db)

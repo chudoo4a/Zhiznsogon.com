@@ -19,6 +19,8 @@ def trip_summary_dict(trip, wall=None) -> dict:
         "wall_x": getattr(src, "wall_x", None),
         "wall_y": getattr(src, "wall_y", None),
         "wall_bg": getattr(src, "wall_bg", None),
+        "route_distance_km": getattr(trip, "route_distance_km", None),
+        "visibility": getattr(trip, "visibility", "private"),
         "created_at": trip.created_at,
     }
 
@@ -26,6 +28,7 @@ def trip_summary_dict(trip, wall=None) -> dict:
 def trip_detail_dict(trip, wall=None) -> dict:
     data = trip_summary_dict(trip, wall=wall)
     data["route_json"] = trip.route_json
+    data["original_route_json"] = getattr(trip, "original_route_json", None)
     data["updated_at"] = trip.updated_at
     return data
 
@@ -47,17 +50,26 @@ def media_dict(media) -> dict:
     }
 
 
-def require_trip_exists(trip_id: str) -> object:
-    """Validate that the trip exists (read access)."""
-    trip = get_trip_by_id(trip_id)
+def require_trip_exists(trip_id: str, db=None) -> object:
+    """Validate that the trip exists."""
+    trip = get_trip_by_id(trip_id, db=db)
     if trip is None:
         raise NotFoundError("Trip", trip_id)
     return trip
 
 
-def require_owned_trip(trip_id: str, user: UserModel):
+def require_trip_read_access(trip_id: str, user, db=None):
+    """Read access: owner or public trip (authenticated required at router)."""
+    trip = require_trip_exists(trip_id, db=db)
+    visibility = getattr(trip, "visibility", "private") or "private"
+    if trip.user_id != user.id and visibility != "public":
+        raise ForbiddenError("У вас нет доступа к этому путешествию")
+    return trip
+
+
+def require_owned_trip(trip_id: str, user: UserModel, db=None):
     """Validate that the trip exists and belongs to the current user."""
-    trip = require_trip_exists(trip_id)
+    trip = require_trip_exists(trip_id, db=db)
     if trip.user_id != user.id:
         raise ForbiddenError("У вас нет доступа к этому путешествию")
     return trip
