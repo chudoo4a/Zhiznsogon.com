@@ -21,6 +21,7 @@ from core.database import (
 )
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 from core.policy import require_trip_edit, require_trip_view
+from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_trips_for_user
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ def create_trip(
     db: Session = Depends(get_db_tx),
 ) -> dict:
     """Create a new trip owned by the authenticated user."""
-    from core.services.trips_service import create_trip_with_event
+    from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_trips_for_user, enrich_trip_detail, list_trips_for_user
 
     route_points = [
         point.model_dump(mode="json", exclude_none=True)
@@ -66,7 +67,7 @@ def create_trip(
         route_points=route_points,
         route_format=payload.route_format,
     )
-    return {"success": True, "trip": _enrich_trip_detail(trip, current_user, wall=wall, db=db)}
+    return {"success": True, "trip": enrich_trip_detail(db=db, trip=trip, current_user=current_user, wall=wall)}
 
 
 @router.get("/trips", response_model=TripListResponse)
@@ -96,7 +97,7 @@ def get_trip(
     """Get a specific trip (owner or public)."""
     trip = require_trip_read_access(trip_id, current_user, db=db)
     wall = get_trip_wall_item(trip_id, db=db)
-    return {"success": True, "trip": _enrich_trip_detail(trip, current_user, wall=wall, db=db)}
+    return {"success": True, "trip": enrich_trip_detail(db=db, trip=trip, current_user=current_user, wall=wall)}
 
 
 @router.put("/trips/{trip_id}", response_model=TripResponse)
@@ -164,5 +165,5 @@ def update_trip_endpoint(
     except Exception:
         logger.warning("Failed to create trip_updated event for trip %s", trip_id, exc_info=True)
     wall = get_trip_wall_item(trip_id, db=db)
-    return {"success": True, "trip": _enrich_trip_detail(updated, current_user, wall=wall, db=db)}
+    return {"success": True, "trip": enrich_trip_detail(db=db, trip=updated, current_user=current_user, wall=wall)}
 

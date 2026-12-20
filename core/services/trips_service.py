@@ -82,3 +82,24 @@ def update_trip_with_event(*, db, current_user, trip_id: str, payload) -> tuple[
         logger.warning("Failed to create trip event for trip_id=%s", trip_id, exc_info=True)
     wall = get_trip_wall_item(trip_id, db=db)
     return updated, wall
+
+from api.trip_utils import trip_detail_dict, trip_summary_dict
+from core.database import get_trip_wall_items, get_trips_by_user, get_user_by_id
+
+
+def enrich_trip_detail(*, db, trip, current_user, wall=None) -> dict:
+    data = trip_detail_dict(trip, wall=wall)
+    is_owner = trip.user_id == current_user.id
+    data["is_owner"] = is_owner
+    owner = get_user_by_id(trip.user_id, db=db)
+    data["owner_name"] = (owner.display_name or owner.username) if owner else None
+    if not is_owner:
+        data["original_route_json"] = None
+    data["route_distance_km"] = getattr(trip, "route_distance_km", None)
+    return data
+
+
+def list_trips_for_user(*, db, user_id: str, limit: int, offset: int) -> list[dict]:
+    trips = get_trips_by_user(user_id, limit=limit, offset=offset, db=db)
+    wall_map = get_trip_wall_items([t.id for t in trips], db=db)
+    return [trip_summary_dict(t, wall=wall_map.get(t.id)) for t in trips]

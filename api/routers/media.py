@@ -344,24 +344,11 @@ def delete_media(
     db: Session = Depends(get_db_tx),
 ):
     """Переместить файл медиа в корзину (uploads/trash) и удалить запись БД."""
+    from core.services.media_service import delete_media_item
     logger.info("ACTION media.delete user_id=%s media_id=%s", current_user.id, media_id)
-    media = get_media_by_id(media_id, db=db)
-    require_media_edit(current_user.id, media, media_id)
-    try:
-        clear_cover_media_references(media_id, db=db)
-    except Exception:
-        logger.warning("Failed to clear cover references for media %s", media_id, exc_info=True)
-    file_path = media.file_path
-    try:
-        db.delete(media)
-        db.flush()
-    except IntegrityError as exc:
-        logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user.id, media_id, exc)
-        raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)
-    # Move file only after DB commit succeeds.
-    run_after_commit(db, _cleanup_deleted_media_file, file_path)
-    logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, media_id)
-    return {"success": True, "deleted_id": media_id}
+    deleted_id = delete_media_item(db=db, current_user_id=current_user.id, media_id=media_id)
+    logger.info("RESULT media.delete ok user_id=%s media_id=%s", current_user.id, deleted_id)
+    return {"success": True, "deleted_id": deleted_id}
 
 def get_error_response(error: TravelError) -> dict:
     """Convert TravelError to standardized API response."""
