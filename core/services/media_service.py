@@ -8,7 +8,6 @@ from datetime import datetime
 from fastapi.responses import FileResponse, Response
 
 from api.trip_utils import require_owned_trip, require_trip_read_access
-from core.auth import decode_access_token, password_fingerprint
 from core.database import (
     clear_cover_media_references,
     clear_media_coordinates,
@@ -17,7 +16,6 @@ from core.database import (
     get_media_by_id,
     get_media_by_trip,
     get_trip_by_id,
-    get_user_by_id,
     update_media_coordinates,
 )
 from core.db.session import run_after_commit
@@ -39,26 +37,8 @@ logger = logging.getLogger("travel_website.api")
 
 
 def resolve_media_user(*, request, db):
-    # Auth via Authorization header or HttpOnly cookie (no JWT in URL).
-    auth = request.headers.get("authorization") or request.headers.get("Authorization")
-    raw = None
-    if auth and auth.lower().startswith("bearer "):
-        raw = auth.split(" ", 1)[1].strip()
-    if not raw:
-        raw = request.cookies.get("access_token")
-    if not raw:
-        raise UnauthorizedError("Требуется авторизация")
-    try:
-        payload = decode_access_token(raw)
-        user = get_user_by_id(payload["sub"], db=db)
-        token_ph = payload.get("ph")
-        if user is not None and (not token_ph or token_ph != password_fingerprint(user.password_hash)):
-            user = None
-    except Exception:
-        user = None
-    if user is None:
-        raise UnauthorizedError("Требуется авторизация")
-    return user
+    from core.services.auth_service import resolve_user_from_request
+    return resolve_user_from_request(request, db)
 
 
 def _cleanup_deleted_media_file(file_path: str | None) -> None:

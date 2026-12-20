@@ -332,64 +332,45 @@ def health_check(db: Session = Depends(get_db)):
 
 # ============ AUTHENTICATION ROUTES ============
 
-def _set_auth_cookie(response: JSONResponse, token: str, remember: bool = False) -> None:
-    max_age = 60 * 60 * 24 * 30 if remember else 60 * 60 * 24
-    response.set_cookie(
-        "access_token",
-        token,
-        max_age=max_age,
-        httponly=True,
-        samesite="lax",
-        secure=os.getenv("TRAVEL_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
-        path="/",
-    )
+from core.services.auth_service import (
+    authenticate_user,
+    get_avatar_file_response,
+    register_user as svc_register_user,
+    resolve_user_from_request,
+    set_auth_cookie,
+    update_profile as svc_update_profile,
+    upload_avatar_for_user,
+)
 
 
 @app.post("/auth/register", response_model=AuthResponse)
 def register(payload: RegisterRequest, db: Session = Depends(get_db_tx)):
     """Register a new user and return an access token."""
-    try:
-        user = create_user(
-            email=payload.email.lower(),
-            username=payload.username,
-            password_hash=hash_password(payload.password),
-            display_name=payload.display_name,
-            db=db,
-        )
-    except IntegrityError:
-        raise TravelError(
-            code=ErrorCodes.DUPLICATE_RESOURCE,
-            message="Пользователь с таким email или именем уже существует",
-            status=409,
-        )
-
-    token = create_access_token(user_id=user.id, username=user.username, password_hash=user.password_hash)
+    user, token = svc_register_user(
+        db=db,
+        email=payload.email,
+        username=payload.username,
+        password=payload.password,
+        display_name=payload.display_name,
+    )
     resp = JSONResponse(jsonable_encoder({
         "success": True,
         "user": _user_dict(user),
         "access_token": token,
         "token_type": "bearer",
     }))
-    _set_auth_cookie(resp, token, remember=False)
+    set_auth_cookie(resp, token, remember=False)
     return resp
 
 
 @app.post("/auth/login", response_model=AuthResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db_tx)):
     """Login with username or email + password and return an access token."""
-    login_name = payload.username
-    user = get_user_by_username(login_name, db=db)
-    if user is None:
-        user = get_user_by_email(login_name.lower(), db=db) or get_user_by_email(login_name, db=db)
-    if user is None or not verify_password(payload.password, user.password_hash):
-        # Same generic error for unknown user and wrong password.
-        raise UnauthorizedError("Неверный логин или пароль")
-
-    token = create_access_token(
-        user_id=user.id,
-        username=user.username,
-        remember=payload.remember_me,
-        password_hash=user.password_hash,
+    user, token = authenticate_user(
+        db=db,
+        login_name=payload.username,
+        password=payload.password,
+        remember_me=bool(payload.remember_me),
     )
     resp = JSONResponse(jsonable_encoder({
         "success": True,
@@ -397,7 +378,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db_tx)):
         "access_token": token,
         "token_type": "bearer",
     }))
-    _set_auth_cookie(resp, token, remember=bool(payload.remember_me))
+    set_auth_cookie(resp, token, remember=bool(payload.remember_me))
     return resp
 
 
@@ -421,15 +402,13 @@ def update_me(
     db: Session = Depends(get_db_tx),
 ) -> dict:
     """Update current user's profile (display_name, home coordinates)."""
-    updated = update_user_profile(
+    updated = svc_update_profile(
+        db=db,
         user_id=current_user.id,
         display_name=payload.display_name if "display_name" in payload.model_fields_set else None,
         home_lat=payload.home_lat if "home_lat" in payload.model_fields_set else ...,
         home_lng=payload.home_lng if "home_lng" in payload.model_fields_set else ...,
-        db=db,
     )
-    if updated is None:
-        raise NotFoundError("User", current_user.id)
     return {"success": True, "user": _user_dict(updated)}
 
 
@@ -440,87 +419,41 @@ async def upload_avatar(
     db: Session = Depends(get_db_tx),
 ) -> dict:
     """Upload and set current user's avatar (image only)."""
-    filename = file.filename or ""
-    media_type = infer_media_type(filename, file.content_type)
-    if media_type != "photo":
-        raise TravelError(code=ErrorCodes.FORMAT_UNSUPPORTED, message="Аватар должен быть изображением", status=400)
     limit = get_max_upload_bytes()
     try:
         content = await file.read(limit + 1)
     finally:
         await file.close()
-    if not content:
-        raise TravelError(code=ErrorCodes.UPLOAD_FAILED, message="Пустой файл", status=400)
-    if len(content) > limit:
-        raise TravelError(code=ErrorCodes.UPLOAD_FAILED, message="Файл слишком большой", status=413)
-    validate_image_magic_bytes(content)
-    old_path = current_user.avatar_path
-    stored_path = default_storage.save(content, filename)
-    try:
-        updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path, db=db)
-    except Exception:
-        default_storage.delete(stored_path)
-        raise
-    if updated is None:
-        default_storage.delete(stored_path)
-        raise NotFoundError("User", current_user.id)
-    # Delete old avatar only after DB commit succeeds.
-    if old_path and old_path != stored_path:
-        def _cleanup_old_avatar(path: str) -> None:
-            try:
-                default_storage.delete(path)
-            except Exception as e:
-                logger.warning("Failed to delete old avatar path=%s err=%s", path, e)
-        run_after_commit(db, _cleanup_old_avatar, old_path)
+    updated = upload_avatar_for_user(
+        db=db,
+        user=current_user,
+        content=content,
+        filename=file.filename or "",
+        content_type=file.content_type,
+    )
     return {"success": True, "user": _user_dict(updated)}
 
 
 @app.get("/auth/me/avatar")
-def get_my_avatar(
-    current_user: UserModel = Depends(get_current_user),
-):
+def get_my_avatar(current_user: UserModel = Depends(get_current_user)):
     """Return current user's avatar image."""
-    if not current_user.avatar_path:
-        raise NotFoundError("Avatar", current_user.id)
-    path = default_storage.resolve(current_user.avatar_path)
-    if path is None or not path.is_file():
-        raise NotFoundError("AvatarFile", current_user.id)
-    media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=60"})
+    return get_avatar_file_response(path_value=current_user.avatar_path, owner_id=current_user.id)
 
 
 @app.get("/auth/avatar")
 def get_avatar_by_uid(
     request: Request,
     uid: str = Query(...),
-    db: Session = Depends(get_db_tx),
+    db: Session = Depends(get_db),
 ):
     """Return avatar by user id (requires auth; only own avatar allowed)."""
-    auth = request.headers.get("authorization") or request.headers.get("Authorization")
-    raw = None
-    if auth and auth.lower().startswith("bearer "):
-        raw = auth.split(" ", 1)[1].strip()
-    if not raw:
-        raw = request.cookies.get("access_token")
-    if not raw:
-        raise UnauthorizedError("Требуется авторизация")
-    try:
-        payload = decode_access_token(raw)
-        requester = get_user_by_id(payload["sub"], db=db)
-    except Exception:
-        requester = None
-    if requester is None:
-        raise UnauthorizedError("Требуется авторизация")
+    requester = resolve_user_from_request(request, db)
     if requester.id != uid:
         raise ForbiddenError("Нет доступа к этому аватару")
     user = get_user_by_id(uid, db=db)
-    if user is None or not user.avatar_path:
+    if user is None:
         raise NotFoundError("Avatar", uid)
-    path = default_storage.resolve(user.avatar_path)
-    if path is None or not path.is_file():
-        raise NotFoundError("AvatarFile", uid)
-    media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=60"})
+    return get_avatar_file_response(path_value=user.avatar_path, owner_id=uid)
 
 
 # ============ TRIP ROUTES ============
