@@ -181,3 +181,22 @@ def test_wall_layout_batch_is_atomic_on_ownership_error(client, register_user):
     trips = {t["id"]: t for t in client.get("/trips", headers=h1).json()["trips"]}
     assert trips[t1]["wall_x"] == 10
     assert trips[t1]["wall_y"] == 10
+
+
+def test_wall_layout_batch_conflict_on_stale_expected_updated_at(client, register_user):
+    _, headers = register_user("wallconf")
+    trip_id = _create_trip(client, headers, "Trip C")
+    # capture old updated_at
+    trip = client.get(f"/trips/{trip_id}", headers=headers).json()["trip"]
+    old_ts = trip.get("updated_at")
+    # mutate trip so updated_at moves forward
+    r = client.put(f"/trips/{trip_id}", headers=headers, json={"description": "changed"})
+    assert r.status_code == 200
+    # stale expected_updated_at should conflict
+    r = client.patch("/wall/layout", headers=headers, json={
+        "items": [{"trip_id": trip_id, "wall_x": 111, "wall_y": 222}],
+        "expected_updated_at": old_ts,
+    })
+    assert r.status_code == 409
+    body = r.json()
+    assert body["error"]["code"] == "ERR_CONFLICT"
