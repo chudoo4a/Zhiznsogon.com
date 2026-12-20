@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Optional
 
 from core.db.models import MediaModel, TripModel, TripWallItemModel, _utcnow
-from core.db.session import SessionLocal, _commit, _managed_session
+from core.db.session import SessionLocal, _managed_session
 from core.error_handling import ForbiddenError, NotFoundError, ValidationError
 
 
@@ -46,7 +46,7 @@ def create_media(
             created_at=_utcnow(), updated_at=_utcnow(),
         )
         session.add(media)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(media)
         return media
@@ -82,7 +82,7 @@ def update_media_coordinates(media_id: str, lat: Optional[float] = None, lng: Op
         media.metadata_json = json.dumps(meta)
         media.updated_at = _utcnow()
         session.add(media)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(media)
         return media
@@ -108,7 +108,7 @@ def clear_media_coordinates(media_id: str, db=None) -> Optional[MediaModel]:
         media.metadata_json = json.dumps(meta)
         media.updated_at = _utcnow()
         session.add(media)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(media)
         return media
@@ -131,4 +131,4 @@ def clear_cover_media_references(media_id: str, db=None) -> None:
     with _managed_session(db) as session:
         session.query(TripModel).filter(TripModel.cover_media_id == media_id).update({TripModel.cover_media_id: None})
         session.query(TripWallItemModel).filter(TripWallItemModel.cover_media_id == media_id).update({TripWallItemModel.cover_media_id: None})
-        _commit(db, session)
+        session.flush()

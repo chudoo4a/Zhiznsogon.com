@@ -609,9 +609,9 @@ def test_delete_media_clears_cover_reference(client, register_user, upload_dir):
     assert r.status_code == 200
     media_id = r.json()["media"]["id"]
     # set cover
-    r2 = client.put(f"/trips/{trip_id}", headers=headers, json={"cover_media_id": media_id})
+    r2 = client.put(f"/wall/items/{trip_id}", headers=headers, json={"cover_media_id": media_id})
     assert r2.status_code == 200
-    assert r2.json()["trip"]["cover_media_id"] == media_id
+    assert r2.json()["item"]["cover_media_id"] == media_id
     # delete media
     r3 = client.delete(f"/media/{media_id}", headers=headers)
     assert r3.status_code == 200

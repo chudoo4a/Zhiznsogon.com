@@ -397,7 +397,6 @@ from core.db.session import (  # noqa: E402
     get_session,
     remove_session,
     _managed_session,
-    _commit,
     set_session_factory,
 )
 
@@ -538,7 +537,7 @@ def update_user_profile(
             return user
         user.updated_at = _utcnow()
         session.add(user)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(user)
         return user
@@ -577,7 +576,7 @@ def create_trip(
             orig = route_json or None
         trip = TripModel(id=str(uuid.uuid4()), user_id=user_id, name=name, description=description, route_json=route_json, original_route_json=orig, route_format=route_format, route_distance_km=route_distance_km, created_at=_utcnow(), updated_at=_utcnow())
         session.add(trip)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(trip)
         return trip
@@ -646,7 +645,7 @@ def upsert_trip_wall_items_batch(items: list[dict[str, Any]], db: Session | None
                 trip_id = str(item["trip_id"])
                 fields = {k: v for k, v in item.items() if k != "trip_id"}
                 result.append(upsert_trip_wall_item(trip_id, commit=False, db=session, **fields))
-            _commit(db, session)
+            session.flush()
             if db is None:
                 for r in result:
                     session.refresh(r)
@@ -709,7 +708,7 @@ def update_trip(
             setattr(trip, k, v)
         trip.updated_at = _utcnow()
         session.add(trip)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(trip)
         return trip
@@ -731,7 +730,7 @@ def create_trip_chat_message(trip_id: str, user_id: str, text: str, db: Session 
     with _managed_session(db) as session:
         msg = TripChatMessageModel(id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id, text=text.strip()[:5000], created_at=_utcnow())
         session.add(msg)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(msg)
         return msg
@@ -763,7 +762,7 @@ def create_trip_event(trip_id: str, user_id: str, event_type: str, trip_name: st
         return ev
     with _managed_session(None) as session:
         session.add(ev)
-        _commit(None, session)
+        session.flush()
         session.refresh(ev)
         return ev
 
@@ -788,7 +787,7 @@ def create_general_chat_message(user_id: str, text: str, db: Session | None = No
     with _managed_session(db) as session:
         msg = GeneralChatMessageModel(id=str(uuid.uuid4()), user_id=user_id, text=text.strip()[:5000], created_at=_utcnow())
         session.add(msg)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(msg)
         return msg

@@ -6,7 +6,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from core.db.models import TripModel, TripRatingModel, _utcnow
-from core.db.session import _commit, _managed_session
+from core.db.session import _managed_session
 from core.error_handling import ValidationError
 
 
@@ -20,7 +20,7 @@ def upsert_trip_rating(trip_id: str, user_id: str, rating: float, db=None) -> Tr
         if existing:
             try:
                 existing.rating = rating
-                _commit(db, session)
+                session.flush()
                 if db is None:
                     session.refresh(existing)
                 return existing
@@ -31,7 +31,7 @@ def upsert_trip_rating(trip_id: str, user_id: str, rating: float, db=None) -> Tr
         obj = TripRatingModel(id=str(uuid.uuid4()), trip_id=trip_id, user_id=user_id, rating=rating, created_at=_utcnow())
         try:
             session.add(obj)
-            _commit(db, session)
+            session.flush()
             if db is None:
                 session.refresh(obj)
             return obj
@@ -44,7 +44,7 @@ def upsert_trip_rating(trip_id: str, user_id: str, rating: float, db=None) -> Tr
             if existing is None:
                 raise
             existing.rating = rating
-            _commit(db, session)
+            session.flush()
             if db is None:
                 session.refresh(existing)
             return existing

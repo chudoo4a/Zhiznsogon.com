@@ -8,7 +8,7 @@ from core.db.models import (
     TripExpenseShareModel,
     _utcnow,
 )
-from core.db.session import SessionLocal, _commit, _managed_session
+from core.db.session import SessionLocal, _managed_session
 from core.error_handling import NotFoundError, ValidationError
 
 
@@ -32,7 +32,7 @@ def add_trip_expense_participant(trip_id: str, name: str, user_id: str | None = 
             raise ValidationError("Участник с таким именем уже есть", field="name")
         p = TripExpenseParticipantModel(id=str(uuid.uuid4()), trip_id=trip_id, name=name, user_id=user_id, created_at=_utcnow())
         session.add(p)
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(p)
         else:
@@ -51,7 +51,7 @@ def delete_trip_expense_participant(trip_id: str, participant_id: str, db=None) 
         if used:
             raise ValidationError("Нельзя удалить участника: он используется в расходах", field="participant_id")
         session.delete(p)
-        _commit(db, session)
+        session.flush()
 
 
 def list_trip_expenses(trip_id: str, db=None) -> list[dict]:
@@ -110,7 +110,7 @@ def create_trip_expense(*, trip_id: str, title: str, amount: float, currency: st
         session.flush()
         for pid, sa in zip(clean_ids, shares):
             session.add(TripExpenseShareModel(id=str(uuid.uuid4()), expense_id=expense.id, participant_id=pid, share_amount=float(sa)))
-        _commit(db, session)
+        session.flush()
         return {
             "id": expense.id, "trip_id": trip_id, "title": title, "amount": float(amount), "currency": currency,
             "paid_by_participant_id": paid_by_participant_id, "created_by": created_by, "created_at": expense.created_at,
@@ -156,7 +156,7 @@ def update_trip_expense(*, trip_id: str, expense_id: str, title: str, amount: fl
         session.query(TripExpenseShareModel).filter_by(expense_id=expense_id).delete()
         for pid, sa in zip(clean_ids, shares):
             session.add(TripExpenseShareModel(id=str(uuid.uuid4()), expense_id=expense_id, participant_id=pid, share_amount=float(sa)))
-        _commit(db, session)
+        session.flush()
         if db is None:
             session.refresh(e)
         return {
@@ -173,4 +173,4 @@ def delete_trip_expense(trip_id: str, expense_id: str, db=None) -> None:
             raise NotFoundError("Expense", expense_id)
         session.query(TripExpenseShareModel).filter_by(expense_id=expense_id).delete()
         session.delete(e)
-        _commit(db, session)
+        session.flush()

@@ -7,25 +7,25 @@ def _create_trip(client, headers, name="Trip") -> str:
     return r.json()["trip"]["id"]
 
 
-def test_wall_fields_roundtrip_via_trip_endpoints(client, register_user):
+def test_wall_fields_roundtrip_via_wall_endpoints(client, register_user):
     _, headers = register_user("wallu1")
     trip_id = _create_trip(client, headers)
 
-    r = client.put(f"/trips/{trip_id}", headers=headers, json={
+    r = client.put(f"/wall/items/{trip_id}", headers=headers, json={
         "wall_x": 10, "wall_y": 20, "wall_w": 300, "wall_h": 240,
         "wall_bg": "sea", "wall_opacity": 0.8, "wall_order": 3,
     })
     assert r.status_code == 200, r.text
-    trip = r.json()["trip"]
-    assert trip["wall_x"] == 10
-    assert trip["wall_y"] == 20
-    assert trip["wall_w"] == 300
-    assert trip["wall_h"] == 240
-    assert trip["wall_bg"] == "sea"
-    assert trip["wall_opacity"] == 0.8
-    assert trip["wall_order"] == 3
+    item = r.json()["item"]
+    assert item["wall_x"] == 10
+    assert item["wall_y"] == 20
+    assert item["wall_w"] == 300
+    assert item["wall_h"] == 240
+    assert item["wall_bg"] == "sea"
+    assert item["wall_opacity"] == 0.8
+    assert item["wall_order"] == 3
 
-    # list should also return wall fields (from wall entity)
+    # trip list should still return wall fields (from wall entity)
     r = client.get("/trips", headers=headers)
     assert r.status_code == 200
     listed = [t for t in r.json()["trips"] if t["id"] == trip_id][0]
@@ -148,15 +148,15 @@ def test_wall_layout_batch_rejects_nonexistent_trip(client, register_user):
     assert r.status_code == 404
 
 
-def test_trip_update_wall_fields_still_work_after_entity_split(client, register_user):
+def test_wall_item_updates_still_work_after_entity_split(client, register_user):
     _, headers = register_user("wallsplit")
     trip_id = _create_trip(client, headers)
-    r = client.put(f"/trips/{trip_id}", headers=headers, json={"wall_x": 33, "wall_y": 44, "wall_bg": "sunset"})
+    r = client.put(f"/wall/items/{trip_id}", headers=headers, json={"wall_x": 33, "wall_y": 44, "wall_bg": "sunset"})
     assert r.status_code == 200
     # clear
-    r = client.put(f"/trips/{trip_id}", headers=headers, json={"clear_wall_bg": True, "clear_wall_layout": True})
+    r = client.put(f"/wall/items/{trip_id}", headers=headers, json={"clear_wall_bg": True, "clear_wall_layout": True})
     assert r.status_code == 200
-    body = r.json()["trip"]
+    body = r.json()["item"]
     assert body["wall_bg"] is None
     assert body["wall_x"] is None
 

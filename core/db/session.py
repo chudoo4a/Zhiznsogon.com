@@ -147,7 +147,3 @@ def _managed_session(db: Session | None = None):
     finally:
         session.close()
 
-
-def _commit(db: Session | None, session: Session) -> None:
-    # Compat shim during migration: explicit flush for callers that still call it.
-    session.flush()

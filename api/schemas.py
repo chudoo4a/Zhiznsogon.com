@@ -127,20 +127,8 @@ class TripUpdateRequest(StrictModel):
         return _validate_emoji_markers(v)
     route_points: Optional[List[RoutePoint]] = None
     route_format: Optional[RouteFormatLiteral] = None
-    cover_media_id: Optional[str] = Field(default=None, max_length=100)
-    clear_cover: Optional[bool] = False
-    wall_size: Optional[Literal["s", "m", "l"]] = None
-    wall_opacity: Optional[float] = Field(default=None, ge=0.05, le=1.0)
-    wall_order: Optional[float] = Field(default=None, ge=-100000, le=100000)
-    wall_w: Optional[float] = Field(default=None, ge=1, le=2000)
-    expected_updated_at: Optional[datetime] = None
     visibility: Optional[Literal["private", "public"]] = None
-    wall_h: Optional[float] = Field(default=None, ge=1, le=1200)
-    wall_x: Optional[float] = Field(default=None, ge=-5000, le=50000)
-    wall_y: Optional[float] = Field(default=None, ge=-5000, le=100000)
-    wall_bg: Optional[str] = Field(default=None, max_length=64)
-    clear_wall_bg: Optional[bool] = False
-    clear_wall_layout: Optional[bool] = False
+    expected_updated_at: Optional[datetime] = None
 
 
 class TripSummary(BaseModel):
