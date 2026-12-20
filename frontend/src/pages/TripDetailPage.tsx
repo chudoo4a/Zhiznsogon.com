@@ -13,6 +13,7 @@ import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
 import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
 import { TripRouteMapView } from "../components/trip/TripRouteMapView";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
+import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -557,38 +558,19 @@ export default function TripDetailPage() {
           </div>
         )}
       </div>
-      <details style={{ marginBottom: 16 }}>
-        <summary style={{ cursor: "pointer", fontWeight: 600 }}>Настройки маршрута</summary>
-        <div style={{ marginTop: 8 }}>
-          <p>Формат маршрута: {trip.route_format || "—"}</p>
-          <div style={{ marginBottom: 12 }}>
-            {isOwner && (
-              <label>
-                Добавить данные маршрута (.gpx/.kml/.tcx):{" "}
-                <input type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={onUploadRoute} disabled={uploadingRoute} />
-              </label>
-            )}
-            {uploadingRoute && <span style={{ marginLeft: 8 }}>Загрузка маршрута...</span>}
-            {routeError && <p style={{ color: "crimson" }}>{routeError}</p>}
-            {routeInfoDisplay && (
-              <p style={{ marginTop: 4 }}>
-                Точек маршрута: {routeInfoDisplay.count}, ~{routeInfoDisplay.distanceKm.toFixed(2)} км (формат {routeInfoDisplay.format})
-              </p>
-            )}
-            {routePoints.length > 0 && (
-              <label style={{ display: "block", marginTop: 4 }}>
-                <input
-                  type="checkbox"
-                  checked={showRoutePoints}
-                  onChange={(e) => setShowRoutePoints(e.target.checked)}
-                />{" "}
-                Показывать точки маршрута (не чаще 1 на км, показано {downsampledRoutePoints.length})
-              </label>
-            )}
-          </div>
-          {actionError && <p style={{ color: "crimson" }}>{actionError}</p>}
-        </div>
-      </details>
+      <TripRouteSettingsPanel
+        trip={trip}
+        isOwner={isOwner}
+        uploadingRoute={uploadingRoute}
+        routeError={routeError}
+        routeInfoDisplay={routeInfoDisplay}
+        routePoints={routePoints}
+        showRoutePoints={showRoutePoints}
+        downsampledRoutePoints={downsampledRoutePoints}
+        onUploadRoute={onUploadRoute}
+        setShowRoutePoints={setShowRoutePoints}
+        actionError={actionError}
+      />
 
       <TripMediaSection
         media={media}
