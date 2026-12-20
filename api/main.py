@@ -190,6 +190,50 @@ app.add_middleware(
 
 
 
+# --- Simple in-memory rate limit (Stage 5, best-effort/single-process) ---
+from core.config import rate_limit_enabled, rate_limit_per_minute
+import time as _time
+import threading as _threading
+
+_rl_lock = _threading.Lock()
+_rl_buckets: dict[str, tuple[int, int]] = {}
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if not rate_limit_enabled():
+        return await call_next(request)
+    path = request.url.path or ""
+    if path == "/health":
+        return await call_next(request)
+    ip = (request.client.host if request.client else "unknown") or "unknown"
+    window = int(_time.time() // 60)
+    key = f"{ip}:{window}"
+    limit = rate_limit_per_minute()
+    with _rl_lock:
+        if len(_rl_buckets) > 10000:
+            _rl_buckets.clear()
+        count, _ = _rl_buckets.get(key, (0, window))
+        count += 1
+        _rl_buckets[key] = (count, window)
+    if count > limit:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "success": False,
+                "error": {
+                    "code": ErrorCodes.RATE_LIMITED,
+                    "message": "Слишком много запросов. Попробуйте позже.",
+                    "status": 429,
+                    "metadata": {"limit_per_minute": limit},
+                },
+            },
+        )
+    response = await call_next(request)
+    response.headers.setdefault("X-RateLimit-Limit", str(limit))
+    return response
+
+
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
     req_id = request.headers.get("x-request-id") or str(uuid.uuid4())

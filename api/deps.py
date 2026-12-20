@@ -12,6 +12,17 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 COOKIE_NAME = "access_token"
 
 
+def _resolve_user_from_token(token: str, db: Session) -> UserModel:
+    payload = decode_access_token(token)
+    user = get_user_by_id(payload["sub"], db=db)
+    if user is None:
+        raise UnauthorizedError("Пользователь не найден")
+    token_ph = payload.get("ph")
+    if not token_ph or token_ph != password_fingerprint(user.password_hash):
+        raise UnauthorizedError("Сессия недействительна. Войдите снова.")
+    return user
+
+
 async def get_current_user(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
@@ -25,11 +36,23 @@ async def get_current_user(
         token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise UnauthorizedError("Требуется авторизация")
-    payload = decode_access_token(token)
-    user = get_user_by_id(payload["sub"], db=db)
-    if user is None:
-        raise UnauthorizedError("Пользователь не найден")
-    token_ph = payload.get("ph")
-    if not token_ph or token_ph != password_fingerprint(user.password_hash):
-        raise UnauthorizedError("Сессия недействительна. Войдите снова.")
-    return user
+    return _resolve_user_from_token(token, db)
+
+
+async def get_optional_current_user(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> UserModel | None:
+    """Resolve authenticated user when present; allow anonymous when no token.
+
+    Used only for public-read endpoints guarded by feature flag.
+    """
+    token = None
+    if credentials is not None and credentials.scheme.lower() == "bearer":
+        token = credentials.credentials
+    if not token:
+        token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    return _resolve_user_from_token(token, db)

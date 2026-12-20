@@ -169,6 +169,16 @@ def init_db(
     _session_factory = sessionmaker(bind=_engine)
     set_session_factory(_engine, _session_factory)
 
+    # Stage 4: non-SQLite (Postgres) bootstrap via ORM metadata.
+    if not database_url.startswith("sqlite"):
+        try:
+            from core.db.models import Base
+            Base.metadata.create_all(bind=_engine)
+            print(f"Database initialized: {database_url}")
+        except Exception as e:
+            print(f"Database initialization note: {e}")
+        return
+
     # Create tables using raw SQL for SQLite reliability
     try:
         _create_tables_raw(db_path)

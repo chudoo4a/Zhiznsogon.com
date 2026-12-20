@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.config import public_read_enabled
 from core.error_handling import ForbiddenError, NotFoundError
 
 
@@ -23,10 +24,12 @@ def can_view_trip(actor_user_id: str | None, trip: Any) -> bool:
         return False
     if is_owner(actor_user_id, getattr(trip, "user_id", None)):
         return True
-    # Q18=B: anonymous read-only will be enabled later via this policy.
-    if actor_user_id is None:
+    if _trip_visibility(trip) != "public":
         return False
-    return _trip_visibility(trip) == "public"
+    if actor_user_id is None:
+        # Stage 5: anonymous public read only when explicitly enabled.
+        return public_read_enabled()
+    return True
 
 
 def can_edit_trip(actor_user_id: str | None, trip: Any) -> bool:
@@ -38,10 +41,9 @@ def can_view_media(actor_user_id: str | None, media: Any, trip: Any | None = Non
         return False
     if is_owner(actor_user_id, getattr(media, "user_id", None)):
         return True
-    if actor_user_id is None:
-        return False
     if trip is None:
         return False
+    # Delegate to trip visibility (includes anonymous-public flag).
     return can_view_trip(actor_user_id, trip)
 
 

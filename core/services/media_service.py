@@ -41,6 +41,11 @@ def resolve_media_user(*, request, db):
     return resolve_user_from_request(request, db)
 
 
+def resolve_optional_media_user(*, request, db):
+    from core.services.auth_service import resolve_optional_user_from_request
+    return resolve_optional_user_from_request(request, db)
+
+
 def _cleanup_deleted_media_file(file_path: str | None) -> None:
     if not file_path:
         return

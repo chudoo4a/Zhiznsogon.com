@@ -3,7 +3,9 @@ import logging
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from api.deps import get_current_user
+from api.deps import get_current_user, get_optional_current_user
+from core.config import public_read_enabled
+from core.error_handling import UnauthorizedError
 from api.schemas import TripCreateRequest, TripListResponse, TripResponse, TripUpdateRequest
 from api.trip_utils import trip_detail_dict, trip_summary_dict, require_trip_read_access
 from core.database import (
@@ -53,7 +55,6 @@ def create_trip(
     db: Session = Depends(get_db_tx),
 ) -> dict:
     """Create a new trip owned by the authenticated user."""
-    from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_trips_for_user, enrich_trip_detail, list_trips_for_user
 
     route_points = [
         point.model_dump(mode="json", exclude_none=True)
@@ -80,23 +81,22 @@ def list_trips(
     """List all trips of the authenticated user (without route_json)."""
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
-    trips = get_trips_by_user(user_id=current_user.id, limit=limit, offset=offset, db=db)
-    wall_map = get_trip_wall_items([t.id for t in trips], db=db)
-    return {
-        "success": True,
-        "trips": [_trip_summary_dict(trip, wall=wall_map.get(trip.id)) for trip in trips],
-    }
+    return {"success": True, "trips": list_trips_for_user(db=db, user_id=current_user.id, limit=limit, offset=offset)}
 
 
 @router.get("/trips/{trip_id}", response_model=TripResponse)
 def get_trip(
     trip_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Get a specific trip (owner or public)."""
-    trip = require_trip_read_access(trip_id, current_user, db=db)
-    wall = get_trip_wall_item(trip_id, db=db)
+    """Get a specific trip (owner or public; anonymous only when public-read flag enabled)."""
+    if current_user is None and not public_read_enabled():
+        from core.error_handling import UnauthorizedError
+        raise UnauthorizedError("Требуется авторизация")
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_view(getattr(current_user, "id", None), trip, trip_id)
+    wall = get_trip_wall_item(trip.id, db=db)
     return {"success": True, "trip": enrich_trip_detail(db=db, trip=trip, current_user=current_user, wall=wall)}
 
 

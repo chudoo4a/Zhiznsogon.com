@@ -1,7 +1,7 @@
 from core.database import get_trip_by_id, get_user_by_id, list_trip_events
 
 
-def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: str, db=None) -> list[dict]:
+def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: str | None, db=None) -> list[dict]:
     """List trip events collapsed by same user+trip+type within a 15-minute window."""
     safe_limit = max(1, min(int(limit), 200))
     # Filter visibility in SQL before limit to avoid private-event starvation (#36).
@@ -35,7 +35,7 @@ def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: st
         if trip is None:
             continue
         visibility = getattr(trip, "visibility", "private") or "private"
-        if trip.user_id != current_user_id and visibility != "public":
+        if not (current_user_id and trip.user_id == current_user_id) and visibility != "public":
             continue
         uid = e.user_id
         if uid not in user_cache:
@@ -60,6 +60,6 @@ def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: st
             "trip_name": e.trip_name,
             "message": msg,
             "created_at": e.created_at.isoformat() if e.created_at else None,
-            "is_mine": uid == current_user_id,
+            "is_mine": bool(current_user_id and uid == current_user_id),
         })
     return items

@@ -1,6 +1,7 @@
 """Общие фикстуры и настройки для автотестов."""
 
 import os
+os.environ.setdefault('TRAVEL_RATE_LIMIT_ENABLED', '0')
 import sys
 import tempfile
 import uuid
@@ -29,21 +30,32 @@ def _gen_username(base="testuser"):
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_database():
-    """Настройка отдельной временной базы данных для сессии тестов."""
-    db_path = Path(tempfile.gettempdir()) / f"test_travel_{uuid.uuid4().hex}.db"
-    if db_path.exists():
-        db_path.unlink()
+    """Настройка базы данных для сессии тестов.
 
-    test_db_url = f"sqlite:///{db_path.as_posix()}"
-    os.environ["TRAVEL_DATABASE_URL"] = test_db_url
-    os.environ.pop("TRAVEL_DB_RESET", None)
+    По умолчанию — временная SQLite. Для stage 4 portability/CI можно передать
+    TRAVEL_DATABASE_URL (например postgres) снаружи.
+    """
+    external_db_url = os.environ.get("TRAVEL_DATABASE_URL")
+    db_path = None
+    if external_db_url:
+        test_db_url = external_db_url
+        os.environ.setdefault("TRAVEL_DB_RESET", "1")
+    else:
+        db_path = Path(tempfile.gettempdir()) / f"test_travel_{uuid.uuid4().hex}.db"
+        if db_path.exists():
+            db_path.unlink()
+        test_db_url = f"sqlite:///{db_path.as_posix()}"
+        os.environ["TRAVEL_DATABASE_URL"] = test_db_url
+        os.environ.pop("TRAVEL_DB_RESET", None)
+
     init_db(database_url=test_db_url)
 
     yield
 
-    os.environ.pop("TRAVEL_DATABASE_URL", None)
-    if db_path.exists():
-        db_path.unlink()
+    if not external_db_url:
+        os.environ.pop("TRAVEL_DATABASE_URL", None)
+        if db_path and db_path.exists():
+            db_path.unlink()
 
 
 @pytest.fixture(scope="function")

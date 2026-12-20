@@ -5,7 +5,8 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy.orm import Session
 
-from api.deps import get_current_user
+from api.deps import get_current_user, get_optional_current_user
+from core.config import public_read_enabled
 from api.schemas import MediaCreateRequest, MediaListResponse, MediaResponse, MediaUpdateRequest
 from api.trip_utils import media_dict as _media_dict
 from core.database import UserModel, get_db, get_db_tx
@@ -16,6 +17,7 @@ from core.services.media_service import (
     get_media_thumb_response,
     list_trip_media_items_for_user,
     resolve_media_user,
+    resolve_optional_media_user,
     update_media_item,
     upload_media_item,
 )
@@ -77,12 +79,15 @@ async def upload_media(
 @router.get("/trips/{trip_id}/media", response_model=MediaListResponse)
 def list_trip_media(
     trip_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel | None = Depends(get_optional_current_user),
     limit: int = 500,
     offset: int = 0,
     db: Session = Depends(get_db),
 ) -> dict:
-    """List media attached to a trip (readable by any authenticated user)."""
+    """List media attached to a trip (public readable anonymously when feature flag enabled)."""
+    if current_user is None and not public_read_enabled():
+        from core.error_handling import UnauthorizedError
+        raise UnauthorizedError("Требуется авторизация")
     items = list_trip_media_items_for_user(db=db, current_user=current_user, trip_id=trip_id, limit=limit, offset=offset)
     return {"success": True, "media": [_media_dict(item) for item in items]}
 
@@ -93,9 +98,12 @@ def download_media_file(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Download the stored file of a media entry owned by the current user."""
-    current_user = resolve_media_user(request=request, db=db)
-    return get_media_file_response(db=db, current_user_id=current_user.id, media_id=media_id)
+    """Download the stored file of a media entry (public when flag enabled)."""
+    current_user = resolve_optional_media_user(request=request, db=db)
+    if current_user is None and not public_read_enabled():
+        from core.error_handling import UnauthorizedError
+        raise UnauthorizedError("Требуется авторизация")
+    return get_media_file_response(db=db, current_user_id=getattr(current_user, "id", None), media_id=media_id)
 
 
 @router.get("/media/{media_id}/thumb")
@@ -104,9 +112,12 @@ def download_media_thumb(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Return a JPEG thumbnail for a photo owned by the current user."""
-    current_user = resolve_media_user(request=request, db=db)
-    return get_media_thumb_response(db=db, current_user_id=current_user.id, media_id=media_id)
+    """Return a JPEG thumbnail for a photo (public when flag enabled)."""
+    current_user = resolve_optional_media_user(request=request, db=db)
+    if current_user is None and not public_read_enabled():
+        from core.error_handling import UnauthorizedError
+        raise UnauthorizedError("Требуется авторизация")
+    return get_media_thumb_response(db=db, current_user_id=getattr(current_user, "id", None), media_id=media_id)
 
 
 @router.patch("/media/{media_id}", response_model=MediaResponse)

@@ -54,6 +54,18 @@ def resolve_user_from_request(request, db):
     return resolve_user_from_token(token=raw, db=db)
 
 
+def resolve_optional_user_from_request(request, db):
+    auth = request.headers.get("authorization") or request.headers.get("Authorization")
+    raw = None
+    if auth and auth.lower().startswith("bearer "):
+        raw = auth.split(" ", 1)[1].strip()
+    if not raw:
+        raw = request.cookies.get("access_token")
+    if not raw:
+        return None
+    return resolve_user_from_token(token=raw, db=db)
+
+
 def register_user(*, db, email: str, username: str, password: str, display_name: str | None):
     from sqlalchemy.exc import IntegrityError
     try:

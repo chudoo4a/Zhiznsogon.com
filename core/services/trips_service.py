@@ -89,7 +89,8 @@ from core.database import get_trip_wall_items, get_trips_by_user, get_user_by_id
 
 def enrich_trip_detail(*, db, trip, current_user, wall=None) -> dict:
     data = trip_detail_dict(trip, wall=wall)
-    is_owner = trip.user_id == current_user.id
+    current_user_id = getattr(current_user, "id", None)
+    is_owner = bool(current_user_id and trip.user_id == current_user_id)
     data["is_owner"] = is_owner
     owner = get_user_by_id(trip.user_id, db=db)
     data["owner_name"] = (owner.display_name or owner.username) if owner else None

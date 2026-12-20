@@ -12,3 +12,6 @@ pytest==9.2.0
 httpx==0.29.0
 alembic==1.16.5
 gunicorn==23.0.0
+
+# Postgres driver (stage 4 portability)
+psycopg[binary]>=3.1,<4
