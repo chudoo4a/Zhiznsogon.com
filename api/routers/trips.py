@@ -52,30 +52,20 @@ def create_trip(
     db: Session = Depends(get_db_tx),
 ) -> dict:
     """Create a new trip owned by the authenticated user."""
+    from core.services.trips_service import create_trip_with_event
+
     route_points = [
         point.model_dump(mode="json", exclude_none=True)
         for point in payload.route_points
     ]
-    trip = db_create_trip(
-        user_id=current_user.id,
+    trip, wall = create_trip_with_event(
+        db=db,
+        current_user_id=current_user.id,
         name=payload.name,
         description=payload.description,
         route_points=route_points,
         route_format=payload.route_format,
-        db=db,
     )
-    try:
-        create_trip_event(
-            trip_id=trip.id,
-            user_id=current_user.id,
-            event_type="created",
-            trip_name=trip.name,
-            message=f"добавил(а) новую поездку «{trip.name}»! Кто с нами? 🚀",
-            db=db,
-        )
-    except Exception:
-        pass
-    wall = get_trip_wall_item(trip.id, db=db)
     return {"success": True, "trip": _enrich_trip_detail(trip, current_user, wall=wall, db=db)}
 
 
