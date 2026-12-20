@@ -15,6 +15,7 @@ import { TripRouteMapView } from "../components/trip/TripRouteMapView";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
 import { TripRoutePanel } from "../components/trip/TripRoutePanel";
+import { TripRouteExpandedModal } from "../components/trip/TripRouteExpandedModal";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -540,68 +541,33 @@ export default function TripDetailPage() {
 
       {id && <TripExpensesLauncher tripId={id} canEdit={isOwner} />}
       {mapExpanded && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setMapExpanded(false)}>
-          <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2001, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-              {isOwner && (!isDrawingRoute ? (
-                <button type="button" onClick={startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
-                  {routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
-                </button>
-              ) : (
-                <>
-                  <button type="button" onClick={finishDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #6a1b9a", background: "#6a1b9a", color: "#fff", cursor: "pointer" }}>
-                    Закончить
-                  </button>
-                  {drawnPoints.length > 0 && (
-                    <button type="button" onClick={undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
-                      Отменить точку
-                    </button>
-                  )}
-                  <button type="button" onClick={clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
-                    Очистить
-                  </button>
-                </>
-              ))}
-              <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>Свернуть</button>
-            </div>
-            <MapContainer className="trip-map" center={center} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
-              <BaseMapLayers />
-              <TripRouteMapView
-                center={center}
-                zoom={mapZoom}
-                fitKey={String(id ?? "")}
-                bindMediaId={bindMediaId}
-                onPickMap={onPickMap}
-                isDrawingRoute={isDrawingRoute}
-                onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
-                onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; n[i] = { lat, lng }; return n; })}
-                drawnPoints={drawnPoints}
-                routePoints={routePoints}
-                showRoutePoints={showRoutePoints}
-                downsampledRoutePoints={downsampledRoutePoints}
-                mediaWithCoords={mediaWithCoords}
-                base={base}
-                onUnbind={onUnbind}
-                setActionError={setActionError}
-                loadData={loadData}
-                canEdit={isOwner}
-              />
-            </MapContainer>
-            <CompassOverlay position="bottom-left" />
-            {isOwner && (isDrawingRoute || drawnPoints.length > 0) && (
-              <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: 8, fontSize: 13, zIndex: 2001 }}>
-                <div>Нарисовано точек: {drawnPoints.length}, длина: ~{drawnDistanceKm.toFixed(2)} км</div>
-                {drawnPoints.length >= 2 && !isDrawingRoute && (
-                  <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-                    <button type="button" onClick={() => void saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
-                    <button type="button" onClick={clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
-                  </div>
-                )}
-                {isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
-              </div>
-            )}
-          </div>
-        </div>
+        <TripRouteExpandedModal
+          center={center}
+          mapZoom={mapZoom}
+          id={id}
+          isOwner={isOwner}
+          isDrawingRoute={isDrawingRoute}
+          routePoints={routePoints}
+          drawnPoints={drawnPoints}
+          showRoutePoints={showRoutePoints}
+          downsampledRoutePoints={downsampledRoutePoints}
+          mediaWithCoords={mediaWithCoords}
+          base={base}
+          bindMediaId={bindMediaId}
+          drawnDistanceKm={drawnDistanceKm}
+          onPickMap={onPickMap}
+          onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
+          onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; n[i] = { lat, lng }; return n; })}
+          onUnbind={onUnbind}
+          setActionError={setActionError}
+          loadData={loadData}
+          startDrawingRoute={startDrawingRoute}
+          finishDrawingRoute={finishDrawingRoute}
+          clearDrawnRoute={clearDrawnRoute}
+          undoLastDrawnPoint={undoLastDrawnPoint}
+          saveDrawnRoute={() => void saveDrawnRoute()}
+          onClose={() => setMapExpanded(false)}
+        />
       )}
     </div>
   );
