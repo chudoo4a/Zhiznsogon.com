@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from api.deps import get_current_user
 from api.schemas import StrictModel
 from core.database import UserModel, get_db, get_trip_by_id, get_user_by_id
-from core.services.ratings import get_trip_rating_summary, list_top_trips, upsert_trip_rating
+from core.services.ratings import get_rating_summary, get_visible_top_trips, set_trip_rating
 from core.error_handling import ForbiddenError, NotFoundError
 
 router = APIRouter()
@@ -27,7 +27,7 @@ class TripRatingRequest(StrictModel):
 def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """List top rated trips."""
     limit = max(1, min(int(limit), 100))
-    items = list_top_trips(limit=limit, db=db, current_user_id=current_user.id)
+    items = get_visible_top_trips(limit=limit, current_user_id=current_user.id, db=db)
     user_cache = {}
     for it in items:
         uid = it["user_id"]
@@ -43,7 +43,6 @@ def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current
 def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """Return rating summaries for multiple trips (ids comma-separated)."""
     raw = [x.strip() for x in ids.split(",") if x.strip()]
-    # dedupe, cap
     seen = set()
     trip_ids = []
     for tid in raw:
@@ -61,30 +60,17 @@ def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_
         visibility = getattr(trip, "visibility", "private") or "private"
         if trip.user_id != current_user.id and visibility != "public":
             continue
-        result[tid] = get_trip_rating_summary(tid, user_id=current_user.id, db=db)
+        result[tid] = get_rating_summary(tid, current_user_id=current_user.id, db=db)
     return {"success": True, "ratings": result}
 
 
 @router.get("/trips/{trip_id}/rating")
 def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    trip = get_trip_by_id(trip_id, db=db)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    visibility = getattr(trip, "visibility", "private") or "private"
-    if trip.user_id != current_user.id and visibility != "public":
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    summary = get_trip_rating_summary(trip_id, user_id=current_user.id, db=db)
+    summary = get_rating_summary(trip_id, current_user_id=current_user.id, db=db)
     return {"success": True, **summary}
 
 
 @router.post("/trips/{trip_id}/rating")
 def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    trip = get_trip_by_id(trip_id, db=db)
-    if trip is None:
-        raise NotFoundError("Trip", trip_id)
-    visibility = getattr(trip, "visibility", "private") or "private"
-    if trip.user_id != current_user.id and visibility != "public":
-        raise ForbiddenError("У вас нет доступа к этому путешествию")
-    upsert_trip_rating(trip_id=trip_id, user_id=current_user.id, rating=float(payload.rating), db=db)
-    summary = get_trip_rating_summary(trip_id, user_id=current_user.id, db=db)
+    summary = set_trip_rating(trip_id, current_user_id=current_user.id, rating=float(payload.rating), db=db)
     return {"success": True, **summary}
