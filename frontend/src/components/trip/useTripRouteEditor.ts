@@ -24,7 +24,7 @@ export function useTripRouteEditor(opts: {
   }, [drawnPoints]);
 
   function startDrawingRoute(routePoints: RoutePoint[]) {
-    setDrawnPoints(routePoints.length > 0 ? routePoints.map((p) => ({ lat: p.lat, lng: p.lng })) : []);
+    setDrawnPoints(routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng) })) : []);
     setIsDrawingRoute(true);
   }
   function finishDrawingRoute() { setIsDrawingRoute(false); }

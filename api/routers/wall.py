@@ -40,6 +40,7 @@ class WallItemUpdateRequest(StrictModel):
     wall_h: Optional[float] = Field(default=None, ge=1, le=1200)
     wall_order: Optional[float] = Field(default=None, ge=-100000, le=100000)
     clear_wall_layout: Optional[bool] = False
+    expected_updated_at: Optional[str] = None
 
 
 @router.patch("/wall/layout")
@@ -84,7 +85,7 @@ def put_wall_item(trip_id: str, payload: WallItemUpdateRequest, current_user: Us
             if v is not None:
                 fields[k] = v
 
-    item = update_wall_item(trip_id=trip_id, user_id=current_user.id, db=db, **fields)
+    item = update_wall_item(trip_id=trip_id, user_id=current_user.id, db=db, expected_updated_at=payload.expected_updated_at, **fields)
     return {"success": True, "item": {
         "trip_id": trip_id,
         "cover_media_id": item.cover_media_id if item else None,

@@ -86,11 +86,11 @@ export function useWallEditor(opts: {
       const body: any = { name: draftName.trim() || undefined, description: draftDesc, wall_opacity: draftOpacity, wall_bg: draftBg };
       const origCover = original?.cover_media_id || null;
       if (draftCover !== origCover) { if (draftCover) body.cover_media_id = draftCover; else body.clear_cover = true; }
-      if (draftRoutePoints) { body.route_points = draftRoutePoints; body.route_format = "gpx"; }
+      if (draftRoutePoints) { body.route_points = draftRoutePoints; body.route_format = draftRouteFormat || "gpx"; }
       await apiFetch(`/trips/${tripId}`, { method: "PUT", body: JSON.stringify(body) });
       setTrips(prev => prev.map(t => t.id === tripId ? { ...t, name: body.name || t.name, description: body.description, wall_opacity: body.wall_opacity, wall_bg: body.wall_bg, cover_media_id: body.clear_cover ? null : (body.cover_media_id ?? t.cover_media_id) } : t));
       setEditId(null);
-      setDraftRoutePoints(null); setDraftRouteName("");
+      setDraftRoutePoints(null); setDraftRouteName(""); setDraftRouteFormat("gpx");
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка сохранения"); }
     finally { setBusyId(null); }
   };

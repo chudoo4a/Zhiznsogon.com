@@ -251,7 +251,7 @@ export default function TripDetailPage() {
         drawnDistanceKm={drawnDistanceKm}
         onPickMap={onPickMap}
         onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
-        onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; n[i] = { lat, lng }; return n; })}
+        onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
         onUnbind={onUnbind}
         setActionError={setActionError}
         loadData={loadData}
@@ -316,7 +316,7 @@ export default function TripDetailPage() {
           drawnDistanceKm={drawnDistanceKm}
           onPickMap={onPickMap}
           onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
-          onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; n[i] = { lat, lng }; return n; })}
+          onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
           onUnbind={onUnbind}
           setActionError={setActionError}
           loadData={loadData}

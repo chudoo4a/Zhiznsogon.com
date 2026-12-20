@@ -215,7 +215,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
           <Box sx={{ mb: 1.5 }}>
             {balances.map(b => (
               <Typography key={b.participant_id} variant="body2" sx={{ color: b.balance > 0.009 ? "#1b7f3a" : b.balance < -0.009 ? "#b23b3b" : "text.secondary" }}>
-                {b.name}: {b.balance > 0 ? `получит ${b.balance.toFixed(2)}` : b.balance < 0 ? `должен ${Math.abs(b.balance).toFixed(2)}` : "в расчёте"}
+                {b.name}: {b.balance > 0 ? `получит ${b.balance.toFixed(2)} ${currency}` : b.balance < 0 ? `должен ${Math.abs(b.balance).toFixed(2)} ${currency}` : "в расчёте"}
               </Typography>
             ))}
           </Box>

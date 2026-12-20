@@ -567,7 +567,14 @@ def create_trip(
     route_json = json.dumps(route_points, ensure_ascii=False)
     route_distance_km = _compute_route_distance_km(route_points)
     with _managed_session(db) as session:
-        trip = TripModel(id=str(uuid.uuid4()), user_id=user_id, name=name, description=description, route_json=route_json, original_route_json=route_json, route_format=route_format, route_distance_km=route_distance_km, created_at=_utcnow(), updated_at=_utcnow())
+        orig = route_json
+        try:
+            _orig_pts = json.loads(route_json or "[]")
+            if not isinstance(_orig_pts, list) or len(_orig_pts) == 0:
+                orig = None
+        except Exception:
+            orig = route_json or None
+        trip = TripModel(id=str(uuid.uuid4()), user_id=user_id, name=name, description=description, route_json=route_json, original_route_json=orig, route_format=route_format, route_distance_km=route_distance_km, created_at=_utcnow(), updated_at=_utcnow())
         session.add(trip)
         _commit(db, session)
         if db is None:
@@ -686,10 +693,23 @@ def update_trip(
                 raise ValidationError(f"Недопустимое значение visibility: {visibility}")
             updates["visibility"] = visibility
         if route_points is not None:
-            # Preserve original imported route once (safety net against destructive edits).
-            if not getattr(trip, "original_route_json", None):
-                updates["original_route_json"] = trip.route_json
-            updates["route_json"] = json.dumps(route_points, ensure_ascii=False)
+            # Preserve first non-empty route as original (safety net against destructive edits).
+            existing_orig = getattr(trip, "original_route_json", None)
+            def _has_points(v):
+                if not v:
+                    return False
+                try:
+                    pv = json.loads(v) if isinstance(v, str) else v
+                    return isinstance(pv, list) and len(pv) > 0
+                except Exception:
+                    return False
+            new_route_json = json.dumps(route_points, ensure_ascii=False)
+            if not _has_points(existing_orig):
+                if _has_points(trip.route_json):
+                    updates["original_route_json"] = trip.route_json
+                elif _has_points(new_route_json):
+                    updates["original_route_json"] = new_route_json
+            updates["route_json"] = new_route_json
             updates["route_distance_km"] = _compute_route_distance_km(route_points)
         wall_updates: dict[str, Any] = {}
         if wall_size is not None:

@@ -20,8 +20,17 @@ def get_wall_items(trip_ids: list[str], db=None):
     return get_trip_wall_items(trip_ids, db=db)
 
 
-def update_wall_item(*, trip_id: str, user_id: str, db=None, **fields: Any):
-    _ensure_owned_trip(trip_id, user_id, db=db)
+def update_wall_item(*, trip_id: str, user_id: str, db=None, expected_updated_at: str | None = None, **fields: Any):
+    trip = _ensure_owned_trip(trip_id, user_id, db=db)
+    if expected_updated_at:
+        from datetime import datetime
+        from core.error_handling import TravelError, ErrorCodes
+        try:
+            expected = datetime.fromisoformat(expected_updated_at.replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            expected = None
+        if expected is not None and trip.updated_at is not None and trip.updated_at.replace(tzinfo=None) > expected:
+            raise TravelError(code=ErrorCodes.CONFLICT, message="Карточка была изменена. Обновите страницу.", status=409, metadata={"trip_id": trip.id})
     clean: dict[str, Any] = {}
     for k, v in fields.items():
         if v is ...:
