@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Minimal versioned migration runner (P1 #10).
+"""Legacy minimal SQL migration runner (pre-Alembic).
+
+Canonical migrations: Alembic (`scripts/db_migrate.sh` / `alembic upgrade head`).
+This script is kept only for compatibility with old local SQL files.
 
 Applies SQL files from migrations/ in lexical order and records them in
 schema_migrations. Safe to run multiple times.

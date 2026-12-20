@@ -143,8 +143,10 @@ cd frontend && npm test -- --run
 ## Runtime/env notes (current)
 
 - `TRAVEL_JWT_SECRET` is required (no default secret in run scripts).
-- `TRAVEL_AUTO_INIT_DB=1` (default) keeps legacy auto-init for dev; set `0` in prod and run Alembic migrations.
-- Alembic baseline: `alembic stamp 0001_baseline` for existing DB, then `alembic upgrade head`.
+- `TRAVEL_AUTO_INIT_DB=1` (default) keeps legacy auto-init for dev/tests; set `0` in prod and run Alembic migrations.
+- Alembic is the canonical schema migration path: `alembic upgrade head`.
+- Existing DB (legacy): `alembic stamp 0001_baseline` once, then `alembic upgrade head`.
+- Legacy `scripts/run_migrations.py` / `migrations/*.sql` are kept for compatibility only; do not add new schema changes there.
 - Auth: HttpOnly cookie + Authorization header; media/avatar do not accept JWT in URL.
 - Trip visibility: `private|public` (public is readable by authenticated users).
 - API returns `X-Request-ID` (accepts incoming header) and includes request_id in error metadata.

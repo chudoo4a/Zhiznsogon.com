@@ -286,7 +286,11 @@ def init_db(
     database_url: str = "sqlite:///travel_website.db",
     reset: bool = False,
 ) -> None:
-    """Initialize database connection and create tables if missing.
+    """Initialize DB engine/session and bootstrap schema (legacy/dev path).
+
+    Canonical schema changes MUST go through Alembic migrations
+    (``alembic upgrade head``). Runtime bootstrap is for local dev/tests and is
+    gated by TRAVEL_AUTO_INIT_DB in app startup.
 
     Args:
         database_url: SQLAlchemy database URL.
