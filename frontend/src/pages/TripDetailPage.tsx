@@ -13,6 +13,7 @@ import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
 import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
 import { TripRouteMapView } from "../components/trip/TripRouteMapView";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
+import { useTripDetailData } from "../components/trip/useTripDetailData";
 import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
 import { TripRoutePanel } from "../components/trip/TripRoutePanel";
 import { TripRouteExpandedModal } from "../components/trip/TripRouteExpandedModal";
@@ -71,258 +72,30 @@ export default function TripDetailPage() {
   const from = (location.state as { from?: string } | null)?.from;
   const backTo = from === "/" ? "/" : from === "/wall" ? "/wall" : "/my";
   const backLabel = backTo === "/" ? "← На стартовую" : backTo === "/wall" ? "← К стене" : "← К списку";
-  const [trip, setTrip] = useState<TripDetail | null>(null);
-  const [media, setMedia] = useState<MediaItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadingRoute, setUploadingRoute] = useState(false);
-  const [routeError, setRouteError] = useState<string | null>(null);
-  const [lastRouteInfo, setLastRouteInfo] = useState<{ count: number; distanceKm: number; format: string } | null>(null);
+
+  const d = useTripDetailData(id);
+  const { trip, media, error, actionError, setActionError, loading, uploading, uploadError, uploadingRoute, routeError, lastRouteInfo, setLastRouteInfo,
+    bindMediaId, setBindMediaId, bindBusy, pendingDeleteId, setPendingDeleteId, selectedMediaId, setSelectedMediaId,
+    editingName, setEditingName, nameDraft, setNameDraft,
+    loadData, onUpload, onUploadRoute, onPickMap, onUnbind, onDeleteMedia, saveTripName, toggleVisibility } = d;
+
   const [showRoutePoints, setShowRoutePoints] = useState(false);
-  const [bindMediaId, setBindMediaId] = useState<string | null>(null);
-  const [bindBusy, setBindBusy] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
-  const currentIdRef = useRef(id);
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
-
-  async function loadData(opts?: { silent?: boolean }) {
-    if (!id) return;
-    const loadId = id;
-    const silent = !!opts?.silent;
-    if (!silent) {
-      setLoading(true);
-      setError(null);
-      setLastRouteInfo(null);
-    }
-    try {
-      const [t, m] = await Promise.all([
-        apiFetch<{ trip: TripDetail }>(`/trips/${loadId}`),
-        apiFetch<{ media: MediaItem[] }>(`/trips/${loadId}/media`),
-      ]);
-      if (currentIdRef.current !== loadId) return;
-      setTrip(t.trip);
-      setMedia(m.media || []);
-    } catch (e) {
-      if (currentIdRef.current !== loadId) return;
-      if (!silent) setError(e instanceof Error ? e.message : "Ошибка загрузки");
-      else setActionError(e instanceof Error ? e.message : "Ошибка загрузки");
-    } finally {
-      if (!silent && currentIdRef.current === loadId) setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    currentIdRef.current = id;
-    setBindMediaId(null);
-    setMapExpanded(false);
-    setSelectedMediaId(null);
-    void loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-
-  useEffect(() => {
-    // Leaflet needs invalidateSize when container changes
-    window.dispatchEvent(new Event("resize"));
-  }, [mapBox.w, mapBox.h]);
-
-  useEffect(() => {
-    if (!mapExpanded) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMapExpanded(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mapExpanded]);
-
-  useEffect(() => {
-    function onMove(e: MouseEvent) {
-      const d = dragRef.current;
-      if (!d) return;
-      const dx = e.clientX - d.sx;
-      const dy = e.clientY - d.sy;
-      setMapBox((b) => d.mode === "move"
-        ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
-        : { ...b, w: Math.max(320, d.start.w + dx), h: Math.max(260, d.start.h + dy) });
-    }
-    function onUp() { dragRef.current = null; }
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
-  }, []);
-
-  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0 || !id) return;
-    setUploadError(null);
-    setActionError(null);
-    const maxSize = 25 * 1024 * 1024;
-    const allowed = files.filter((f) => {
-      if (f.size > maxSize) return false;
-      if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) return false;
-      return true;
-    });
-    const skipped = files.length - allowed.length;
-    if (allowed.length === 0) {
-      setUploadError("Нет подходящих файлов (проверка: тип image/video, максимум 25 МБ каждый)");
-      e.target.value = "";
-      return;
-    }
-    setUploading(true);
-    const errors: string[] = [];
-    try {
-      for (const file of allowed) {
-        try {
-          const form = new FormData();
-          form.append("file", file);
-          form.append("trip_id", id);
-          await apiFetch("/media/upload", { method: "POST", body: form });
-        } catch (err) {
-          errors.push(`${file.name}: ${err instanceof Error ? err.message : "ошибка загрузки"}`);
-        }
-      }
-      await loadData({ silent: true });
-      if (errors.length > 0) {
-        setUploadError(
-          `Загружено ${allowed.length - errors.length} из ${allowed.length}${skipped > 0 ? `, пропущено ${skipped}` : ""}. Ошибки: ${errors.slice(0, 3).join("; ")}${errors.length > 3 ? "…" : ""}`
-        );
-      } else if (skipped > 0) {
-        setUploadError(`Загружено ${allowed.length}. Пропущено ${skipped} файл(ов) (тип/размер).`);
-      }
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
-  }
-
-  async function onUploadRoute(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !id) return;
-    setRouteError(null);
-    setActionError(null);
-    setUploadingRoute(true);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const parsed = await apiFetch<{
-        format: string;
-        points: Array<{ lat: number; lng: number }>;
-        count: number;
-        total_distance_km?: number;
-      }>("/routes/parse", { method: "POST", body: form });
-      await apiFetch(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ route_points: parsed.points, route_format: parsed.format }),
-      });
-      setLastRouteInfo({
-        count: parsed.count,
-        distanceKm: typeof parsed.total_distance_km === "number" ? parsed.total_distance_km : 0,
-        format: parsed.format,
-      });
-      await loadData({ silent: true });
-    } catch (err) {
-      setRouteError(err instanceof Error ? err.message : "Ошибка загрузки маршрута");
-    } finally {
-      setUploadingRoute(false);
-      e.target.value = "";
-    }
-  }
-
-  async function onPickMap(lat: number, lng: number) {
-    if (!bindMediaId) return;
-    setBindBusy(true);
-    setActionError(null);
-    try {
-      await apiFetch(`/media/${bindMediaId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ lat, lng }),
-      });
-      setBindMediaId(null);
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось привязать координаты");
-    } finally {
-      setBindBusy(false);
-    }
-  }
-
-  async function onUnbind(mediaId: string) {
-    setActionError(null);
-    try {
-      await apiFetch(`/media/${mediaId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ clear_coordinates: true }),
-      });
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось отвязать");
-    }
-  }
-
-  async function saveTripName() {
-    if (!id || !trip) return;
-    const newName = nameDraft.trim();
-    if (!newName) {
-      setEditingName(false);
-      setNameDraft(trip.name);
-      return;
-    }
-    if (newName === trip.name) {
-      setEditingName(false);
-      return;
-    }
-    try {
-      const res = await apiFetch<{ trip: TripDetail }>(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ name: newName }),
-      });
-      setTrip(res.trip);
-      setEditingName(false);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Ошибка сохранения названия");
-      setEditingName(false);
-      setNameDraft(trip.name);
-    }
-  }
+  const isOwner = trip?.is_owner === true;
 
   function startDrawingRoute() {
     setIsDrawingRoute(true);
-    // Edit full route to avoid data loss; keep points including elevation/time.
     const basePoints = routePoints.length > 0 ? routePoints.map(p => ({...p})) : [];
     setDrawnPoints(basePoints);
     setBindMediaId(null);
   }
-  function finishDrawingRoute() {
-    setIsDrawingRoute(false);
-  }
-  function clearDrawnRoute() {
-    setDrawnPoints([]);
-    setIsDrawingRoute(false);
-  }
-  function undoLastDrawnPoint() {
-    setDrawnPoints((prev) => prev.slice(0, -1));
-  }
-
-
-  async function onDeleteMedia(mediaId: string) {
-    setActionError(null);
-    try {
-      await apiFetch(`/media/${mediaId}`, { method: "DELETE" });
-      if (bindMediaId === mediaId) setBindMediaId(null);
-      setPendingDeleteId(null);
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось удалить фото");
-    }
-  }
+  function finishDrawingRoute() { setIsDrawingRoute(false); }
+  function clearDrawnRoute() { setDrawnPoints([]); setIsDrawingRoute(false); }
+  function undoLastDrawnPoint() { setDrawnPoints((prev) => prev.slice(0, -1)); }
 
   const routePoints = useMemo<RoutePoint[]>(() => {
     if (!trip?.route_json) return [];
@@ -415,7 +188,6 @@ export default function TripDetailPage() {
   }
 
   const base = getApiBase();
-  const isOwner = !!trip.is_owner;
 
   return (
     <div>
@@ -448,20 +220,7 @@ export default function TripDetailPage() {
       <p style={{ color: "#666", marginTop: 4 }}>
         Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
         {isOwner && (
-          <button
-            type="button"
-            style={{ marginLeft: 8, padding: "2px 8px" }}
-            onClick={async () => {
-              if (!id || !trip) return;
-              const next = trip.visibility === "public" ? "private" : "public";
-              try {
-                await apiFetch(`/trips/${id}`, { method: "PUT", body: JSON.stringify({ visibility: next }) });
-                await loadData({ silent: true });
-              } catch (err) {
-                setActionError(err instanceof Error ? err.message : "Не удалось изменить доступ");
-              }
-            }}
-          >
+          <button type="button" style={{ marginLeft: 8, padding: "2px 8px" }} onClick={() => void toggleVisibility()}>
             {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
           </button>
         )}
