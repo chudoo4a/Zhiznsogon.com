@@ -11,6 +11,7 @@ import { WallEmojiPicker } from "../components/wall/WallEmojiPicker";
 import { computeWallLayout, useWallLayout } from "../components/wall/useWallLayout";
 import journalBgUrl from "../assets/ui/journal-bg.jpg";
 import compassUrl from "../assets/ui/compass.png";
+import { WallTripCardView } from "../components/wall/WallTripCardView";
 
 type Trip = {
   id: string; name: string; description?: string | null; cover_media_id?: string | null;
@@ -443,25 +444,23 @@ export default function WallPage() {
                         )}
                         <Box sx={{ position: "relative", zIndex: 2, height: "100%", display: "flex", flexDirection: "column", pointerEvents: unlocked && !isEditing ? "none" : "auto" }}>
                           {!isEditing ? (
-                            <>
-                              <Box sx={{ display: "flow-root", minHeight: 0, overflow: "hidden", flex: 1 }}>
-                                <Box sx={{ float: "left", width: Math.max(72, Math.min(120, r.w * 0.32)), height: Math.max(72, Math.min(120, r.w * 0.32)), mr: 1.25, mb: 0.75, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
-                                  {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
-                                </Box>
-                                <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.2, lineHeight: 1.2, fontSize: 9 }}>Путешествие</Typography>
-                                <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: titleFontSize(name, r.w, r.h), lineHeight: 1.1, fontWeight: 700, mb: 0.6, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
-                                  {unlocked ? (
-                                    <span style={{ color: "inherit" }}>{name || "Без названия"}</span>
-                                  ) : (
-                                    <RouterLink to={`/trips/${t.id}`} state={{ from: "/wall" }} style={{ color: "inherit", textDecoration: "none", pointerEvents: "auto" }}>{name || "Без названия"}</RouterLink>
-                                  )}
-                                </Typography>
-                                <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: bodyFontSize(r.w, r.h), lineHeight: 1.45 }}>
-                                  {desc ? renderDescription(shortDescription(desc, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
-                                </Typography>
-                              </Box>
-                              {unlocked && <Box sx={{ pt: 1, pointerEvents: "auto" }}><Button size="small" variant="contained" onClick={() => openEdit(t)} sx={{ fontWeight: 700, bgcolor: "#2f6ea5", color: "#fff", '&:hover': { bgcolor: '#255f90' } }}>Редактировать</Button></Box>}
-                            </>
+                            <WallTripCardView
+                              tripId={t.id}
+                              name={name}
+                              description={desc}
+                              cover={cover}
+                              rating={rating}
+                              unlocked={unlocked}
+                              width={r.w}
+                              height={r.h}
+                              opacity={opacity}
+                              bgStyle={bg as React.CSSProperties}
+                              titleFontSize={titleFontSize}
+                              bodyFontSize={bodyFontSize}
+                              renderDescription={renderDescription}
+                              shortDescription={shortDescription}
+                              onOpenEdit={() => openEdit(t)}
+                            />
                           ) : (
                             <Box sx={{ display: "flex", flexDirection: "column", gap: 1, height: "100%", overflowY: "auto", pr: 0.5, fontSize: bodyFontSize(r.w, r.h), '& .MuiInputBase-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1), bgcolor: 'rgba(255,255,255,0.72)' }, '& .MuiInputLabel-root': { fontSize: Math.max(12, bodyFontSize(r.w, r.h) - 1) } }}>
                               <TextField label="Название" size="small" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
