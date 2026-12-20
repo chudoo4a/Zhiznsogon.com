@@ -15,7 +15,7 @@ from core.database import (
     get_trip_wall_item,
     get_trip_wall_items,
     get_trips_by_user,
-    get_db,
+    get_db, get_db_tx,
     get_user_by_id,
     update_trip as db_update_trip,
 )
@@ -49,7 +49,7 @@ def _enrich_trip_detail(trip, current_user, wall=None, db: Session | None = None
 def create_trip(
     payload: TripCreateRequest,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Create a new trip owned by the authenticated user."""
     route_points = [
@@ -84,7 +84,7 @@ def list_trips(
     current_user: UserModel = Depends(get_current_user),
     limit: int = 500,
     offset: int = 0,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """List all trips of the authenticated user (without route_json)."""
     limit = max(1, min(int(limit), 500))
@@ -101,7 +101,7 @@ def list_trips(
 def get_trip(
     trip_id: str,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Get a specific trip (owner or public)."""
     trip = require_trip_read_access(trip_id, current_user, db=db)
@@ -114,7 +114,7 @@ def update_trip_endpoint(
     trip_id: str,
     payload: TripUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Update a trip (name/description/route) if owned by the current user."""
     trip = get_trip_by_id(trip_id=trip_id, db=db)

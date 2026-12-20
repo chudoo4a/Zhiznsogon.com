@@ -393,6 +393,7 @@ def _create_tables_raw(db_path: str) -> None:
 from core.db.session import (  # noqa: E402
     SessionLocal,
     get_db,
+    get_db_tx,
     get_session,
     remove_session,
     _managed_session,

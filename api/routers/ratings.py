@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import StrictModel
-from core.database import UserModel, get_db, get_trip_by_id, get_user_by_id
+from core.database import UserModel, get_db, get_db_tx, get_trip_by_id, get_user_by_id
 from core.services.ratings import get_rating_summary, get_visible_top_trips, set_trip_rating
 from core.error_handling import ForbiddenError, NotFoundError
 
@@ -24,7 +24,7 @@ class TripRatingRequest(StrictModel):
 
 
 @router.get("/trips/top")
-def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
     """List top rated trips."""
     limit = max(1, min(int(limit), 100))
     items = get_visible_top_trips(limit=limit, current_user_id=current_user.id, db=db)
@@ -41,7 +41,7 @@ def get_top_trips(limit: int = 20, current_user: UserModel = Depends(get_current
 
 
 @router.get("/trips/ratings/batch")
-def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
     """Return rating summaries for multiple trips (ids comma-separated)."""
     raw = [x.strip() for x in ids.split(",") if x.strip()]
     seen = set()
@@ -91,12 +91,12 @@ def get_trip_ratings_batch(ids: str = "", current_user: UserModel = Depends(get_
 
 
 @router.get("/trips/{trip_id}/rating")
-def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
     summary = get_rating_summary(trip_id, current_user_id=current_user.id, db=db)
     return {"success": True, **summary}
 
 
 @router.post("/trips/{trip_id}/rating")
-def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
     summary = set_trip_rating(trip_id, current_user_id=current_user.id, rating=float(payload.rating), db=db)
     return {"success": True, **summary}

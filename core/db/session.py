@@ -81,9 +81,10 @@ def atomic(db: Session):
 
 
 def get_db():
-    """FastAPI dependency: request-scoped session (legacy auto-commit during migration).
+    """FastAPI dependency: request-scoped session (NO auto-commit).
 
-    New write endpoints should use get_db_tx()/atomic(); read endpoints may keep get_db().
+    Use for read-only handlers. Mutations must use get_db_tx()/atomic().
+    Pending writes are rolled back on close to avoid silent partial persistence.
     """
     if _session_factory is None:
         raise TravelError(
@@ -94,9 +95,6 @@ def get_db():
     db = _session_factory()
     try:
         yield db
-        # Legacy compat: auto-commit on success (slice A/B bridge).
-        if db.in_transaction():
-            commit_db(db)
     except Exception:
         rollback_db(db)
         raise

@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from core.auth import decode_access_token, password_fingerprint
-from core.database import UserModel, get_db, get_user_by_id
+from core.database import UserModel, get_db, get_db_tx, get_user_by_id
 from core.error_handling import UnauthorizedError
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -15,7 +15,7 @@ COOKIE_NAME = "access_token"
 async def get_current_user(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> UserModel:
     """Resolve the authenticated user from Bearer JWT or HttpOnly cookie."""
     token = None

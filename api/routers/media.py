@@ -20,7 +20,7 @@ from core.database import (
     create_trip_event,
     get_media_by_id,
     get_media_by_trip,
-    get_db,
+    get_db, get_db_tx,
     get_user_by_id,
     update_media_coordinates,
     get_trip_by_id,
@@ -70,7 +70,7 @@ def _resolve_media_user(request: Request, db: Session | None = None) -> UserMode
 def create_media_entry(
     payload: MediaCreateRequest,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Create a metadata-only media entry owned by the authenticated user."""
     if payload.trip_id is not None:
@@ -99,7 +99,7 @@ async def upload_media(
     altitude: Optional[float] = Form(None),
     taken_at: Optional[datetime] = Form(None),
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Upload a media file and persist its metadata."""
     logger.info("ACTION media.upload user_id=%s trip_id=%s filename=%r", current_user.id, trip_id, file.filename)
@@ -182,7 +182,7 @@ def list_trip_media(
     current_user: UserModel = Depends(get_current_user),
     limit: int = 500,
     offset: int = 0,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """List media attached to a trip (readable by any authenticated user)."""
     _require_trip_read_access(trip_id, current_user, db=db)
@@ -200,7 +200,7 @@ def list_trip_media(
 def download_media_file(
     media_id: str,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ):
     """Download the stored file of a media entry owned by the current user."""
     current_user = _resolve_media_user(request, db=db)
@@ -234,7 +234,7 @@ def download_media_file(
 def download_media_thumb(
     media_id: str,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ):
     """Return a JPEG thumbnail for a photo owned by the current user."""
     current_user = _resolve_media_user(request, db=db)
@@ -280,7 +280,7 @@ def update_media(
     media_id: str,
     payload: MediaUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Обновить координаты (геометки) для медиа, принадлежащего текущему пользователю."""
     logger.info(
@@ -341,7 +341,7 @@ def _cleanup_deleted_media_file(file_path: str | None) -> None:
 def delete_media(
     media_id: str,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ):
     """Переместить файл медиа в корзину (uploads/trash) и удалить запись БД."""
     logger.info("ACTION media.delete user_id=%s media_id=%s", current_user.id, media_id)

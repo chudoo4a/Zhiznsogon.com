@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from api.deps import get_current_user
 from api.helpers import resolve_user_names
 from api.schemas import GeneralChatListResponse, TripChatListResponse, TripChatMessageCreate
-from core.database import UserModel, create_general_chat_message, create_trip_chat_message, get_db, get_trip_by_id, list_general_chat_messages, list_trip_chat_messages
+from core.database import UserModel, create_general_chat_message, create_trip_chat_message, get_db, get_db_tx, get_trip_by_id, list_general_chat_messages, list_trip_chat_messages
 from core.policy import can_post_trip_chat, require_trip_edit, require_trip_view
 from core.error_handling import NotFoundError
 
@@ -25,7 +25,7 @@ def list_general_chat(
     limit: int = 100,
     offset: int = 0,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     limit = max(1, min(int(limit), 200))
     offset = max(0, int(offset))
@@ -47,7 +47,7 @@ def list_general_chat(
 def post_general_chat(
     payload: TripChatMessageCreate,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     # TODO(role-model): restrict/allow by role (guest/user/admin) when RBAC is added
     create_general_chat_message(user_id=current_user.id, text=payload.text, db=db)
@@ -71,7 +71,7 @@ def list_trip_chat(
     limit: int = 100,
     offset: int = 0,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     trip = _require_trip(trip_id, db)
     require_trip_view(current_user.id, trip, trip_id)
@@ -98,7 +98,7 @@ def post_trip_chat(
     trip_id: str,
     payload: TripChatMessageCreate,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     trip = _require_trip(trip_id, db)
     if not can_post_trip_chat(current_user.id, trip):

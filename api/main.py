@@ -43,6 +43,7 @@ from core.database import (
     UserModel,
     create_user,
     get_db,
+    get_db_tx,
     get_user_by_email,
     get_user_by_id,
     get_user_by_username,
@@ -307,7 +308,7 @@ from api.trip_utils import trip_summary_dict as _trip_summary_dict, trip_detail_
 # ============ Health check ============
 
 @app.get("/health")
-def health_check(db: Session = Depends(get_db)):
+def health_check(db: Session = Depends(get_db_tx)):
     """Health check for deployment monitoring."""
     try:
         db.execute(text("SELECT 1"))
@@ -345,7 +346,7 @@ def _set_auth_cookie(response: JSONResponse, token: str, remember: bool = False)
 
 
 @app.post("/auth/register", response_model=AuthResponse)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, db: Session = Depends(get_db_tx)):
     """Register a new user and return an access token."""
     try:
         user = create_user(
@@ -374,7 +375,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @app.post("/auth/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, db: Session = Depends(get_db_tx)):
     """Login with username or email + password and return an access token."""
     login_name = payload.username
     user = get_user_by_username(login_name, db=db)
@@ -417,7 +418,7 @@ def get_me(current_user: UserModel = Depends(get_current_user)) -> dict:
 def update_me(
     payload: UserUpdateRequest,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Update current user's profile (display_name, home coordinates)."""
     updated = update_user_profile(
@@ -436,7 +437,7 @@ def update_me(
 async def upload_avatar(
     file: UploadFile = File(...),
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ) -> dict:
     """Upload and set current user's avatar (image only)."""
     filename = file.filename or ""
@@ -492,7 +493,7 @@ def get_my_avatar(
 def get_avatar_by_uid(
     request: Request,
     uid: str = Query(...),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_tx),
 ):
     """Return avatar by user id (requires auth; only own avatar allowed)."""
     auth = request.headers.get("authorization") or request.headers.get("Authorization")
