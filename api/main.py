@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Annotated, Optional
 
 from sqlalchemy.orm import Session
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from pydantic import field_validator
 from fastapi.exceptions import RequestValidationError
@@ -432,6 +432,7 @@ def update_me(
 
 @app.post("/auth/me/avatar", response_model=UserResponse)
 async def upload_avatar(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -453,14 +454,22 @@ async def upload_avatar(
     validate_image_magic_bytes(content)
     old_path = current_user.avatar_path
     stored_path = default_storage.save(content, filename)
-    updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path, db=db)
-    if old_path and old_path != stored_path:
-        try:
-            default_storage.delete(old_path)
-        except Exception as e:
-            logger.warning("Failed to delete old avatar for user_id=%s: %s", current_user.id, e)
+    try:
+        updated = update_user_profile(user_id=current_user.id, avatar_path=stored_path, db=db)
+    except Exception:
+        default_storage.delete(stored_path)
+        raise
     if updated is None:
+        default_storage.delete(stored_path)
         raise NotFoundError("User", current_user.id)
+    # Delete old avatar only after response/commit succeeds.
+    if old_path and old_path != stored_path:
+        def _cleanup_old_avatar(path: str) -> None:
+            try:
+                default_storage.delete(path)
+            except Exception as e:
+                logger.warning("Failed to delete old avatar path=%s err=%s", path, e)
+        background_tasks.add_task(_cleanup_old_avatar, old_path)
     return {"success": True, "user": _user_dict(updated)}
 
 
