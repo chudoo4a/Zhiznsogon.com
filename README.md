@@ -152,6 +152,11 @@ cd frontend && npm test -- --run
 - Alembic is the canonical schema migration path: `alembic upgrade head`.
 - Для существующей БД, созданной старым bootstrap/init_db (без alembic_version): сначала сделать backup, проверить схему, затем выполнить `alembic stamp 0001_baseline` и `alembic upgrade head` (не запускать на неизвестной/непроверенной БД).
 - Перед применением миграций на проде: `./scripts/check_migrations.sh` (на чистой БД) и backup файла/тома БД.
+
+### Очистка orphan uploads (P1 ops)
+- Dry-run: `python3 scripts/cleanup_orphan_uploads.py --db sqlite:///./data/travel.db --uploads-dir ./uploads`
+- Реальный перенос в `uploads/trash` (только после проверки): `python3 scripts/cleanup_orphan_uploads.py --db sqlite:///./data/travel.db --uploads-dir ./uploads --apply --yes`
+- Для cron/systemd timer использовать dry-run/отчёт или запуск с явными `--db/--uploads-dir`; не запускать без backup-политики.
 - Existing DB (legacy): `alembic stamp 0001_baseline` once, then `alembic upgrade head`.
 - Legacy `scripts/run_migrations.py` / `migrations/*.sql` are kept for compatibility only; do not add new schema changes there.
 - Auth: HttpOnly cookie + Authorization header; media/avatar do not accept JWT in URL.
