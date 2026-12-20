@@ -204,7 +204,8 @@ async def rate_limit_middleware(request: Request, call_next):
     if not rate_limit_enabled():
         return await call_next(request)
     path = request.url.path or ""
-    if path == "/health":
+    # Skip health and read-only asset/content endpoints (thumbnails/avatars/map tiles are loaded as GETs).
+    if path == "/health" or request.method in ("GET", "HEAD", "OPTIONS"):
         return await call_next(request)
     ip = (request.client.host if request.client else "unknown") or "unknown"
     window = int(_time.time() // 60)
