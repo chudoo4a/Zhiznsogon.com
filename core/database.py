@@ -560,30 +560,34 @@ from contextlib import contextmanager
 
 @contextmanager
 def _managed_session(db: Session | None = None):
-    """Borrow request session or create an owned session."""
+    """Borrow request session or create an owned session.
+
+    Owned sessions auto-commit on success. Request-scoped sessions flush on
+    success (request lifecycle owns final commit/rollback).
+    """
     if db is not None:
-        yield db
+        try:
+            yield db
+            db.flush()
+        except Exception:
+            db.rollback()
+            raise
         return
     session = SessionLocal()
-    session.info["_tw_owned"] = True
-    weakref.finalize(session, session.close)
+    session.expire_on_commit = False
     try:
         yield session
+        session.commit()
     except Exception:
         session.rollback()
         raise
     finally:
-        try:
-            session.close()
-        except Exception:
-            pass
+        session.close()
 
 
 def _commit(db: Session | None, session: Session) -> None:
-    if session.info.get("_tw_owned"):
-        session.commit()
-    else:
-        session.flush()
+    # Compat shim during migration: explicit flush for callers that still call it.
+    session.flush()
 
 
 def SessionLocal() -> Session:

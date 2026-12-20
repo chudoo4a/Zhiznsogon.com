@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 import mimetypes
 import os
@@ -192,8 +193,11 @@ app.add_middleware(
 async def request_id_middleware(request: Request, call_next):
     req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
     request.state.request_id = req_id
+    start = time.perf_counter()
     response = await call_next(request)
+    duration_ms = int((time.perf_counter() - start) * 1000)
     response.headers["X-Request-ID"] = req_id
+    logger.info("request method=%s path=%s status=%s duration_ms=%s request_id=%s", request.method, request.url.path, response.status_code, duration_ms, req_id)
     return response
 
 
