@@ -125,6 +125,18 @@ class TripRouteVersionModel(Base):
     route_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
+class TripRouteSegmentModel(Base):
+    """User-defined route segment with comment/metadata (extensible)."""
+    __tablename__ = "trip_route_segments"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    point_idxs_json = Column(Text, nullable=False, default="[]")
+    color = Column(String, nullable=False, default="#ff3b30")
+    comment = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
 
 class GeneralChatMessageModel(Base):
     """General chat message (all authenticated users)."""

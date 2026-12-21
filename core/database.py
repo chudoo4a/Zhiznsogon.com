@@ -355,6 +355,21 @@ def _create_tables_raw(db_path: str) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_user_id ON trip_route_versions (user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_created_at ON trip_route_versions (created_at)")
     cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_route_segments ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "user_id VARCHAR NOT NULL, "
+        "point_idxs_json TEXT NOT NULL DEFAULT '[]', "
+        "color VARCHAR NOT NULL DEFAULT '#ff3b30', "
+        "comment TEXT, "
+        "created_at DATETIME NOT NULL, "
+        "updated_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_segments_trip_id ON trip_route_segments (trip_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_segments_user_id ON trip_route_segments (user_id)")
+    cursor.execute(
         "CREATE TABLE IF NOT EXISTS general_chat_messages ("
         "id VARCHAR NOT NULL PRIMARY KEY, "
         "user_id VARCHAR NOT NULL, "

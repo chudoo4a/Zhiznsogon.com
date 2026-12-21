@@ -85,6 +85,7 @@ export default function TripDetailPage() {
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const segmentColors = ["#ff3b30","#00e676","#2979ff","#ff9100","#e040fb","#00e5ff","#ffea00","#76ff03"];
+  const commentTimers = useRef<Record<string, any>>({});
   const [mapExpanded, setMapExpanded] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
@@ -104,43 +105,92 @@ export default function TripDetailPage() {
   useEffect(() => {
     if (!id) return;
     segmentsLoadedRef.current = false;
-    try {
-      const raw = localStorage.getItem(`trip_route_segments:${id}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x) => x && Array.isArray(x.pointIdxs)));
-        else setRouteSegments([]);
-      } else {
-        setRouteSegments([]);
+    (async () => {
+      try {
+        const r = await apiFetch<{segments: RouteSegment[]}>(`/trips/${id}/segments`);
+        const list = Array.isArray(r.segments) ? r.segments.filter((x:any) => x && Array.isArray(x.point_idxs)) : [];
+        setRouteSegments(list.map((x:any) => ({ id: String(x.id), color: x.color || '#ff3b30', pointIdxs: (x.point_idxs||[]).map((n:any)=>Number(n)).filter((n:number)=>Number.isFinite(n)), comment: x.comment || '' })));
+        // migrate localStorage once if server empty
+        if (list.length === 0) {
+          try {
+            const raw = localStorage.getItem(`trip_route_segments:${id}`);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                for (const seg of parsed.filter((x:any)=>x && Array.isArray(x.pointIdxs))) {
+                  try {
+                    const created = await apiFetch<{segment: any}>(`/trips/${id}/segments`, { method:'POST', body: JSON.stringify({ point_idxs: seg.pointIdxs, color: seg.color, comment: seg.comment || '' }) });
+                    if (created?.segment?.id) {
+                      setRouteSegments((prev) => {
+                        const exists = prev.some(p => p.id === created.segment.id);
+                        const mapped = { id: String(created.segment.id), color: created.segment.color || seg.color || '#ff3b30', pointIdxs: (created.segment.point_idxs||seg.pointIdxs||[]).map((n:any)=>Number(n)), comment: created.segment.comment || '' };
+                        return exists ? prev : [...prev, mapped];
+                      });
+                    }
+                  } catch {}
+                }
+                localStorage.removeItem(`trip_route_segments:${id}`);
+              }
+            }
+          } catch {}
+        }
+      } catch {
+        // fallback to localStorage
+        try {
+          const raw = localStorage.getItem(`trip_route_segments:${id}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x:any) => x && Array.isArray(x.pointIdxs)).map((x:any)=>({id:String(x.id), color:x.color||'#ff3b30', pointIdxs:(x.pointIdxs||[]).map((n:any)=>Number(n)), comment:x.comment||''})));
+          }
+        } catch {}
+      } finally {
+        segmentsLoadedRef.current = true;
       }
-    } catch { setRouteSegments([]); }
-    // mark loaded after state queued (next tick) to avoid overwrite
-    setTimeout(() => { segmentsLoadedRef.current = true; }, 0);
+    })();
   }, [id]);
-  useEffect(() => {
-    if (!id) return;
-    if (!segmentsLoadedRef.current) return;
-    try { localStorage.setItem(`trip_route_segments:${id}`, JSON.stringify(routeSegments)); } catch {}
-  }, [id, routeSegments]);
 
   function toggleMainPointSelection(idx: number) {
     setSelectedMainIdxs((prev) => prev.includes(idx) ? prev.filter(x => x !== idx) : [...prev, idx]);
   }
-  function createRouteSegment() {
+  async function createRouteSegment() {
     const pts = selectedMainIdxs.slice().sort((a,b)=>a-b);
-    if (pts.length < 2) return;
+    if (pts.length < 2 || !id) return;
     const color = segmentColors[routeSegments.length % segmentColors.length];
-    const seg = { id: String(Date.now()) + Math.random().toString(16).slice(2), color, pointIdxs: pts, comment: "" };
-    setRouteSegments((prev) => [...prev, seg]);
-    setSelectedMainIdxs([]);
-    setActiveSegmentId(seg.id);
+    try {
+      const r = await apiFetch<{segment:any}>(`/trips/${id}/segments`, { method:'POST', body: JSON.stringify({ point_idxs: pts, color, comment: '' }) });
+      const seg = r.segment;
+      const mapped = { id: String(seg.id), color: seg.color || color, pointIdxs: (seg.point_idxs||pts).map((n:any)=>Number(n)), comment: seg.comment || '' };
+      setRouteSegments((prev) => [...prev, mapped]);
+      setSelectedMainIdxs([]);
+      setActiveSegmentId(mapped.id);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Не удалось создать отрезок');
+    }
   }
-  function deleteRouteSegment(id: string) {
-    setRouteSegments((prev) => prev.filter(s => s.id !== id));
-    setActiveSegmentId((cur) => cur === id ? null : cur);
+  async function deleteRouteSegment(segId: string) {
+    if (!id) return;
+    const prev = routeSegments;
+    setRouteSegments((p) => p.filter(s => s.id !== segId));
+    setActiveSegmentId((cur) => cur === segId ? null : cur);
+    try {
+      await apiFetch(`/trips/${id}/segments/${segId}`, { method:'DELETE' });
+    } catch (e) {
+      setRouteSegments(prev);
+      setActionError(e instanceof Error ? e.message : 'Не удалось удалить отрезок');
+    }
   }
-  function updateRouteSegmentComment(id: string, comment: string) {
-    setRouteSegments((prev) => prev.map(s => s.id === id ? { ...s, comment } : s));
+  function updateRouteSegmentComment(segId: string, comment: string) {
+    setRouteSegments((prev) => prev.map(s => s.id === segId ? { ...s, comment } : s));
+    if (!id) return;
+    const timers = commentTimers.current;
+    if (timers[segId]) clearTimeout(timers[segId]);
+    timers[segId] = setTimeout(async () => {
+      try {
+        await apiFetch(`/trips/${id}/segments/${segId}`, { method:'PATCH', body: JSON.stringify({ comment }) });
+      } catch (e) {
+        console.warn('segment comment save failed', e);
+      }
+    }, 500);
   }
 
   const routePoints = useMemo<RoutePoint[]>(() => {

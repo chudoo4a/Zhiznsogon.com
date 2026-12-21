@@ -25,6 +25,10 @@ from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, Trave
 from core.policy import require_trip_edit, require_trip_view
 from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_route_versions, list_trips_for_user, record_route_version
 from core.observability import log_event
+import json as _json
+import uuid as _uuid
+from datetime import datetime as _dt, timezone as _tz
+from core.db.models import TripRouteSegmentModel
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -224,3 +228,129 @@ def get_trip_route_versions(
     items = list_route_versions(db=db, trip_id=trip_id, limit=limit)
     log_event(logger, logging.INFO, "trip.route_versions.list.ok", user_id=current_user.id, trip_id=trip_id, count=len(items))
     return {"success": True, "versions": items}
+
+
+def _segment_dict(seg) -> dict:
+    try:
+        point_idxs = _json.loads(seg.point_idxs_json or "[]")
+        if not isinstance(point_idxs, list):
+            point_idxs = []
+    except Exception:
+        point_idxs = []
+    return {
+        "id": seg.id,
+        "trip_id": seg.trip_id,
+        "user_id": seg.user_id,
+        "point_idxs": [int(x) for x in point_idxs if isinstance(x, int) or (isinstance(x, str) and str(x).lstrip('-').isdigit())],
+        "color": seg.color,
+        "comment": seg.comment or "",
+        "created_at": seg.created_at.isoformat() if seg.created_at else None,
+        "updated_at": seg.updated_at.isoformat() if seg.updated_at else None,
+    }
+
+
+@router.get("/trips/{trip_id}/segments")
+def list_trip_segments(
+    trip_id: str,
+    current_user: UserModel | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    if current_user is None and not public_read_enabled():
+        raise UnauthorizedError("Требуется авторизация")
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_view(getattr(current_user, "id", None), trip, trip_id)
+    rows = db.query(TripRouteSegmentModel).filter(TripRouteSegmentModel.trip_id == trip_id).order_by(TripRouteSegmentModel.created_at.asc()).all()
+    log_event(logger, logging.INFO, "trip.segments.list.ok", user_id=getattr(current_user, "id", None), trip_id=trip_id, count=len(rows))
+    return {"success": True, "segments": [_segment_dict(r) for r in rows]}
+
+
+@router.post("/trips/{trip_id}/segments")
+def create_trip_segment(
+    trip_id: str,
+    payload: dict,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db_tx),
+) -> dict:
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_edit(current_user.id, trip, trip_id)
+    point_idxs = payload.get("point_idxs") or []
+    if not isinstance(point_idxs, list):
+        point_idxs = []
+    clean_idxs = []
+    for x in point_idxs:
+        if isinstance(x, int):
+            clean_idxs.append(x)
+        elif isinstance(x, str) and x.lstrip('-').isdigit():
+            clean_idxs.append(int(x))
+    clean_idxs = sorted(set(clean_idxs))
+    if len(clean_idxs) < 2:
+        raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message="Нужно минимум 2 точки для отрезка", status=422)
+    color = str(payload.get("color") or "#ff3b30")[:20]
+    comment = payload.get("comment")
+    if comment is not None:
+        comment = str(comment)[:5000]
+    now = _dt.now(_tz.utc).replace(tzinfo=None)
+    seg = TripRouteSegmentModel(
+        id=str(_uuid.uuid4()),
+        trip_id=trip_id,
+        user_id=current_user.id,
+        point_idxs_json=_json.dumps(clean_idxs),
+        color=color,
+        comment=comment or "",
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(seg)
+    db.flush()
+    log_event(logger, logging.INFO, "trip.segments.create.ok", user_id=current_user.id, trip_id=trip_id, segment_id=seg.id, points_count=len(clean_idxs))
+    return {"success": True, "segment": _segment_dict(seg)}
+
+
+@router.patch("/trips/{trip_id}/segments/{segment_id}")
+def update_trip_segment(
+    trip_id: str,
+    segment_id: str,
+    payload: dict,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db_tx),
+) -> dict:
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_edit(current_user.id, trip, trip_id)
+    seg = db.query(TripRouteSegmentModel).filter(TripRouteSegmentModel.id == segment_id, TripRouteSegmentModel.trip_id == trip_id).first()
+    if seg is None:
+        raise NotFoundError("Segment", segment_id)
+    if "comment" in payload:
+        seg.comment = str(payload.get("comment") or "")[:5000]
+    if "color" in payload and payload.get("color"):
+        seg.color = str(payload.get("color"))[:20]
+    if "point_idxs" in payload and isinstance(payload.get("point_idxs"), list):
+        clean_idxs = []
+        for x in payload.get("point_idxs") or []:
+            if isinstance(x, int): clean_idxs.append(x)
+            elif isinstance(x, str) and x.lstrip('-').isdigit(): clean_idxs.append(int(x))
+        clean_idxs = sorted(set(clean_idxs))
+        if len(clean_idxs) >= 2:
+            seg.point_idxs_json = _json.dumps(clean_idxs)
+    seg.updated_at = _dt.now(_tz.utc).replace(tzinfo=None)
+    db.add(seg)
+    db.flush()
+    log_event(logger, logging.INFO, "trip.segments.update.ok", user_id=current_user.id, trip_id=trip_id, segment_id=segment_id)
+    return {"success": True, "segment": _segment_dict(seg)}
+
+
+@router.delete("/trips/{trip_id}/segments/{segment_id}")
+def delete_trip_segment(
+    trip_id: str,
+    segment_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db_tx),
+) -> dict:
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_edit(current_user.id, trip, trip_id)
+    seg = db.query(TripRouteSegmentModel).filter(TripRouteSegmentModel.id == segment_id, TripRouteSegmentModel.trip_id == trip_id).first()
+    if seg is None:
+        raise NotFoundError("Segment", segment_id)
+    db.delete(seg)
+    db.flush()
+    log_event(logger, logging.INFO, "trip.segments.delete.ok", user_id=current_user.id, trip_id=trip_id, segment_id=segment_id)
+    return {"success": True}
