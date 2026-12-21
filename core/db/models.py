@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, MetaData, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base(metadata=MetaData())
@@ -108,6 +108,21 @@ class TripEventModel(Base):
     event_type = Column(String, nullable=False)  # created, updated
     trip_name = Column(String, nullable=False)
     message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+class TripRouteVersionModel(Base):
+    """Lightweight route snapshots for debugging/audit of route edits."""
+    __tablename__ = "trip_route_versions"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    source = Column(String, nullable=False, default="update")  # update|import|draw|clear
+    route_format = Column(String, nullable=True)
+    points_count = Column(Integer, nullable=False, default=0)
+    manual_count = Column(Integer, nullable=False, default=0)
+    labeled_count = Column(Integer, nullable=False, default=0)
+    distance_km = Column(Float, nullable=True)
+    route_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
 

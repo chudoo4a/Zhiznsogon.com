@@ -336,6 +336,25 @@ def _create_tables_raw(db_path: str) -> None:
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_events_created_at ON trip_events (created_at)")
     cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_route_versions ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "user_id VARCHAR NOT NULL, "
+        "source VARCHAR NOT NULL DEFAULT 'update', "
+        "route_format VARCHAR, "
+        "points_count INTEGER NOT NULL DEFAULT 0, "
+        "manual_count INTEGER NOT NULL DEFAULT 0, "
+        "labeled_count INTEGER NOT NULL DEFAULT 0, "
+        "distance_km REAL, "
+        "route_json TEXT NOT NULL, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_trip_id ON trip_route_versions (trip_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_user_id ON trip_route_versions (user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_created_at ON trip_route_versions (created_at)")
+    cursor.execute(
         "CREATE TABLE IF NOT EXISTS general_chat_messages ("
         "id VARCHAR NOT NULL PRIMARY KEY, "
         "user_id VARCHAR NOT NULL, "

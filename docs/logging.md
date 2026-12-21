@@ -26,3 +26,9 @@
 2. Лог успеха (результирующие идентификаторы/счётчики).
 3. Лог ошибки/конфликта/валидации (код/причина без секретов).
 4. Корреляцию по `request_id` (backend) и `requestId` (frontend).
+
+## Состояние объектов (lightweight)
+
+- `POST /client-logs` — принимает небольшие клиентские события (ошибки/действия UI) и пишет их в backend-лог с `request_id/user_id`.
+- `trip_route_versions` (миграция `0003_trip_route_versions`) — снимки маршрута при изменении (`route_json` + счётчики точек/manual/labeled + distance/format/source/user/time). Позволяет понять, что было сохранено при конкретном действии.
+- `GET /trips/{trip_id}/route-versions` (owner) — просмотр истории версий маршрута.

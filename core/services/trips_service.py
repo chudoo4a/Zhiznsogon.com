@@ -1,10 +1,64 @@
 from __future__ import annotations
 
+import json
 import logging
+import uuid
+from datetime import datetime, timezone
 
 from core.database import create_trip as db_create_trip, create_trip_event, get_trip_wall_item
+from core.db.models import TripRouteVersionModel
 
 logger = logging.getLogger("travel_website.api")
+
+def record_route_version(*, db, trip_id: str, user_id: str, source: str, route_format: str | None, route_points: list, distance_km: float | None = None) -> None:
+    """Store lightweight route snapshot for audit/debug (no secrets, no PII beyond ids)."""
+    try:
+        points = route_points or []
+        manual_count = sum(1 for p in points if isinstance(p, dict) and p.get("manual"))
+        labeled_count = sum(1 for p in points if isinstance(p, dict) and p.get("label"))
+        v = TripRouteVersionModel(
+            id=str(uuid.uuid4()),
+            trip_id=trip_id,
+            user_id=user_id,
+            source=source,
+            route_format=route_format,
+            points_count=len(points),
+            manual_count=manual_count,
+            labeled_count=labeled_count,
+            distance_km=distance_km,
+            route_json=json.dumps(points, ensure_ascii=False),
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(v)
+        db.flush()
+    except Exception:
+        logger.warning("Failed to record route version trip_id=%s", trip_id, exc_info=True)
+
+
+def list_route_versions(*, db, trip_id: str, limit: int = 20) -> list[dict]:
+    rows = (
+        db.query(TripRouteVersionModel)
+        .filter(TripRouteVersionModel.trip_id == trip_id)
+        .order_by(TripRouteVersionModel.created_at.desc())
+        .limit(max(1, min(int(limit), 100)))
+        .all()
+    )
+    out = []
+    for r in rows:
+        out.append({
+            "id": r.id,
+            "trip_id": r.trip_id,
+            "user_id": r.user_id,
+            "source": r.source,
+            "route_format": r.route_format,
+            "points_count": r.points_count,
+            "manual_count": r.manual_count,
+            "labeled_count": r.labeled_count,
+            "distance_km": r.distance_km,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        })
+    return out
+
 
 
 def create_trip_with_event(*, db, current_user_id: str, name: str, description: str, route_points: list, route_format: str):

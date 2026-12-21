@@ -20,12 +20,12 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, List, Optional
 
 from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -335,7 +335,7 @@ async def general_exception_handler(request: Request, exc: Exception):
     )
 
 
-from api.deps import get_current_user
+from api.deps import get_current_user, get_optional_current_user
 
 
 # ============ Serialization helpers ============
@@ -515,6 +515,39 @@ def get_avatar_by_uid(
 
 
 # ============ TRIP ROUTES ============
+
+# ============ CLIENT LOGS (lightweight) ============
+
+class ClientLogItem(StrictModel):
+    level: str = Field(default="info", max_length=20)
+    event: str = Field(min_length=1, max_length=100)
+    message: Optional[str] = Field(default=None, max_length=500)
+    trip_id: Optional[str] = Field(default=None, max_length=100)
+    context: Optional[dict] = None
+
+class ClientLogRequest(StrictModel):
+    items: List[ClientLogItem] = Field(default_factory=list, max_length=50)
+
+
+@app.post("/client-logs")
+def post_client_logs(
+    payload: ClientLogRequest,
+    request: Request,
+    current_user: UserModel | None = Depends(get_optional_current_user),
+):
+    uid = getattr(current_user, "id", None) or getattr(request.state, "user_id", None)
+    for item in payload.items[:50]:
+        level = str(item.level).lower()
+        lvl = logging.ERROR if level == "error" else logging.WARNING if level == "warn" else logging.INFO
+        ctx = item.context or {}
+        # keep context compact/safe
+        safe_ctx = {}
+        for k, v in list(ctx.items())[:20]:
+            if isinstance(v, (str, int, float, bool)) or v is None:
+                safe_ctx[str(k)[:40]] = v
+        log_event(logger, lvl, f"client.{item.event}", user_id=uid, trip_id=item.trip_id, message=item.message, **safe_ctx)
+    return {"success": True, "accepted": min(len(payload.items), 50)}
+
 
 # ============ ROUTE PARSING ROUTES ============
 

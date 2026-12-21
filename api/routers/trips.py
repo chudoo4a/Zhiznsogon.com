@@ -23,7 +23,7 @@ from core.database import (
 )
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 from core.policy import require_trip_edit, require_trip_view
-from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_trips_for_user
+from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_route_versions, list_trips_for_user, record_route_version
 from core.observability import log_event
 
 router = APIRouter()
@@ -169,6 +169,16 @@ def update_trip_endpoint(
         raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message=str(e.message), status=422, metadata=e.metadata)
     if updated is None:
         raise NotFoundError("Trip", trip_id)
+    if payload.route_points is not None:
+        record_route_version(
+            db=db,
+            trip_id=trip_id,
+            user_id=current_user.id,
+            source="update",
+            route_format=payload.route_format or updated.route_format,
+            route_points=route_points or [],
+            distance_km=getattr(updated, "route_distance_km", None),
+        )
     try:
         changed = []
         if payload.name is not None and payload.name != old_name:
@@ -199,3 +209,18 @@ def update_trip_endpoint(
     log_event(logger, logging.INFO, "trip.update.ok", user_id=current_user.id, trip_id=trip_id, route_points_count=route_points_count, route_manual_count=route_manual_count, route_labeled_count=route_labeled_count)
     return {"success": True, "trip": enrich_trip_detail(db=db, trip=updated, current_user=current_user, wall=wall)}
 
+
+
+@router.get("/trips/{trip_id}/route-versions")
+def get_trip_route_versions(
+    trip_id: str,
+    limit: int = 20,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """List route version snapshots for trip owner (lightweight audit/debug)."""
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_edit(current_user.id, trip, trip_id)
+    items = list_route_versions(db=db, trip_id=trip_id, limit=limit)
+    log_event(logger, logging.INFO, "trip.route_versions.list.ok", user_id=current_user.id, trip_id=trip_id, count=len(items))
+    return {"success": True, "versions": items}
