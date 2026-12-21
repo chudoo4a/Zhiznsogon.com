@@ -279,19 +279,22 @@ export default function HomePage() {
           {showTripsLayer && mapTrips.map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
             const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
+            const routePalette = ["#1976d2","#d32f2f","#2e7d32","#ed6c02","#6a1b9a","#00838f","#c2185b","#5d4037","#558b2f","#ef6c00","#283593","#00897b"]; 
+            let h = 0; for (let i = 0; i < t.id.length; i++) h = (h * 31 + t.id.charCodeAt(i)) >>> 0;
+            const color = routePalette[h % routePalette.length];
             return (
               <Fragment key={`all-${t.id}`}>
                 {pts.length > 1 && (
                   <Polyline
                     positions={pts}
-                    pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", weight: 2, opacity: 0.55 }}
+                    pathOptions={{ color, weight: 2, opacity: 0.6 }}
                     eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
                   />
                 )}
                 <CircleMarker
                   center={pts[0]}
                   radius={4}
-                  pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", fillColor: t.is_owner ? "#1976d2" : "#8e24aa", fillOpacity: 0.8 }}
+                  pathOptions={{ color, fillColor: color, fillOpacity: 0.85 }}
                   eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
                 >
                   <Popup>{t.name} — {t.owner_name}</Popup>
