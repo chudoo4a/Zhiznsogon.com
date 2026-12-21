@@ -1,7 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Box, Button, Card, CardContent, TextField, Typography, Alert, Divider } from "@mui/material";
+import { Box, CardContent, TextField, Typography, Alert, Divider } from "@mui/material";
 import { useAuth } from "../contexts/AuthContext";
+import { AppButton, AppCard } from "../components/ui";
 
 export default function LoginPage() {
   const { login, register, user, loading } = useAuth();
@@ -36,7 +37,7 @@ export default function LoginPage() {
 
   return (
     <Box sx={{ maxWidth: 420, mx: "auto", mt: 4 }}>
-      <Card elevation={2}>
+      <AppCard>
         <CardContent>
           <Typography variant="h5" gutterBottom>
             {mode === "login" ? "Вход" : "Регистрация"}
@@ -80,22 +81,22 @@ export default function LoginPage() {
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
             {error && <Alert severity="error">{error}</Alert>}
-            <Button type="submit" variant="contained" disabled={submitting} size="large">
+            <AppButton type="submit" variant="contained" disabled={submitting} size="large">
               {submitting ? "..." : mode === "login" ? "Войти" : "Зарегистрироваться"}
-            </Button>
+            </AppButton>
           </Box>
           <Divider sx={{ my: 2 }} />
           {mode === "login" ? (
-            <Button fullWidth variant="outlined" onClick={() => { setMode("register"); setError(null); }}>
+            <AppButton fullWidth variant="outlined" onClick={() => { setMode("register"); setError(null); }}>
               Зарегистрироваться
-            </Button>
+            </AppButton>
           ) : (
-            <Button fullWidth variant="text" onClick={() => { setMode("login"); setError(null); }}>
+            <AppButton fullWidth variant="text" onClick={() => { setMode("login"); setError(null); }}>
               Уже есть аккаунт? Войти
-            </Button>
+            </AppButton>
           )}
         </CardContent>
-      </Card>
+      </AppCard>
     </Box>
   );
 }
