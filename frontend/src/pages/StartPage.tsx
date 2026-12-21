@@ -213,7 +213,7 @@ export default function StartPage() {
     return (
       <Fragment key={t.id}>
         {pts.length > 1 && (
-          <Polyline positions={pts} pathOptions={{ color, weight: 3, opacity: 0.85 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
+          <Polyline positions={pts} pathOptions={{ color, weight: 5, opacity: 1 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
         )}
         <CircleMarker center={start} radius={6} pathOptions={{ color, fillColor: color, fillOpacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }}>
           <Popup><div><strong>{t.name}</strong><div style={{ fontSize: 12, color: "#666" }}>{t.owner_name}</div><div style={{ fontSize: 12, marginTop: 4, color: "#1976d2" }}>Нажмите, чтобы открыть</div></div></Popup>

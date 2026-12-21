@@ -287,7 +287,7 @@ export default function HomePage() {
                 {pts.length > 1 && (
                   <Polyline
                     positions={pts}
-                    pathOptions={{ color, weight: 2, opacity: 0.6 }}
+                    pathOptions={{ color, weight: 5, opacity: 0.95 }}
                     eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
                   />
                 )}
@@ -303,7 +303,7 @@ export default function HomePage() {
             );
           })}
           {selectedRoutePoints.length > 1 && (
-            <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
+            <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#1565c0", weight: 5, opacity: 1 }} />
           )}
           {selectedTripMedia.map((m) => {
             const base = getApiBase();
