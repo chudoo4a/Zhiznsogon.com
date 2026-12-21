@@ -219,22 +219,18 @@ export function TripRoutePanel(p: Props) {
                 );
               })()}
 
-              {!p.isDrawingRoute && (
-                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-                  {p.drawnPoints.length >= 2 && (
-                    <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
-                  )}
-                  {p.drawnPoints.length === 0 && (
-                    <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить пустой маршрут</button>
-                  )}
-                  <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
-                </div>
-              )}
-              {p.isDrawingRoute && p.drawnPoints.length === 0 && (
-                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+              <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {p.drawnPoints.length >= 2 && (
+                  <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
+                )}
+                {p.drawnPoints.length === 0 && (
                   <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить пустой маршрут</button>
-                </div>
-              )}
+                )}
+                {!p.isDrawingRoute && p.drawnPoints.length === 1 && (
+                  <span style={{ fontSize: 12, color: "#666", alignSelf: "center" }}>Добавьте минимум 2 точки для сохранения маршрута</span>
+                )}
+                <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
+              </div>
             </div>
           )}
         </div>
