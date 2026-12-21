@@ -4,6 +4,7 @@ import L from "leaflet";
 import { apiFetch } from "../../api/client";
 import { snapToRoute } from "../../utils/geo";
 import { MapClickHandler, MapController, safeMediaUrl } from "./TripMapHelpers";
+import { AppButton } from "../ui";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 type MediaItem = {
@@ -189,8 +190,9 @@ export function TripRouteMapView(props: MapViewProps) {
                 )}
                 {canEdit && (
                   <div style={{ marginTop: 8 }}>
-                    <button
-                      type="button"
+                    <AppButton
+                      size="small"
+                      variant="outlined"
                       onClick={() => {
                         if (window.confirm("Удалить привязку координат у этого фото? Маркер будет убран с карты.")) {
                           void onUnbind(m.id);
@@ -198,7 +200,7 @@ export function TripRouteMapView(props: MapViewProps) {
                       }}
                     >
                       Удалить привязку
-                    </button>
+                    </AppButton>
                   </div>
                 )}
               </div>
