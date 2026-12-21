@@ -59,12 +59,30 @@ Don't:
 - Для submit-форм использовать `onSubmit` + `type="submit"`.
 - Состояние загрузки/отправки: `disabled` + текст «Сохранение…/Загрузка…».
 
+Шаблон:
+```tsx
+<Box component="form" onSubmit={onSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+  <TextField label="Название" value={name} onChange={...} required fullWidth />
+  {error && <Alert severity="error">{error}</Alert>}
+  <AppButton type="submit" variant="contained" disabled={saving}>
+    {saving ? "Сохранение..." : "Сохранить"}
+  </AppButton>
+</Box>
+```
+
 ## 6. Состояния UI
 Обязательные состояния для новых фич:
 - Loading: `CircularProgress` или явный текст.
-- Empty: понятный текст («Пока нет…»).
-- Error: читаемое сообщение, не только console.
+- Empty: понятный текст («Пока нет…») с `color="text.secondary"`.
+- Error: читаемое сообщение (`Alert` или `Typography color="error"`), не только console.
 - Disabled/busy: кнопки блокируются при асинхронной операции.
+
+Минимальный паттерн:
+```tsx
+{loading && <CircularProgress size={24} />}
+{error && <Alert severity="error">{error}</Alert>}
+{!loading && items.length === 0 && <Typography color="text.secondary">Пока нет данных</Typography>}
+```
 
 ## 7. Модалки
 Использовать `frontend/src/components/ui/AppModal.tsx` для новых модалок.
@@ -88,8 +106,15 @@ Don't:
 - `BaseMapLayers` и `CompassOverlay` использовать как есть.
 - Для кнопок поверх карты важна читаемость (допустим полупрозрачный фон).
 - Не ломать fullscreen/resize/drag поведения.
+- Цвета маршрутов/сегментов (данные, не UI-тема): `frontend/src/utils/routeColors.ts` (`SEGMENT_COLORS`, `DEFAULT_SEGMENT_COLOR`, `assignRouteColors`). 
 
-## 10. Чеклист перед коммитом UI
+## 10. Исключения (не унифицировать вслепую)
+- `TripRating.tsx` — кастомные звёзды (half-star логика).
+- Emoji-пикеры / выбор фона/обложки (маленькие tile-кнопки) — можно оставлять кастомными, но в палитре.
+- Leaflet popup/marker HTML-строки — не переписывать в MUI-компоненты.
+- Fullscreen map overlays — спец-кейсы, не обязаны использовать `AppModal`.
+
+## 11. Чеклист перед коммитом UI
 - [ ] Кнопки выглядят одинаково на обычном фоне и поверх карты.
 - [ ] Нет новых «случайных» hex-цветов в обычных компонентах.
 - [ ] Ошибки/disabled/loading состояния видимы.
