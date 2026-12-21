@@ -194,7 +194,7 @@ export function TripRoutePanel(p: Props) {
       )}
       </div>
 
-      {p.isOwner && (
+      {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
         <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", flex: "0 0 340px", minWidth: 300, maxWidth: 380, order: 1, alignSelf: "flex-start" }}>
 
           {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
