@@ -88,7 +88,7 @@ export default function TripDetailPage() {
   const commentTimers = useRef<Record<string, any>>({});
   const [mapExpanded, setMapExpanded] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
-  const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
+  const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
   const isOwner = trip?.is_owner === true;
