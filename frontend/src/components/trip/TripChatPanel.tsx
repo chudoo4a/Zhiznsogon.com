@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api/client";
+import { AppButton } from "../ui";
 
 type ChatMessage = { id: string; user_id: string; text: string; created_at?: string; author_name?: string };
 
@@ -92,9 +93,9 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
       )}
       {canPost ? (
         <div style={{ display: "flex", gap: 6, minWidth: 0 }}>
-          <button type="button" onClick={() => setShowEmoji((v) => !v)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0 }} title="Эмодзи">😊</button>
+          <AppButton size="small" variant="outlined" onClick={() => setShowEmoji((v) => !v)} sx={{ minWidth: 40, px: 1, flexShrink: 0 }} title="Эмодзи">😊</AppButton>
           <input type="text" placeholder="Сообщение..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void onSend(); }} style={{ flex: 1, minWidth: 0, padding: 6, borderRadius: 6, border: "1px solid #9bbad1" }} />
-          <button type="button" onClick={() => void onSend()} disabled={!text.trim() || sending} title="Отправить (Enter)" style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", flexShrink: 0, fontSize: 18, lineHeight: 1 }}>↵</button>
+          <AppButton size="small" variant="outlined" onClick={() => void onSend()} disabled={!text.trim() || sending} title="Отправить (Enter)" sx={{ minWidth: 40, px: 1, flexShrink: 0, fontSize: 18, lineHeight: 1 }}>↵</AppButton>
         </div>
       ) : (
         <div style={{ fontSize: 12, color: "#666" }}>Только владелец поездки может писать в чат.</div>
