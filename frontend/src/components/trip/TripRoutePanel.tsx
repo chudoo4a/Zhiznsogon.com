@@ -45,6 +45,11 @@ type Props = {
   startResize: (e: MouseEvent) => void;
   hasOriginalRoute: boolean;
   setUseRoadRouting: (v: boolean) => void;
+  selectedMainIdxs?: number[];
+  routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
+  onToggleMainPoint?: (idx: number) => void;
+  onCreateRouteSegment?: () => void;
+  onDeleteRouteSegment?: (id: string) => void;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -130,6 +135,7 @@ export function TripRoutePanel(p: Props) {
             setActionError={p.setActionError}
             loadData={p.loadData}
             canEdit={p.isOwner}
+            routeSegments={p.routeSegments}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />
@@ -190,6 +196,7 @@ export function TripRoutePanel(p: Props) {
               {(() => {
                 const mainPoints = p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter(x => x.pt.manual);
                 if (mainPoints.length === 0) return null;
+                const selected = new Set(p.selectedMainIdxs || []);
                 return (
                   <div style={{ marginTop: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Основные точки маршрута ({mainPoints.length})</div>
@@ -197,14 +204,18 @@ export function TripRoutePanel(p: Props) {
                       {mainPoints.map((item, i) => {
                         const next = mainPoints[i + 1];
                         const dist = next ? haversineKm(item.pt, next.pt) : null;
+                        const checked = selected.has(item.idx);
                         return (
-                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                            <div style={{ flex: "1 1 220px" }}>
-                              <div style={{ fontSize: 13 }}>
-                                <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(5)}, {item.pt.lng.toFixed(5)})</span>
+                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: checked ? "#fff3e0" : undefined }}>
+                            <label style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 220px", cursor: "pointer" }}>
+                              <input type="checkbox" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
+                              <div>
+                                <div style={{ fontSize: 13 }}>
+                                  <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(5)}, {item.pt.lng.toFixed(5)})</span>
+                                </div>
+                                {dist !== null && <div style={{ fontSize: 12, color: "#666" }}>↓ до следующей: ~{dist.toFixed(2)} км</div>}
                               </div>
-                              {dist !== null && <div style={{ fontSize: 12, color: "#666" }}>↓ до следующей: ~{dist.toFixed(2)} км</div>}
-                            </div>
+                            </label>
                             <div style={{ display: "flex", gap: 4 }}>
                               <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</button>
                               <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</button>
@@ -214,6 +225,21 @@ export function TripRoutePanel(p: Props) {
                         );
                       })}
                     </div>
+                    <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <button type="button" style={{ padding: "4px 10px" }} onClick={() => p.onCreateRouteSegment?.()} disabled={(p.selectedMainIdxs?.length || 0) < 2}>Создать отрезок</button>
+                      <span style={{ fontSize: 12, color: "#666" }}>Выберите 2+ точки и создайте отрезок (цветной на карте).</span>
+                    </div>
+                    {(p.routeSegments?.length || 0) > 0 && (
+                      <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {p.routeSegments!.map((seg, i) => (
+                          <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #ddd", borderRadius: 12, background: "#fff", fontSize: 12 }}>
+                            <span style={{ width: 10, height: 10, borderRadius: 2, background: seg.color, display: "inline-block" }} />
+                            Отрезок {i + 1} ({seg.pointIdxs.length} точ.)
+                            <button type="button" onClick={() => p.onDeleteRouteSegment?.(seg.id)} style={{ padding: "0 4px" }}>x</button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Перенести точку можно стрелками (порядок) или перетаскиванием маркера на карте.</div>
                   </div>
                 );

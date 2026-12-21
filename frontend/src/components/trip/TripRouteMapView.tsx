@@ -35,10 +35,11 @@ type MapViewProps = {
   setActionError: (v: string | null) => void;
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
   canEdit?: boolean;
+  routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [] } = props;
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
@@ -70,9 +71,20 @@ export function TripRouteMapView(props: MapViewProps) {
       {drawnPoints.length > 1 && (
         <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
       )}
+      {routeSegments.map((seg) => {
+        const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
+        const valid = seg.pointIdxs.filter((i) => i >= 0 && i < src.length).sort((a,b)=>a-b);
+        if (valid.length < 2) return null;
+        const start = valid[0];
+        const end = valid[valid.length - 1];
+        const pts = src.slice(start, end + 1);
+        if (pts.length < 2) return null;
+        return <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} />;
+      })}
       {drawnPoints.map((p, idx) => {
-        // Avoid rendering thousands of draggable markers (road-routing geometry).
-        const showMarker = drawnPoints.length <= 200 || idx === 0 || idx === drawnPoints.length - 1 || idx % 10 === 0;
+        // Show only main/manual points (and endpoints when no manual points exist) to avoid clutter.
+        const manualOnly = drawnPoints.filter((x) => x.manual);
+        const showMarker = manualOnly.length > 0 ? !!p.manual : (idx === 0 || idx === drawnPoints.length - 1);
         if (!showMarker) return null;
         return (
         <Marker
@@ -85,7 +97,9 @@ export function TripRouteMapView(props: MapViewProps) {
               onUpdateDrawPoint?.(idx, pos.lat, pos.lng);
             },
           }}
-        />
+        >
+          <Popup>{p.label || `Точка ${idx + 1}`}</Popup>
+        </Marker>
         );
       })}
       {!isDrawingRoute && routePoints.length > 1 && (
@@ -102,13 +116,15 @@ export function TripRouteMapView(props: MapViewProps) {
         </Marker>
       )}
       {showRoutePoints && !isDrawingRoute &&
-        downsampledRoutePoints.map((p, idx) => (
+        routePoints.filter((p) => p.manual).map((p, idx) => (
           <CircleMarker
-            key={`rp-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}-${idx}`}
+            key={`rp-main-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}-${idx}`}
             center={[p.lat, p.lng]}
-            radius={Math.max(3, Math.min(8, zoom * 0.6))}
-            pathOptions={{ color: "green", fillColor: "green", fillOpacity: 0.8 }}
-          />
+            radius={Math.max(5, Math.min(9, zoom * 0.7))}
+            pathOptions={{ color: "#2e7d32", fillColor: "#2e7d32", fillOpacity: 0.9 }}
+          >
+            <Popup>{p.label || `Основная точка ${idx + 1}`}</Popup>
+          </CircleMarker>
         ))}
       {mediaWithCoords.map((m) => {
         const thumbSrc = safeMediaUrl(base, m.thumb_url);
