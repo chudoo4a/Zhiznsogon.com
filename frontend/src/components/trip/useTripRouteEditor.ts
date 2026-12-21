@@ -47,13 +47,23 @@ export function useTripRouteEditor(opts: {
   function finishDrawingRoute() { setIsDrawingRoute(false); }
   function clearDrawnRoute() { setDrawnPoints([]); historyRef.current = []; setIsDrawingRoute(false); }
   function undoLastPoint() {
-    const prev = historyRef.current.pop();
-    if (prev) {
-      setDrawnPoints(prev);
-    } else {
-      // fallback: remove last point
-      setDrawnPoints((p) => p.slice(0, -1));
+    const snapshot = historyRef.current.pop();
+    if (snapshot) {
+      setDrawnPoints(snapshot);
+      return;
     }
+    // Fallback (e.g. after hot reload / old state): remove last manual point and trailing auto points.
+    setDrawnPoints((prev) => {
+      if (prev.length === 0) return prev;
+      let lastManual = -1;
+      for (let i = prev.length - 1; i >= 0; i--) {
+        if (prev[i].manual) { lastManual = i; break; }
+      }
+      if (lastManual === -1) return prev.slice(0, -1);
+      if (lastManual === 0) return [];
+      // keep everything before last manual point
+      return prev.slice(0, lastManual);
+    });
   }
 
   async function addPoint(lat: number, lng: number, label?: string | null) {
