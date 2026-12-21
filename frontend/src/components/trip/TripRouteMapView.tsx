@@ -36,10 +36,11 @@ type MapViewProps = {
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
   canEdit?: boolean;
   routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
+  selectedMainIdxs?: number[];
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [] } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [] } = props;
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
@@ -81,6 +82,14 @@ export function TripRouteMapView(props: MapViewProps) {
         if (pts.length < 2) return null;
         return <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} />;
       })}
+      {(() => {
+        const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
+        const valid = selectedMainIdxs.filter((i) => i >= 0 && i < src.length).sort((a,b)=>a-b);
+        if (valid.length < 2) return null;
+        const pts = src.slice(valid[0], valid[valid.length - 1] + 1);
+        if (pts.length < 2) return null;
+        return <Polyline positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#ff00ff", weight: 7, opacity: 0.9, dashArray: "10 6" }} />;
+      })()}
       {drawnPoints.map((p, idx) => {
         // Show only main/manual points (and endpoints when no manual points exist) to avoid clutter.
         const manualOnly = drawnPoints.filter((x) => x.manual);

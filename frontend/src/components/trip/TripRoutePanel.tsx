@@ -136,6 +136,7 @@ export function TripRoutePanel(p: Props) {
             loadData={p.loadData}
             canEdit={p.isOwner}
             routeSegments={p.routeSegments}
+            selectedMainIdxs={p.selectedMainIdxs}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />

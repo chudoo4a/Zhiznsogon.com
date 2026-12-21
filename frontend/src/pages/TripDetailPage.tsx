@@ -82,7 +82,7 @@ export default function TripDetailPage() {
   const [showRoutePoints, setShowRoutePoints] = useState(false);
   const [selectedMainIdxs, setSelectedMainIdxs] = useState<number[]>([]);
   const [routeSegments, setRouteSegments] = useState<{id:string;color:string;pointIdxs:number[]}[]>([]);
-  const segmentColors = ["#ff5722","#00bcd4","#cddc39","#ff9800","#e91e63","#3f51b5"];
+  const segmentColors = ["#ff3b30","#00e676","#2979ff","#ff9100","#e040fb","#00e5ff","#ffea00","#76ff03"];
   const [mapExpanded, setMapExpanded] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
@@ -355,6 +355,7 @@ export default function TripDetailPage() {
           saveDrawnRoute={() => void saveDrawnRoute()}
           onClose={() => setMapExpanded(false)}
           routeSegments={routeSegments}
+          selectedMainIdxs={selectedMainIdxs}
         />
       )}
     </div>
