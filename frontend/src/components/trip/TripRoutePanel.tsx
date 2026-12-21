@@ -6,6 +6,7 @@ import { InvalidateSizeOnChange } from "./TripMapHelpers";
 import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 import { haversineKm } from "../../utils/geo";
+import { AppButton } from "../ui";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 type MediaItem = any;
@@ -87,33 +88,33 @@ export function TripRoutePanel(p: Props) {
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
             <>
-              <button type="button" onClick={p.startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+              <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute}>
                 {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
-              </button>
+              </AppButton>
               {p.hasOriginalRoute && (
-                <button type="button" onClick={() => void p.restoreOriginalRoute()} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+                <AppButton size="small" variant="outlined" onClick={() => void p.restoreOriginalRoute()}>
                   Восстановить исходный
-                </button>
+                </AppButton>
               )}
             </>
           ) : (
             <>
-              <button type="button" onClick={p.finishDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #6a1b9a", background: "#6a1b9a", color: "#fff", cursor: "pointer" }}>
+              <AppButton size="small" variant="contained" onClick={p.finishDrawingRoute}>
                 Закончить
-              </button>
+              </AppButton>
               {p.drawnPoints.length > 0 && (
-                <button type="button" onClick={p.undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint}>
                   Отменить шаг
-                </button>
+                </AppButton>
               )}
-              <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+              <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>
                 Очистить
-              </button>
+              </AppButton>
             </>
           ))}
-          <button type="button" onClick={() => p.setMapExpanded(true)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+          <AppButton size="small" variant="outlined" onClick={() => p.setMapExpanded(true)}>
             Развернуть
-          </button>
+          </AppButton>
         </div>
         <MapContainer className="trip-map" center={p.center} zoom={p.mapZoom} style={{ height: "100%", width: "100%", borderRadius: 8 }}>
           <BaseMapLayers />
@@ -167,9 +168,9 @@ export function TripRoutePanel(p: Props) {
               style={{ flex: "1 1 260px", padding: "6px 8px", borderRadius: 6, border: "1px solid #9bbad1" }}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void doSearchPlace(); } }}
             />
-            <button type="button" onClick={() => void doSearchPlace()} disabled={placeBusy} style={{ padding: "6px 10px" }}>
+            <AppButton size="small" variant="outlined" onClick={() => void doSearchPlace()} disabled={placeBusy}>
               {placeBusy ? "Поиск..." : "Найти"}
-            </button>
+            </AppButton>
           </div>
           {placeError && <div style={{ color: "#b00020", marginTop: 6, fontSize: 13 }}>{placeError}</div>}
           {placeResults.length > 0 && (
@@ -248,16 +249,16 @@ export function TripRoutePanel(p: Props) {
                               </div>
                             </label>
                             <div style={{ display: "flex", gap: 4 }}>
-                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</button>
-                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</button>
-                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onDeleteDrawPoint(item.idx)} title="Удалить точку">Удалить</button>
+                              <AppButton size="small" variant="text" sx={{ minWidth: 32, px: 0.5 }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</AppButton>
+                              <AppButton size="small" variant="text" sx={{ minWidth: 32, px: 0.5 }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</AppButton>
+                              <AppButton size="small" variant="text" color="error" sx={{ px: 1 }} onClick={() => p.onDeleteDrawPoint(item.idx)} title="Удалить точку">Удалить</AppButton>
                             </div>
                           </div>
                         );
                       })}
                     </div>
                     <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <button type="button" style={{ padding: "4px 10px" }} onClick={() => p.onCreateRouteSegment?.()} disabled={(p.selectedMainIdxs?.length || 0) < 2}>Создать отрезок</button>
+                      <AppButton size="small" variant="outlined" onClick={() => p.onCreateRouteSegment?.()} disabled={(p.selectedMainIdxs?.length || 0) < 2}>Создать отрезок</AppButton>
                       <span style={{ fontSize: 12, color: "#666" }}>Выберите 2+ точки и создайте отрезок (цветной на карте).</span>
                     </div>
                     {(p.routeSegments?.length || 0) > 0 && (
@@ -268,7 +269,7 @@ export function TripRoutePanel(p: Props) {
                             <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#333' }}>
                               Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
                             </button>
-                            <button type="button" onClick={() => p.onDeleteRouteSegment?.(seg.id)} style={{ padding: "0 4px" }}>x</button>
+                            <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
                           </span>
                         ))}
                       </div>
@@ -280,15 +281,15 @@ export function TripRoutePanel(p: Props) {
 
               <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {p.drawnPoints.length >= 2 && (
-                  <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
+                  <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить маршрут</AppButton>
                 )}
                 {p.drawnPoints.length === 0 && (
-                  <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить пустой маршрут</button>
+                  <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить пустой маршрут</AppButton>
                 )}
                 {!p.isDrawingRoute && p.drawnPoints.length === 1 && (
                   <span style={{ fontSize: 12, color: "#666", alignSelf: "center" }}>Добавьте минимум 2 точки для сохранения маршрута</span>
                 )}
-                <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
+                <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>Очистить</AppButton>
               </div>
             </div>
           )}
