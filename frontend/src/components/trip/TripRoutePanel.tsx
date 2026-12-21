@@ -204,7 +204,7 @@ export function TripRoutePanel(p: Props) {
 
       {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
         <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", width: 340, minWidth: 300, maxWidth: 380, ...(panelFitsLeft
-          ? { position: "absolute" as const, right: "calc(100% - 0px)", top: 0, marginRight: 12, zIndex: 1200, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", maxHeight: "calc(100vh - 160px)", overflowY: "auto" as const }
+          ? { position: "absolute" as const, right: "calc(100% + 12px)", top: 0, zIndex: 1200, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", maxHeight: "calc(100vh - 160px)", overflowY: "auto" as const }
           : { position: "relative" as const, flex: "0 0 340px", order: 1, alignSelf: "flex-start" as const }) }}>
 
           {(p.isDrawingRoute || p.drawnPoints.length > 0) && (

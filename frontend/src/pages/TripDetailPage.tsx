@@ -90,6 +90,7 @@ export default function TripDetailPage() {
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
   const [mapExpanded, setMapExpanded] = useState(false);
+  const [savingRoute, setSavingRoute] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
@@ -102,13 +103,19 @@ export default function TripDetailPage() {
     setBindMediaId(null);
   }
   async function finishDrawingRoute() {
+    if (savingRoute) return;
     if (hasUnsavedChanges()) {
       const shouldSave = window.confirm(drawnPoints.length === 0 ? "Маршрут пустой. Сохранить пустой маршрут?" : "Сохранить изменения маршрута?");
       if (shouldSave) {
-        const saved = await saveDrawnRoute();
-        if (saved) {
-          setSelectedMainIdxs([]);
-          finishDrawingRouteHook();
+        setSavingRoute(true);
+        try {
+          const saved = await saveDrawnRoute();
+          if (saved) {
+            setSelectedMainIdxs([]);
+            finishDrawingRouteHook();
+          }
+        } finally {
+          setSavingRoute(false);
         }
         return;
       }

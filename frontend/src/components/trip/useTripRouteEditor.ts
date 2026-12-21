@@ -54,10 +54,17 @@ export function useTripRouteEditor(opts: {
   function finishDrawingRoute() { setIsDrawingRoute(false); }
   function hasUnsavedChanges() {
     const a = baselineRef.current;
-    const b = pointsRef.current;
+    const b = drawnPoints;
     if (a.length !== b.length) return true;
     for (let i = 0; i < a.length; i++) {
-      if (a[i].lat !== b[i].lat || a[i].lng !== b[i].lng || (a[i].label ?? null) !== (b[i].label ?? null) || !!a[i].manual !== !!b[i].manual) return true;
+      if (
+        a[i].lat !== b[i].lat ||
+        a[i].lng !== b[i].lng ||
+        (a[i].label ?? null) !== (b[i].label ?? null) ||
+        !!a[i].manual !== !!b[i].manual ||
+        (a[i].elevation ?? null) !== (b[i].elevation ?? null) ||
+        (a[i].time ?? null) !== (b[i].time ?? null)
+      ) return true;
     }
     return false;
   }
