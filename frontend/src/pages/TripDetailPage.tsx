@@ -267,7 +267,7 @@ export default function TripDetailPage() {
     return (
       <Box>
         <Box sx={{ mb: 1 }}>
-          <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+          <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
         </Box>
         <Typography>Загрузка...</Typography>
       </Box>
@@ -322,7 +322,7 @@ export default function TripDetailPage() {
       <Typography color="text.secondary" sx={{ mt: 0.5 }}>
         Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
         {isOwner && (
-          <AppButton variant="text" size="small" sx={{ ml: 1, py: 0.25, px: 1 }} onClick={() => void toggleVisibility()}>
+          <AppButton variant="contained" size="small" sx={{ ml: 1, py: 0.25, px: 1 }} onClick={() => void toggleVisibility()}>
             {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
           </AppButton>
         )}
@@ -466,8 +466,8 @@ export default function TripDetailPage() {
                 placeholder="Комментарий к отрезку..."
               />
               <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" onClick={() => { deleteRouteSegment(seg.id); }} style={{ padding: '6px 10px' }}>Удалить отрезок</button>
-                <button type="button" onClick={() => setActiveSegmentId(null)} style={{ padding: '6px 10px' }}>Закрыть</button>
+                <AppButton size="small" variant="outlined" color="error" onClick={() => { deleteRouteSegment(seg.id); }}>Удалить отрезок</AppButton>
+                <AppButton size="small" variant="contained" onClick={() => setActiveSegmentId(null)}>Закрыть</AppButton>
               </div>
             </div>
           </div>

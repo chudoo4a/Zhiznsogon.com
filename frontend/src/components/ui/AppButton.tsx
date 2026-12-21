@@ -1,12 +1,12 @@
 import { Button, type ButtonProps } from "@mui/material";
-import type { ElementType } from "react";
+import type React from "react";
 
 export type AppButtonProps = ButtonProps & {
   to?: string;
   href?: string;
   target?: string;
   rel?: string;
-  component?: ElementType;
+  component?: React.ElementType;
 };
 
 export function AppButton(props: AppButtonProps) {

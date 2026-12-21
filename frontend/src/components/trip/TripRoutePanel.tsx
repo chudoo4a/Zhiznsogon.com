@@ -88,11 +88,11 @@ export function TripRoutePanel(p: Props) {
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
             <>
-              <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute}>
+              <AppButton size="small" variant="contained" onClick={p.startDrawingRoute}>
                 {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
               </AppButton>
               {p.hasOriginalRoute && (
-                <AppButton size="small" variant="outlined" onClick={() => void p.restoreOriginalRoute()}>
+                <AppButton size="small" variant="contained" onClick={() => void p.restoreOriginalRoute()}>
                   Восстановить исходный
                 </AppButton>
               )}
@@ -103,16 +103,16 @@ export function TripRoutePanel(p: Props) {
                 Закончить
               </AppButton>
               {p.drawnPoints.length > 0 && (
-                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint}>
+                <AppButton size="small" variant="contained" onClick={p.undoLastDrawnPoint}>
                   Отменить шаг
                 </AppButton>
               )}
-              <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>
+              <AppButton size="small" variant="contained" onClick={p.clearDrawnRoute}>
                 Очистить
               </AppButton>
             </>
           ))}
-          <AppButton size="small" variant="outlined" onClick={() => p.setMapExpanded(true)}>
+          <AppButton size="small" variant="contained" onClick={() => p.setMapExpanded(true)}>
             Развернуть
           </AppButton>
         </div>
@@ -289,7 +289,7 @@ export function TripRoutePanel(p: Props) {
                 {!p.isDrawingRoute && p.drawnPoints.length === 1 && (
                   <span style={{ fontSize: 12, color: "#666", alignSelf: "center" }}>Добавьте минимум 2 точки для сохранения маршрута</span>
                 )}
-                <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>Очистить</AppButton>
+                <AppButton size="small" variant="contained" onClick={p.clearDrawnRoute}>Очистить</AppButton>
               </div>
             </div>
           )}

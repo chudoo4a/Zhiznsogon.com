@@ -208,7 +208,7 @@ export default function HomePage() {
   return (
     <Box>
       <Box sx={{ mb: 1 }}>
-        <AppButton component={RouterLink} to="/" variant="text">← На стартовую</AppButton>
+        <AppButton component={RouterLink} to="/" variant="contained" size="small">← На стартовую</AppButton>
       </Box>
       <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 180px)", minHeight: 400 }}>
       <AppCard

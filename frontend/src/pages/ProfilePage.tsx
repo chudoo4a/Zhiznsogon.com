@@ -164,7 +164,7 @@ export default function ProfilePage() {
               )}
               <Box sx={{ display: "flex", gap: 2 }}>
                 <AppButton type="submit" variant="contained" disabled={saving}>{saving ? "Сохранение..." : "Сохранить"}</AppButton>
-                <AppButton variant="text" onClick={() => navigate("/")}>На главную</AppButton>
+                <AppButton variant="outlined" onClick={() => navigate("/")}>На главную</AppButton>
               </Box>
             </Stack>
           </Box>
