@@ -82,7 +82,7 @@ export function TripRoutePanel(p: Props) {
   }
 
   return (
-    <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "nowrap", marginLeft: -24, width: "calc(100% + 24px)" }}>
+    <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "nowrap", marginLeft: -24, width: "calc(100% + 24px)", position: "relative" }}>
       <div style={{ flex: "1 1 520px", order: 2, minWidth: 420, maxWidth: "100%" }}>
       <div style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 420, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -196,7 +196,7 @@ export function TripRoutePanel(p: Props) {
       </div>
 
       {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
-        <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", flex: "0 0 340px", minWidth: 300, maxWidth: 380, order: 1, alignSelf: "flex-start" }}>
+        <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", width: 340, minWidth: 300, maxWidth: 380, position: "absolute", right: "calc(100% - 0px)", top: 0, marginRight: 12, zIndex: 1200, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", maxHeight: "calc(100vh - 160px)", overflowY: "auto" }}>
 
           {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
             <div style={{ marginTop: 8 }}>
