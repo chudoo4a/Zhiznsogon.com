@@ -203,7 +203,7 @@ export function TripRoutePanel(p: Props) {
                 return (
                   <div style={{ marginTop: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Основные точки маршрута ({mainPoints.length})</div>
-                    <div style={{ maxHeight: 220, overflowY: "auto", background: "#fff", border: "1px solid #d3e3f2", borderRadius: 6 }}>
+                    <div style={{ maxHeight: 260, overflowY: "auto", background: "#f7fbff", border: "1px solid #b7d7ef", borderRadius: 6, padding: 4 }}>
                       {mainPoints.map((item, i) => {
                         const next = mainPoints[i + 1];
                         const dist = next ? haversineKm(item.pt, next.pt) : null;
@@ -212,26 +212,26 @@ export function TripRoutePanel(p: Props) {
                           const idxs = (seg.point_idxs || seg.pointIdxs || []).map((n:any)=>Number(n)).filter((n:number)=>Number.isFinite(n)).sort((a:number,b:number)=>a-b);
                           return { color: seg.color as string, idxs, isStart: idxs[0] === item.idx, isEnd: idxs[idxs.length-1] === item.idx, includes: idxs.includes(item.idx) };
                         }).filter((s:any) => s.includes);
-                        const startSeg = segs.find((s:any) => s.isStart);
-                        const endSeg = segs.find((s:any) => s.isEnd);
+                        const startSegs = segs.filter((s:any)=>s.isStart);
+                        const endSegs = segs.filter((s:any)=>s.isEnd);
                         const roleSegs = segs.filter((s:any) => s.isStart || s.isEnd);
                         let bg: string | undefined = undefined;
                         if (checked) {
                           bg = "#fff3e0";
                         } else if (roleSegs.length >= 2) {
                           // split: top = end-segment color, bottom = start-segment color (per spec)
-                          const topSeg = endSeg || roleSegs.find((s:any)=>!s.isStart) || roleSegs[0];
-                          const bottomSeg = startSeg || roleSegs.find((s:any)=>!s.isEnd) || roleSegs[1] || roleSegs[0];
-                          const topColor = topSeg.color + "55";
-                          const bottomColor = (bottomSeg === topSeg ? (roleSegs.find((s:any)=>s!==topSeg) || roleSegs[0]) : bottomSeg).color + "55";
+                          const topSeg = endSegs[0] || roleSegs[0];
+                          const bottomSeg = startSegs[0] || roleSegs.find((s:any)=>s !== topSeg) || roleSegs[0];
+                          const topColor = topSeg.color + "88";
+                          const bottomColor = bottomSeg.color + "88";
                           bg = `linear-gradient(to bottom, ${topColor} 0%, ${topColor} 50%, ${bottomColor} 50%, ${bottomColor} 100%)`;
                         } else if (segs.length > 0) {
-                          const c = (endSeg || startSeg || segs[0]).color;
-                          bg = `${c}22`;
+                          const c = (endSegs[0] || startSegs[0] || segs[0]).color;
+                          bg = `${c}33`;
                         }
-                        const borderColor = segs[0]?.color || "transparent";
+                        const borderColor = (startSegs[0] || endSegs[0] || segs[0])?.color || "#c5d9ea";
                         return (
-                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: bg, borderLeft: `4px solid ${borderColor}` }}>
+                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "8px 10px", marginBottom: 6, border: "1px solid #9bbad1", borderRadius: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: bg || "#fff", borderLeft: `6px solid ${borderColor}`, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}>
                             <label style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 220px", cursor: "pointer" }}>
                               <input type="checkbox" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
                               <div>
