@@ -103,7 +103,6 @@ export default function WallPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [ratings, setRatings] = useState<Record<string, TripRating>>({});
   const [viewMode, setViewMode] = useState<"board" | "list" | "grid">("board");
-  useEffect(() => { if (viewMode !== "board") { setUnlocked(false); setEditId(null); } }, [viewMode]);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
@@ -218,12 +217,10 @@ export default function WallPage() {
               sx={{ borderRadius: 2, fontWeight: 600, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
               Новая поездка
             </AppButton>
-            {viewMode === "board" && (
-              <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
-                sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
-                {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
-              </IconButton>
-            )}
+            <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
+              sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
+              {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
+            </IconButton>
           </Box>
 
           {error && <Alert severity="error" sx={{ mb: 2, maxWidth: 1200, mr: 16 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -256,28 +253,61 @@ export default function WallPage() {
               <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
                 <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "flex", flexDirection: "column", gap: 1.25 }}>
               {trips.map((t) => {
-                const cover = mediaThumbUrl(t.cover_media_id);
+                const isEditing = unlocked && editId === t.id;
+                const cover = mediaThumbUrl(isEditing ? draftCover : t.cover_media_id);
                 const rating = ratings[t.id];
+                const name = isEditing ? draftName : (t.name || "Без названия");
+                const desc = isEditing ? draftDesc : (t.description || "");
                 return (
-                  <Paper key={t.id} elevation={0} onClick={() => navigate(`/trips/${t.id}`, { state: { from: "/wall" } })} sx={{ p: 1.25, borderRadius: 3, border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "flex", gap: 1.5, alignItems: "flex-start", cursor: "pointer" }}>
-                    <Box component={RouterLink} to={`/trips/${t.id}`} state={{ from: "/wall" }} sx={{ width: 96, height: 96, flexShrink: 0, borderRadius: 2, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)", display: "block", textDecoration: "none" }}>
-                      {cover ? <img src={cover} alt={t.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
+                  <Paper key={t.id} elevation={0} onClick={() => { if (!unlocked && !isEditing) navigate(`/trips/${t.id}`, { state: { from: "/wall" } }); }} sx={{ p: 1.25, borderRadius: 3, border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "flex", gap: 1.5, alignItems: "flex-start", cursor: !unlocked && !isEditing ? "pointer" : "default" }}>
+                    <Box sx={{ width: 96, height: 96, flexShrink: 0, borderRadius: 2, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
+                      {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
                     </Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 1 }}>
-                        <Typography component={RouterLink} to={`/trips/${t.id}`} state={{ from: "/wall" }} sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 22, lineHeight: 1.15, fontWeight: 700, color: "#1f2a33", textDecoration: "none", wordBreak: "break-word" }}>
-                          {t.name || "Без названия"}
-                        </Typography>
-                        {rating && rating.ratings_count > 0 && (
-                          <Box sx={{ fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, textAlign: "right", flexShrink: 0 }}>
-                            <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
-                            <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
+                      {!isEditing ? (
+                        <>
+                          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 1 }}>
+                            <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 22, lineHeight: 1.15, fontWeight: 700, color: "#1f2a33", wordBreak: "break-word" }}>
+                              {name}
+                            </Typography>
+                            {rating && rating.ratings_count > 0 && (
+                              <Box sx={{ fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, textAlign: "right", flexShrink: 0 }}>
+                                <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
+                                <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
+                              </Box>
+                            )}
                           </Box>
-                        )}
-                      </Box>
-                      <Typography sx={{ mt: 0.5, whiteSpace: "pre-wrap", wordBreak: "break-word", color: "text.secondary", fontSize: 13, lineHeight: 1.45 }}>
-                        {t.description ? renderDescription(shortDescription(t.description, 220)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
-                      </Typography>
+                          <Typography sx={{ mt: 0.5, whiteSpace: "pre-wrap", wordBreak: "break-word", color: "text.secondary", fontSize: 13, lineHeight: 1.45 }}>
+                            {desc ? renderDescription(shortDescription(desc, 260)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
+                          </Typography>
+                          {unlocked && <Box sx={{ pt: 1 }} onClick={(e) => e.stopPropagation()}><AppButton size="small" variant="contained" onClick={() => openEdit(t)}>Редактировать</AppButton></Box>}
+                        </>
+                      ) : (
+                        <Box onClick={(e) => e.stopPropagation()}>
+                          <WallTripCardEditor
+                            tripId={t.id}
+                            draftName={draftName} setDraftName={setDraftName}
+                            draftDesc={draftDesc} setDraftDesc={setDraftDesc}
+                            draftOpacity={draftOpacity} setDraftOpacity={setDraftOpacity}
+                            draftBg={draftBg} setDraftBg={setDraftBg}
+                            draftCover={draftCover} setDraftCover={setDraftCover}
+                            draftRouteName={draftRouteName} draftRoutePoints={draftRoutePoints}
+                            busyId={busyId} albumLoading={albumLoading} albumFor={albumFor}
+                            album={album}
+                            backgrounds={BACKGROUNDS}
+                            bodyFontSize={13}
+                            mediaThumbUrl={mediaThumbUrl}
+                            onUploadCover={(tripId, file) => { void uploadCover(tripId, file); }}
+                            onLoadAlbum={(tripId) => { void loadAlbum(tripId); }}
+                            onParseRouteFile={(file) => { void parseRouteFile(file, 'edit'); }}
+                            onClearRoute={() => { setDraftRoutePoints(null); setDraftRouteName(""); }}
+                            onInsertEmoji={(token) => insertEmoji('edit', token)}
+                            onSave={() => { void saveEdit(t.id); }}
+                            onCancel={() => setEditId(null)}
+                            descInputRef={descInputRef}
+                          />
+                        </Box>
+                      )}
                     </Box>
                   </Paper>
                 );
@@ -290,34 +320,66 @@ export default function WallPage() {
               <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
                 <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 260px))", gap: 2, alignItems: "start" }}>
               {trips.map((t) => {
-                const cover = mediaThumbUrl(t.cover_media_id);
+                const isEditing = unlocked && editId === t.id;
+                const cover = mediaThumbUrl(isEditing ? draftCover : t.cover_media_id);
                 const rating = ratings[t.id];
-                const bg = (BACKGROUNDS.find(b => b.id === (t.wall_bg || "page")) || BACKGROUNDS[0]).style;
-                const opacity = typeof t.wall_opacity === "number" ? t.wall_opacity : 1;
-                const name = t.name || "Без названия";
-                const desc = t.description || "";
+                const bgId = isEditing ? draftBg : (t.wall_bg || "page");
+                const bg = (BACKGROUNDS.find(b => b.id === bgId) || BACKGROUNDS[0]).style;
+                const opacity = isEditing ? draftOpacity : (typeof t.wall_opacity === "number" ? t.wall_opacity : 1);
+                const name = isEditing ? draftName : (t.name || "Без названия");
+                const desc = isEditing ? draftDesc : (t.description || "");
                 return (
-                  <Paper key={t.id} elevation={0} onClick={() => navigate(`/trips/${t.id}`, { state: { from: "/wall" } })} sx={{ position: "relative", width: 260, height: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent", cursor: "pointer" }}>
+                  <Paper key={t.id} elevation={0} onClick={() => { if (!unlocked && !isEditing) navigate(`/trips/${t.id}`, { state: { from: "/wall" } }); }} sx={{ position: "relative", width: 260, minHeight: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent", cursor: !unlocked && !isEditing ? "pointer" : "default" }}>
                     <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
-                    {rating && rating.ratings_count > 0 && (
+                    {rating && rating.ratings_count > 0 && !isEditing && (
                       <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
                         <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
                         <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
                       </Box>
                     )}
                     <Box sx={{ position: "relative", zIndex: 2, height: "100%", display: "flex", flexDirection: "column" }}>
-                      <Box sx={{ display: "flow-root", minHeight: 0, overflow: "hidden", flex: 1 }}>
-                        <Box sx={{ float: "left", width: 84, height: 84, mr: 1.25, mb: 0.75, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
-                          {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
+                      {!isEditing ? (
+                        <>
+                          <Box sx={{ display: "flow-root", minHeight: 0, overflow: "hidden", flex: 1 }}>
+                            <Box sx={{ float: "left", width: 84, height: 84, mr: 1.25, mb: 0.75, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
+                              {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
+                            </Box>
+                            <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.2, lineHeight: 1.2, fontSize: 9 }}>Путешествие</Typography>
+                            <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 20, lineHeight: 1.1, fontWeight: 700, mb: 0.6, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
+                              {name}
+                            </Typography>
+                            <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: 12, lineHeight: 1.45 }}>
+                              {desc ? renderDescription(shortDescription(desc, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
+                            </Typography>
+                          </Box>
+                          {unlocked && <Box sx={{ pt: 1 }} onClick={(e) => e.stopPropagation()}><AppButton size="small" variant="contained" onClick={() => openEdit(t)}>Редактировать</AppButton></Box>}
+                        </>
+                      ) : (
+                        <Box onClick={(e) => e.stopPropagation()}>
+                          <WallTripCardEditor
+                            tripId={t.id}
+                            draftName={draftName} setDraftName={setDraftName}
+                            draftDesc={draftDesc} setDraftDesc={setDraftDesc}
+                            draftOpacity={draftOpacity} setDraftOpacity={setDraftOpacity}
+                            draftBg={draftBg} setDraftBg={setDraftBg}
+                            draftCover={draftCover} setDraftCover={setDraftCover}
+                            draftRouteName={draftRouteName} draftRoutePoints={draftRoutePoints}
+                            busyId={busyId} albumLoading={albumLoading} albumFor={albumFor}
+                            album={album}
+                            backgrounds={BACKGROUNDS}
+                            bodyFontSize={13}
+                            mediaThumbUrl={mediaThumbUrl}
+                            onUploadCover={(tripId, file) => { void uploadCover(tripId, file); }}
+                            onLoadAlbum={(tripId) => { void loadAlbum(tripId); }}
+                            onParseRouteFile={(file) => { void parseRouteFile(file, 'edit'); }}
+                            onClearRoute={() => { setDraftRoutePoints(null); setDraftRouteName(""); }}
+                            onInsertEmoji={(token) => insertEmoji('edit', token)}
+                            onSave={() => { void saveEdit(t.id); }}
+                            onCancel={() => setEditId(null)}
+                            descInputRef={descInputRef}
+                          />
                         </Box>
-                        <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.2, lineHeight: 1.2, fontSize: 9 }}>Путешествие</Typography>
-                        <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 20, lineHeight: 1.1, fontWeight: 700, mb: 0.6, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
-                          <RouterLink to={`/trips/${t.id}`} state={{ from: "/wall" }} style={{ color: "inherit", textDecoration: "none" }}>{name}</RouterLink>
-                        </Typography>
-                        <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: 12, lineHeight: 1.45 }}>
-                          {desc ? renderDescription(shortDescription(desc, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
-                        </Typography>
-                      </Box>
+                      )}
                     </Box>
                   </Paper>
                 );
@@ -363,12 +425,6 @@ export default function WallPage() {
                           '@keyframes dropIn': { '0%': { transform: 'translateY(-260px) scale(0.96)', opacity: 0.2 }, '70%': { transform: 'translateY(12px) scale(1.01)', opacity: 1 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } },
                           transition: "box-shadow .2s ease" }}>
                         <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
-                        {rating && rating.ratings_count > 0 && (
-                          <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
-                            <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
-                            <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
-                          </Box>
-                        )}
                         {unlocked && !isEditing && (
                           <Box onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); void bringToFront(t.id); startDrag(t.id, 'move', e, r, (typeof t.wall_order === 'number' ? t.wall_order : 0)); }}
                             sx={{ position: "absolute", inset: 0, cursor: "grab", zIndex: 1 }} />
