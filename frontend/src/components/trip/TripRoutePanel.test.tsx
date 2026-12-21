@@ -39,11 +39,9 @@ const baseProps = () => ({
   finishDrawingRoute: vi.fn(),
   clearDrawnRoute: vi.fn(),
   undoLastDrawnPoint: vi.fn(),
-  saveDrawnRoute: vi.fn(),
-  restoreOriginalRoute: vi.fn(),
   setMapExpanded: vi.fn(),
   startResize: vi.fn(),
-  hasOriginalRoute: false,
+  setUseRoadRouting: vi.fn(),
 });
 
 describe("TripRoutePanel", () => {
@@ -54,7 +52,7 @@ describe("TripRoutePanel", () => {
   });
 
   it("does not show restore-original button (removed)", () => {
-    render(<TripRoutePanel {...baseProps()} isDrawingRoute={false} hasOriginalRoute={true} />);
+    render(<TripRoutePanel {...baseProps()} isDrawingRoute={false} />);
     expect(screen.queryByText("Восстановить исходный")).not.toBeInTheDocument();
   });
 

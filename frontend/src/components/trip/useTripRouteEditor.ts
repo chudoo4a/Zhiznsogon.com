@@ -119,28 +119,9 @@ export function useTripRouteEditor(opts: {
     }
   }
 
-  async function restoreOriginalRoute() {
-    if (!id || !trip?.original_route_json) return;
-    try {
-      const parsed = JSON.parse(trip.original_route_json);
-      if (!Array.isArray(parsed) || parsed.length < 2) return;
-      const pts = parsed.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null }))
-        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-      await apiFetch(`/trips/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ route_points: pts, route_format: trip.route_format || "gpx" }),
-      });
-      setLastRouteInfo({ count: pts.length, distanceKm: drawnDistanceKm, format: trip.route_format || "gpx" });
-      setDrawnPoints([]);
-      setIsDrawingRoute(false);
-      await loadData({ silent: true });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось восстановить исходный маршрут");
-    }
-  }
 
-  async function saveDrawnRoute() {
-    if (!id) return;
+  async function saveDrawnRoute(): Promise<boolean> {
+    if (!id) return false;
     // allow saving empty route (clear route)
     const format = trip?.route_format || "gpx";
     const payloadPoints = drawnPoints.map((p) => ({
@@ -165,9 +146,11 @@ export function useTripRouteEditor(opts: {
       historyRef.current = [];
       setIsDrawingRoute(false);
       await loadData({ silent: true });
+      return true;
     } catch (err) {
       appLog.error("route.save.error", { tripId: id, points: payloadPoints.length, manual: manualCount, labeled: labeledCount, message: err instanceof Error ? err.message : String(err) });
       setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
+      return false;
     }
   }
 
@@ -180,6 +163,6 @@ export function useTripRouteEditor(opts: {
     addPoint,
     startDrawingRoute, finishDrawingRoute, clearDrawnRoute, undoLastPoint,
     hasUnsavedChanges, rollbackToBaseline,
-    restoreOriginalRoute, saveDrawnRoute,
+    saveDrawnRoute,
   };
 }

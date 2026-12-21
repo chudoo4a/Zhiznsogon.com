@@ -104,8 +104,11 @@ export default function TripDetailPage() {
     if (hasUnsavedChanges()) {
       const shouldSave = window.confirm("Сохранить изменения маршрута?");
       if (shouldSave) {
-        await saveDrawnRoute();
-        setSelectedMainIdxs([]);
+        const saved = await saveDrawnRoute();
+        if (saved) {
+          setSelectedMainIdxs([]);
+          finishDrawingRouteHook();
+        }
         return;
       }
       rollbackToBaseline();
@@ -113,7 +116,6 @@ export default function TripDetailPage() {
       return;
     }
     finishDrawingRouteHook();
-    setDrawnPoints([]);
     setSelectedMainIdxs([]);
   }
   function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); setRouteSegments([]); }
