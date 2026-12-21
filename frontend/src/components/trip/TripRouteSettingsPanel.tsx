@@ -1,3 +1,5 @@
+import { Box, Typography } from "@mui/material";
+
 type RoutePoint = { lat: number; lng: number };
 type TripLike = { route_format?: string | null } | null;
 type Info = { count: number; distanceKm: number; format: string } | null;
@@ -18,37 +20,37 @@ export function TripRouteSettingsPanel(props: {
 }) {
   const { trip, isOwner, uploadingRoute, routeError, routeInfoDisplay, routePoints, showRoutePoints, downsampledRoutePoints, onUploadRoute, setShowRoutePoints, actionError } = props;
   return (
-    <details style={{ marginBottom: 16 }}>
-      <summary style={{ cursor: "pointer", fontWeight: 600 }}>Настройки маршрута</summary>
-      <div style={{ marginTop: 8 }}>
-        <p>Формат маршрута: {trip?.route_format || "—"}</p>
-        <div style={{ marginBottom: 12 }}>
+    <Box component="details" sx={{ mb: 2 }}>
+      <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600 }}>Настройки маршрута</Box>
+      <Box sx={{ mt: 1 }}>
+        <Typography sx={{ mb: 1 }}>Формат маршрута: {trip?.route_format || "—"}</Typography>
+        <Box sx={{ mb: 1.5 }}>
           {isOwner && (
-            <label>
-              Добавить данные маршрута (.gpx/.kml/.tcx):{" "}
+            <Box component="label" sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+              <Typography component="span">Добавить данные маршрута (.gpx/.kml/.tcx):</Typography>
               <input type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={onUploadRoute} disabled={uploadingRoute} />
-            </label>
+            </Box>
           )}
-          {uploadingRoute && <span style={{ marginLeft: 8 }}>Загрузка маршрута...</span>}
-          {routeError && <p style={{ color: "crimson" }}>{routeError}</p>}
+          {uploadingRoute && <Typography component="span" sx={{ ml: 1 }}>Загрузка маршрута...</Typography>}
+          {routeError && <Typography sx={{ color: "crimson", mt: 0.5 }}>{routeError}</Typography>}
           {routeInfoDisplay && (
-            <p style={{ marginTop: 4 }}>
+            <Typography sx={{ mt: 0.5 }}>
               Точек маршрута: {routeInfoDisplay.count}, ~{routeInfoDisplay.distanceKm.toFixed(2)} км (формат {routeInfoDisplay.format})
-            </p>
+            </Typography>
           )}
           {routePoints.length > 0 && !props.isDrawingRoute && (
-            <label style={{ display: "block", marginTop: 4 }}>
+            <Box component="label" sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
               <input
                 type="checkbox"
                 checked={showRoutePoints}
                 onChange={(e) => setShowRoutePoints(e.target.checked)}
-              />{" "}
-              Показывать точки маршрута (не чаще 1 на км, показано {downsampledRoutePoints.length})
-            </label>
+              />
+              <Typography component="span">Показывать точки маршрута (не чаще 1 на км, показано {downsampledRoutePoints.length})</Typography>
+            </Box>
           )}
-        </div>
-        {actionError && <p style={{ color: "crimson" }}>{actionError}</p>}
-      </div>
-    </details>
+        </Box>
+        {actionError && <Typography sx={{ color: "crimson" }}>{actionError}</Typography>}
+      </Box>
+    </Box>
   );
 }
