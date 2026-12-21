@@ -5,7 +5,7 @@ import { apiFetch } from "../../api/client";
 import { snapToRoute } from "../../utils/geo";
 import { MapClickHandler, MapController, safeMediaUrl } from "./TripMapHelpers";
 
-type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
+type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 type MediaItem = {
   id: string;
   file_name: string;
@@ -23,7 +23,7 @@ type MapViewProps = {
   bindMediaId: string | null;
   onPickMap: (lat: number, lng: number) => void;
   isDrawingRoute?: boolean;
-  onAddDrawPoint?: (lat: number, lng: number) => void;
+  onAddDrawPoint?: (lat: number, lng: number, label?: string | null) => void;
   onUpdateDrawPoint?: (idx: number, lat: number, lng: number) => void;
   drawnPoints?: RoutePoint[];
   routePoints: RoutePoint[];

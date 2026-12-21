@@ -7,7 +7,7 @@ import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 import { haversineKm } from "../../utils/geo";
 
-type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
+type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 type MediaItem = any;
 
 type Props = {

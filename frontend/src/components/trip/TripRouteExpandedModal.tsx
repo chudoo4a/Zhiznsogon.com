@@ -3,7 +3,7 @@ import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
 import { TripRouteMapView } from "./TripRouteMapView";
 
-type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
+type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 
 type Props = {
   center: [number, number];
@@ -20,7 +20,7 @@ type Props = {
   bindMediaId: string | null;
   drawnDistanceKm: number;
   onPickMap: (lat: number, lng: number) => void;
-  onAddDrawPoint: (lat: number, lng: number) => void;
+  onAddDrawPoint: (lat: number, lng: number, label?: string | null) => void;
   onUpdateDrawPoint: (idx: number, lat: number, lng: number) => void;
   onUnbind: (id: string) => Promise<void>;
   setActionError: (v: string | null) => void;
