@@ -202,16 +202,24 @@ export default function StartPage() {
   const selectedTripPoints = selectedTopTripId
     ? (mapTrips.find((t) => t.id === selectedTopTripId)?.route_points || []).map((p) => [p.lat, p.lng] as [number, number])
     : [];
+  const routePalette = ["#1976d2","#d32f2f","#2e7d32","#ed6c02","#6a1b9a","#00838f","#c2185b","#5d4037","#558b2f","#ef6c00","#283593","#00897b"]; 
+  const colorForTrip = (id: string) => {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return routePalette[h % routePalette.length];
+  };
+
   const tripsLayer = (showTripsLayer || !!selectedTopTripId) ? visibleTrips.map((t) => {
     if (!t.route_points || t.route_points.length === 0) return null;
     const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
     const start = pts[0];
+    const color = colorForTrip(t.id);
     return (
       <Fragment key={t.id}>
         {pts.length > 1 && (
-          <Polyline positions={pts} pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", weight: 3, opacity: 0.8 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
+          <Polyline positions={pts} pathOptions={{ color, weight: 3, opacity: 0.85 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
         )}
-        <CircleMarker center={start} radius={6} pathOptions={{ color: t.is_owner ? "#1976d2" : "#8e24aa", fillColor: t.is_owner ? "#1976d2" : "#8e24aa", fillOpacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }}>
+        <CircleMarker center={start} radius={6} pathOptions={{ color, fillColor: color, fillOpacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }}>
           <Popup><div><strong>{t.name}</strong><div style={{ fontSize: 12, color: "#666" }}>{t.owner_name}</div><div style={{ fontSize: 12, marginTop: 4, color: "#1976d2" }}>Нажмите, чтобы открыть</div></div></Popup>
         </CircleMarker>
       </Fragment>
