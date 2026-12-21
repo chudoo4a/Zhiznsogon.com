@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { haversineKm } from "../../utils/geo";
+import { routeByRoads } from "../../utils/geoSearch";
 import { apiFetch } from "../../api/client";
 
 export type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
@@ -16,6 +17,10 @@ export function useTripRouteEditor(opts: {
   const { trip, id, loadData, setActionError, setLastRouteInfo } = opts;
   const [drawnPoints, setDrawnPoints] = useState<RoutePoint[]>([]);
   const [isDrawingRoute, setIsDrawingRoute] = useState(false);
+  const [useRoadRouting, setUseRoadRouting] = useState(false); // default off
+  const [routingBusy, setRoutingBusy] = useState(false);
+  const pointsRef = useRef<RoutePoint[]>([]);
+  useEffect(() => { pointsRef.current = drawnPoints; }, [drawnPoints]);
 
   const drawnDistanceKm = useMemo(() => {
     let d = 0;
@@ -29,6 +34,29 @@ export function useTripRouteEditor(opts: {
   }
   function finishDrawingRoute() { setIsDrawingRoute(false); }
   function clearDrawnRoute() { setDrawnPoints([]); setIsDrawingRoute(false); }
+
+  async function addPoint(lat: number, lng: number) {
+    const to: RoutePoint = { lat, lng, elevation: null, time: null };
+    const prev = pointsRef.current;
+    const from = prev[prev.length - 1];
+    if (!useRoadRouting || !from) {
+      setDrawnPoints((p) => [...p, to]);
+      return;
+    }
+    setRoutingBusy(true);
+    try {
+      const segment = await routeByRoads(from, to);
+      // Avoid duplicating the first point of segment (same as "from")
+      const toAppend = segment.length > 1 ? segment.slice(1) : [to];
+      setDrawnPoints((p) => [...p, ...toAppend]);
+    } catch {
+      // Fallback: straight line point
+      setDrawnPoints((p) => [...p, to]);
+      setActionError("Не удалось проложить по дорогам, добавлена прямая точка.");
+    } finally {
+      setRoutingBusy(false);
+    }
+  }
 
   async function restoreOriginalRoute() {
     if (!id || !trip?.original_route_json) return;
@@ -71,6 +99,9 @@ export function useTripRouteEditor(opts: {
     drawnPoints, setDrawnPoints,
     isDrawingRoute, setIsDrawingRoute,
     drawnDistanceKm,
+    useRoadRouting, setUseRoadRouting,
+    routingBusy,
+    addPoint,
     startDrawingRoute, finishDrawingRoute, clearDrawnRoute,
     restoreOriginalRoute, saveDrawnRoute,
   };

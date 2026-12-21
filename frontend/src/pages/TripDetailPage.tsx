@@ -81,7 +81,7 @@ export default function TripDetailPage() {
 
   const [showRoutePoints, setShowRoutePoints] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
-  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
+  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
@@ -249,9 +249,11 @@ export default function TripDetailPage() {
         base={base}
         bindMediaId={bindMediaId}
         drawnDistanceKm={drawnDistanceKm}
+        useRoadRouting={useRoadRouting}
+        routingBusy={routingBusy}
         onPickMap={onPickMap}
-        onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
-        onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
+        onAddDrawPoint={(lat, lng) => { void addPoint(lat, lng); }}
+        onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const oldPt = n[i]; n[i] = { ...oldPt, lat, lng }; return n; })}
         onUnbind={onUnbind}
         setActionError={setActionError}
         loadData={loadData}
@@ -264,6 +266,7 @@ export default function TripDetailPage() {
         setMapExpanded={setMapExpanded}
         startResize={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
         hasOriginalRoute={!!trip?.original_route_json}
+        setUseRoadRouting={setUseRoadRouting}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -315,7 +318,7 @@ export default function TripDetailPage() {
           bindMediaId={bindMediaId}
           drawnDistanceKm={drawnDistanceKm}
           onPickMap={onPickMap}
-          onAddDrawPoint={(lat, lng) => setDrawnPoints((p) => [...p, { lat, lng }])}
+          onAddDrawPoint={(lat, lng) => { void addPoint(lat, lng); }}
           onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
           onUnbind={onUnbind}
           setActionError={setActionError}

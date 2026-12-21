@@ -1,8 +1,10 @@
+import { useState, type MouseEvent } from "react";
 import { MapContainer } from "react-leaflet";
 import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
 import { InvalidateSizeOnChange } from "./TripMapHelpers";
 import { TripRouteMapView } from "./TripRouteMapView";
+import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
 type MediaItem = any;
@@ -22,6 +24,8 @@ type Props = {
   base: string;
   bindMediaId: string | null;
   drawnDistanceKm: number;
+  useRoadRouting: boolean;
+  routingBusy: boolean;
   onPickMap: (lat: number, lng: number) => void;
   onAddDrawPoint: (lat: number, lng: number) => void;
   onUpdateDrawPoint: (idx: number, lat: number, lng: number) => void;
@@ -35,11 +39,38 @@ type Props = {
   saveDrawnRoute: () => void;
   restoreOriginalRoute: () => void;
   setMapExpanded: (v: boolean) => void;
-  startResize: (e: React.MouseEvent) => void;
+  startResize: (e: MouseEvent) => void;
   hasOriginalRoute: boolean;
+  setUseRoadRouting: (v: boolean) => void;
 };
 
 export function TripRoutePanel(p: Props) {
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeResults, setPlaceResults] = useState<PlaceResult[]>([]);
+  const [placeBusy, setPlaceBusy] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+
+  async function doSearchPlace() {
+    const q = placeQuery.trim();
+    if (!q) return;
+    setPlaceBusy(true); setPlaceError(null);
+    try {
+      const res = await searchPlaces(q, 6);
+      setPlaceResults(res);
+      if (res.length === 0) setPlaceError("Ничего не найдено");
+    } catch (e: any) {
+      setPlaceError(e?.message || "Ошибка поиска");
+    } finally {
+      setPlaceBusy(false);
+    }
+  }
+
+  function addPlace(pt: PlaceResult) {
+    p.onAddDrawPoint(pt.lat, pt.lng);
+    setPlaceResults([]);
+    setPlaceQuery("");
+  }
+
   return (
     <div style={{ marginBottom: 8 }}>
       <div style={{ position: "relative", height: p.mapBox.h, width: p.mapBox.w, minWidth: 320, minHeight: 260, maxWidth: "calc(100vw - 48px)", border: "1px solid #9bbad1", borderRadius: 8 }}>
@@ -105,16 +136,61 @@ export function TripRoutePanel(p: Props) {
           title="Изменить размер карты"
         />
       </div>
-      {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
+
+      {p.isOwner && (
         <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
-          <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
-          {p.drawnPoints.length >= 2 && !p.isDrawingRoute && (
-            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-              <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
-              <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input type="checkbox" checked={p.useRoadRouting} onChange={(e) => p.setUseRoadRouting(e.target.checked)} />
+              Прокладывать по дорогам (OSRM, опционально)
+            </label>
+            {p.routingBusy && <span style={{ color: "#555" }}>Прокладываю маршрут по дорогам...</span>}
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              value={placeQuery}
+              onChange={(e) => setPlaceQuery(e.target.value)}
+              placeholder="Населённый пункт / место (например: Рязань)"
+              style={{ flex: "1 1 260px", padding: "6px 8px", borderRadius: 6, border: "1px solid #9bbad1" }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void doSearchPlace(); } }}
+            />
+            <button type="button" onClick={() => void doSearchPlace()} disabled={placeBusy} style={{ padding: "6px 10px" }}>
+              {placeBusy ? "Поиск..." : "Найти"}
+            </button>
+          </div>
+          {placeError && <div style={{ color: "#b00020", marginTop: 6, fontSize: 13 }}>{placeError}</div>}
+          {placeResults.length > 0 && (
+            <div style={{ marginTop: 6, background: "#fff", border: "1px solid #d3e3f2", borderRadius: 6, maxHeight: 180, overflowY: "auto" }}>
+              {placeResults.map((r, i) => (
+                <button
+                  key={`${r.lat}-${r.lng}-${i}`}
+                  type="button"
+                  onClick={() => addPlace(r)}
+                  style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", border: "none", borderBottom: "1px solid #eef4fa", background: "transparent", cursor: "pointer" }}
+                  title="Добавить точку маршрута"
+                >
+                  {r.displayName}
+                </button>
+              ))}
             </div>
           )}
-          {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
+          <div style={{ fontSize: 12, color: "#666", marginTop: 6 }}>
+            Можно добавить точку кликом по карте или поиском по названию населённого пункта. Режим "по дорогам" выключен по умолчанию.
+          </div>
+
+          {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
+            <div style={{ marginTop: 8 }}>
+              <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
+              {p.drawnPoints.length >= 2 && !p.isDrawingRoute && (
+                <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+                  <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
+                  <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
+                </div>
+              )}
+              {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
+            </div>
+          )}
         </div>
       )}
     </div>
