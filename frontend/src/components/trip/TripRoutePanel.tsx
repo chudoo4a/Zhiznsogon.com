@@ -188,10 +188,7 @@ export function TripRoutePanel(p: Props) {
               {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
 
               {(() => {
-                const manual = p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter(x => x.pt.manual);
-                const mainPoints = manual.length > 0
-                  ? manual
-                  : p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter((_, i, arr) => arr.length <= 30 || i === 0 || i === arr.length - 1 || i % 10 === 0);
+                const mainPoints = p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter(x => x.pt.manual);
                 if (mainPoints.length === 0) return null;
                 return (
                   <div style={{ marginTop: 8 }}>
