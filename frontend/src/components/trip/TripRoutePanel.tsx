@@ -37,10 +37,9 @@ type Props = {
   setActionError: (v: string | null) => void;
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
   startDrawingRoute: () => void;
-  finishDrawingRoute: () => void;
+  finishDrawingRoute: () => void | Promise<void>;
   clearDrawnRoute: () => void;
   undoLastDrawnPoint: () => void;
-  saveDrawnRoute: () => void;
   restoreOriginalRoute: () => void;
   setMapExpanded: (v: boolean) => void;
   startResize: (e: MouseEvent) => void;
@@ -280,12 +279,6 @@ export function TripRoutePanel(p: Props) {
               })()}
 
               <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {p.drawnPoints.length >= 2 && (
-                  <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить маршрут</AppButton>
-                )}
-                {p.drawnPoints.length === 0 && (
-                  <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить пустой маршрут</AppButton>
-                )}
                 {!p.isDrawingRoute && p.drawnPoints.length === 1 && (
                   <span style={{ fontSize: 12, color: "#666", alignSelf: "center" }}>Добавьте минимум 2 точки для сохранения маршрута</span>
                 )}

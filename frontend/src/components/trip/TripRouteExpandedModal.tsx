@@ -27,10 +27,9 @@ type Props = {
   setActionError: (v: string | null) => void;
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
   startDrawingRoute: () => void;
-  finishDrawingRoute: () => void;
+  finishDrawingRoute: () => void | Promise<void>;
   clearDrawnRoute: () => void;
   undoLastDrawnPoint: () => void;
-  saveDrawnRoute: () => void;
   onClose: () => void;
   routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   selectedMainIdxs?: number[];
@@ -75,12 +74,6 @@ export function TripRouteExpandedModal(p: Props) {
         {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
           <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: 8, fontSize: 13, zIndex: 2001 }}>
             <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
-            {p.drawnPoints.length >= 2 && !p.isDrawingRoute && (
-              <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-                <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить маршрут</AppButton>
-                <AppButton size="small" variant="contained" onClick={p.clearDrawnRoute}>Очистить</AppButton>
-              </div>
-            )}
             {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
           </div>
         )}

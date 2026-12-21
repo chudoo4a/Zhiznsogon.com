@@ -167,6 +167,7 @@ export function useTripRouteEditor(opts: {
     routingBusy,
     addPoint,
     startDrawingRoute, finishDrawingRoute, clearDrawnRoute, undoLastPoint,
+    hasUnsavedChanges, rollbackToBaseline,
     restoreOriginalRoute, saveDrawnRoute,
   };
 }

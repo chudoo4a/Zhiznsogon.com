@@ -89,7 +89,7 @@ export default function TripDetailPage() {
   const segmentColors = ["#ff3b30","#00e676","#2979ff","#ff9100","#e040fb","#00e5ff","#ffea00","#76ff03"];
   const commentTimers = useRef<Record<string, any>>({});
   const [mapExpanded, setMapExpanded] = useState(false);
-  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
+  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
@@ -100,7 +100,18 @@ export default function TripDetailPage() {
     startDrawingRouteHook(basePoints);
     setBindMediaId(null);
   }
-  function finishDrawingRoute() {
+  async function finishDrawingRoute() {
+    if (hasUnsavedChanges()) {
+      const shouldSave = window.confirm("Сохранить изменения маршрута?");
+      if (shouldSave) {
+        await saveDrawnRoute();
+        setSelectedMainIdxs([]);
+        return;
+      }
+      rollbackToBaseline();
+      setSelectedMainIdxs([]);
+      return;
+    }
     finishDrawingRouteHook();
     setDrawnPoints([]);
     setSelectedMainIdxs([]);
@@ -369,7 +380,6 @@ export default function TripDetailPage() {
         finishDrawingRoute={finishDrawingRoute}
         clearDrawnRoute={clearDrawnRoute}
         undoLastDrawnPoint={undoLastDrawnPoint}
-        saveDrawnRoute={() => void saveDrawnRoute()}
         restoreOriginalRoute={() => void restoreOriginalRoute()}
         setMapExpanded={setMapExpanded}
         startResize={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
@@ -442,8 +452,7 @@ export default function TripDetailPage() {
           finishDrawingRoute={finishDrawingRoute}
           clearDrawnRoute={clearDrawnRoute}
           undoLastDrawnPoint={undoLastDrawnPoint}
-          saveDrawnRoute={() => void saveDrawnRoute()}
-          onClose={() => setMapExpanded(false)}
+            onClose={() => setMapExpanded(false)}
           routeSegments={routeSegments}
           selectedMainIdxs={selectedMainIdxs}
           onSegmentClick={setActiveSegmentId}
