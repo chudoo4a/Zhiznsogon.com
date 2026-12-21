@@ -70,7 +70,11 @@ export function TripRouteMapView(props: MapViewProps) {
       {drawnPoints.length > 1 && (
         <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
       )}
-      {drawnPoints.map((p, idx) => (
+      {drawnPoints.map((p, idx) => {
+        // Avoid rendering thousands of draggable markers (road-routing geometry).
+        const showMarker = drawnPoints.length <= 200 || idx === 0 || idx === drawnPoints.length - 1 || idx % 10 === 0;
+        if (!showMarker) return null;
+        return (
         <Marker
           key={`draw-${idx}`}
           position={[p.lat, p.lng]}
@@ -82,7 +86,8 @@ export function TripRouteMapView(props: MapViewProps) {
             },
           }}
         />
-      ))}
+        );
+      })}
       {routePoints.length > 1 && (
         <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
       )}

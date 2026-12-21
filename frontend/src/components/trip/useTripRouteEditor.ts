@@ -3,6 +3,16 @@ import { haversineKm } from "../../utils/geo";
 import { routeByRoads } from "../../utils/geoSearch";
 import { apiFetch } from "../../api/client";
 
+function simplifyByDistance(points: RoutePoint[], minKm = 1): RoutePoint[] {
+  if (points.length <= 2) return points;
+  const result: RoutePoint[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    if (haversineKm(result[result.length - 1], points[i]) >= minKm) result.push(points[i]);
+  }
+  result.push(points[points.length - 1]);
+  return result;
+}
+
 export type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
 
 type TripLike = { id: string; route_format?: string | null; original_route_json?: string | null } | null;
@@ -47,7 +57,9 @@ export function useTripRouteEditor(opts: {
     try {
       const segment = await routeByRoads(from, to);
       // Avoid duplicating the first point of segment (same as "from")
-      const toAppend = segment.length > 1 ? segment.slice(1) : [to];
+      const raw = segment.length > 1 ? segment.slice(1) : [to];
+      // Downsample dense road geometry for manual-edit usability.
+      const toAppend = raw.length > 2 ? simplifyByDistance(raw, 1) : raw;
       setDrawnPoints((p) => [...p, ...toAppend]);
     } catch {
       // Fallback: straight line point
