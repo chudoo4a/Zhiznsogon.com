@@ -93,7 +93,7 @@ export function TripRoutePanel(p: Props) {
               </button>
               {p.drawnPoints.length > 0 && (
                 <button type="button" onClick={p.undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
-                  Отменить точку
+                  Отменить шаг
                 </button>
               )}
               <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>

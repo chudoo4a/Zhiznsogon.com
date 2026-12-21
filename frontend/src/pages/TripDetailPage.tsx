@@ -81,21 +81,20 @@ export default function TripDetailPage() {
 
   const [showRoutePoints, setShowRoutePoints] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
-  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
+  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1120, Math.floor((window.innerWidth - 80) * 0.8)), h: 600 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
   const isOwner = trip?.is_owner === true;
 
   function startDrawingRoute() {
-    setIsDrawingRoute(true);
     const basePoints = routePoints.length > 0 ? routePoints.map(p => ({...p})) : [];
-    setDrawnPoints(basePoints);
+    startDrawingRouteHook(basePoints);
     setBindMediaId(null);
   }
-  function finishDrawingRoute() { setIsDrawingRoute(false); }
-  function clearDrawnRoute() { setDrawnPoints([]); setIsDrawingRoute(false); }
-  function undoLastDrawnPoint() { setDrawnPoints((prev) => prev.slice(0, -1)); }
+  function finishDrawingRoute() { finishDrawingRouteHook(); }
+  function clearDrawnRoute() { clearDrawnRouteHook(); }
+  function undoLastDrawnPoint() { undoLastPoint(); }
 
   const routePoints = useMemo<RoutePoint[]>(() => {
     if (!trip?.route_json) return [];

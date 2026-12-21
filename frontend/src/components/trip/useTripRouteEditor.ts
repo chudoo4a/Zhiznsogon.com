@@ -30,6 +30,7 @@ export function useTripRouteEditor(opts: {
   const [useRoadRouting, setUseRoadRouting] = useState(false); // default off
   const [routingBusy, setRoutingBusy] = useState(false);
   const pointsRef = useRef<RoutePoint[]>([]);
+  const historyRef = useRef<RoutePoint[][]>([]);
   useEffect(() => { pointsRef.current = drawnPoints; }, [drawnPoints]);
 
   const drawnDistanceKm = useMemo(() => {
@@ -40,15 +41,27 @@ export function useTripRouteEditor(opts: {
 
   function startDrawingRoute(routePoints: RoutePoint[]) {
     setDrawnPoints(routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng) })) : []);
+    historyRef.current = [];
     setIsDrawingRoute(true);
   }
   function finishDrawingRoute() { setIsDrawingRoute(false); }
-  function clearDrawnRoute() { setDrawnPoints([]); setIsDrawingRoute(false); }
+  function clearDrawnRoute() { setDrawnPoints([]); historyRef.current = []; setIsDrawingRoute(false); }
+  function undoLastPoint() {
+    const prev = historyRef.current.pop();
+    if (prev) {
+      setDrawnPoints(prev);
+    } else {
+      // fallback: remove last point
+      setDrawnPoints((p) => p.slice(0, -1));
+    }
+  }
 
   async function addPoint(lat: number, lng: number) {
     const to: RoutePoint = { lat, lng, elevation: null, time: null };
     const prev = pointsRef.current;
     const from = prev[prev.length - 1];
+    // Save snapshot for one-step undo of the whole action (manual point or routed segment).
+    historyRef.current.push([...prev]);
     if (!useRoadRouting || !from) {
       setDrawnPoints((p) => [...p, to]);
       return;
@@ -114,7 +127,7 @@ export function useTripRouteEditor(opts: {
     useRoadRouting, setUseRoadRouting,
     routingBusy,
     addPoint,
-    startDrawingRoute, finishDrawingRoute, clearDrawnRoute,
+    startDrawingRoute, finishDrawingRoute, clearDrawnRoute, undoLastPoint,
     restoreOriginalRoute, saveDrawnRoute,
   };
 }
