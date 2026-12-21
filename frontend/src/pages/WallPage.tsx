@@ -328,7 +328,7 @@ export default function WallPage() {
           ) : viewMode === "grid" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
               <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
-                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: "repeat(auto-fill, 260px)", gap: 2, alignItems: "start", alignContent: "start", justifyContent: "flex-start" }}>
+                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(5, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" }, gap: 2, alignItems: "start", alignContent: "start" }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
                 const cover = mediaThumbUrl(isEditing ? draftCover : t.cover_media_id);
@@ -339,7 +339,7 @@ export default function WallPage() {
                 const name = isEditing ? draftName : (t.name || "Без названия");
                 const desc = isEditing ? draftDesc : (t.description || "");
                 return (
-                  <Paper key={t.id} elevation={0} onClick={() => { if (!unlocked && !isEditing) navigate(`/trips/${t.id}`, { state: { from: "/wall", wallView: viewMode } }); }} sx={{ position: "relative", width: 260, minHeight: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent", cursor: !unlocked && !isEditing ? "pointer" : "default" }}>
+                  <Paper key={t.id} elevation={0} onClick={() => { if (!unlocked && !isEditing) navigate(`/trips/${t.id}`, { state: { from: "/wall", wallView: viewMode } }); }} sx={{ position: "relative", width: "100%", minWidth: 0, height: "calc((100vh - 280px) / 3)", minHeight: 220, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent", cursor: !unlocked && !isEditing ? "pointer" : "default" }}>
                     <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
                     {rating && rating.ratings_count > 0 && !isEditing && (
                       <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
