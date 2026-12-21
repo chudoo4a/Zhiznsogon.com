@@ -47,7 +47,7 @@ export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIn
           boxShadow: "0 16px 40px rgba(0,0,0,0.25)",
         }}
       >
-        {(title != null || onClose) && (
+        {(title != null || showCloseButton) && (
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1, gap: 1 }}>
             {typeof title === "string" ? <Typography variant="h6">{title}</Typography> : <Box sx={{ minWidth: 0, flex: 1 }}>{title}</Box>}
             {showCloseButton && (

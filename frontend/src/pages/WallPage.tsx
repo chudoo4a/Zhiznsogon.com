@@ -98,6 +98,8 @@ export default function WallPage() {
   const [error, setError] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [ratings, setRatings] = useState<Record<string, TripRating>>({});
+  const [viewMode, setViewMode] = useState<"board" | "list" | "grid">("board");
+  useEffect(() => { if (viewMode !== "board") { setUnlocked(false); setEditId(null); } }, [viewMode]);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
@@ -195,16 +197,30 @@ export default function WallPage() {
 
         {/* Main */}
         <Box sx={{ flex: 1, minWidth: 0, position: "relative", pr: { xs: 1, md: 1.5 }, pl: { xs: 1, md: 1.5 }, pt: 1 }}>
+          <Box sx={{ display: "flex", gap: 0.75, alignItems: "center", mb: 1, flexWrap: "wrap" }}>
+            <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.5 }}>Вид:</Typography>
+            {([
+              { id: "board", label: "Доска" },
+              { id: "list", label: "Список" },
+              { id: "grid", label: "Сетка" },
+            ] as const).map((m) => (
+              <AppButton key={m.id} size="small" variant={viewMode === m.id ? "contained" : "outlined"} onClick={() => setViewMode(m.id)}>
+                {m.label}
+              </AppButton>
+            ))}
+          </Box>
           {/* Controls under Oleg/Выход */}
           <Box sx={{ position: "fixed", top: 87, right: 16, zIndex: 2000, display: "flex", gap: 0.75, alignItems: "center" }}>
             <AppButton onClick={() => { setCreateOpen(v => { const next = !v; if (next) { setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); } return next; }); }} variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} size="small"
               sx={{ borderRadius: 2, fontWeight: 600, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
               Новая поездка
             </AppButton>
-            <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
-              sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
-              {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
-            </IconButton>
+            {viewMode === "board" && (
+              <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
+                sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
+                {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
+              </IconButton>
+            )}
           </Box>
 
           {error && <Alert severity="error" sx={{ mb: 2, maxWidth: 1200, mr: 16 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -232,6 +248,72 @@ export default function WallPage() {
 
           {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}><CircularProgress /></Box>
+          ) : viewMode === "list" ? (
+            <Box sx={{ maxWidth: 1100, mr: "auto", ml: 0, pt: 1.5, pr: 1.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
+              {trips.map((t) => {
+                const cover = mediaThumbUrl(t.cover_media_id);
+                const rating = ratings[t.id];
+                return (
+                  <Paper key={t.id} elevation={0} sx={{ p: 1.25, borderRadius: 3, border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+                    <Box component={RouterLink} to={`/trips/${t.id}`} state={{ from: "/wall" }} sx={{ width: 96, height: 96, flexShrink: 0, borderRadius: 2, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)", display: "block", textDecoration: "none" }}>
+                      {cover ? <img src={cover} alt={t.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 1 }}>
+                        <Typography component={RouterLink} to={`/trips/${t.id}`} state={{ from: "/wall" }} sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 22, lineHeight: 1.15, fontWeight: 700, color: "#1f2a33", textDecoration: "none", wordBreak: "break-word" }}>
+                          {t.name || "Без названия"}
+                        </Typography>
+                        {rating && rating.ratings_count > 0 && (
+                          <Box sx={{ fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, textAlign: "right", flexShrink: 0 }}>
+                            <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
+                            <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
+                          </Box>
+                        )}
+                      </Box>
+                      <Typography sx={{ mt: 0.5, whiteSpace: "pre-wrap", wordBreak: "break-word", color: "text.secondary", fontSize: 13, lineHeight: 1.45 }}>
+                        {t.description ? renderDescription(shortDescription(t.description, 220)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
+                      </Typography>
+                    </Box>
+                  </Paper>
+                );
+              })}
+            </Box>
+          ) : viewMode === "grid" ? (
+            <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, pt: 1.5, pr: 1.5, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 260px))", gap: 2, alignItems: "start" }}>
+              {trips.map((t) => {
+                const cover = mediaThumbUrl(t.cover_media_id);
+                const rating = ratings[t.id];
+                const bg = (BACKGROUNDS.find(b => b.id === (t.wall_bg || "page")) || BACKGROUNDS[0]).style;
+                const opacity = typeof t.wall_opacity === "number" ? t.wall_opacity : 1;
+                const name = t.name || "Без названия";
+                const desc = t.description || "";
+                return (
+                  <Paper key={t.id} elevation={0} sx={{ position: "relative", width: 260, height: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent" }}>
+                    <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
+                    {rating && rating.ratings_count > 0 && (
+                      <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
+                        <Box>{"★".repeat(Math.round(rating.avg_rating || 0))}<Box component="span" sx={{ ml: 0.5, color: "#7a6a45" }}>{(rating.avg_rating || 0).toFixed(1)}</Box></Box>
+                        <Box sx={{ fontSize: 9, color: "#7a6a45", mt: 0.15 }}>голосов: {rating.ratings_count}</Box>
+                      </Box>
+                    )}
+                    <Box sx={{ position: "relative", zIndex: 2, height: "100%", display: "flex", flexDirection: "column" }}>
+                      <Box sx={{ display: "flow-root", minHeight: 0, overflow: "hidden", flex: 1 }}>
+                        <Box sx={{ float: "left", width: 84, height: 84, mr: 1.25, mb: 0.75, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)" }}>
+                          {cover ? <img src={cover} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
+                        </Box>
+                        <Typography variant="overline" sx={{ color: "#7a8792", letterSpacing: 1.2, lineHeight: 1.2, fontSize: 9 }}>Путешествие</Typography>
+                        <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 20, lineHeight: 1.1, fontWeight: 700, mb: 0.6, color: "#1f2a33", wordBreak: "break-word", overflowWrap: "break-word" }}>
+                          <RouterLink to={`/trips/${t.id}`} state={{ from: "/wall" }} style={{ color: "inherit", textDecoration: "none" }}>{name}</RouterLink>
+                        </Typography>
+                        <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: 12, lineHeight: 1.45 }}>
+                          {desc ? renderDescription(shortDescription(desc, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Paper>
+                );
+              })}
+            </Box>
           ) : (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
               <Box sx={{ position: "absolute", inset: "10px 8px 0 0", border: "2px solid #8fa3b3", borderRadius: "10px", bgcolor: "#eef4f8", boxShadow: "0 8px 24px rgba(30,45,60,0.10)", pointerEvents: "none" }} />
