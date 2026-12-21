@@ -1,5 +1,5 @@
-import { Box, Paper, Slider, TextField, Typography } from "@mui/material";
-import { AppButton } from "../ui";
+import { Box, Slider, TextField, Typography } from "@mui/material";
+import { AppButton, AppModal } from "../ui";
 import { WallEmojiPicker } from "./WallEmojiPicker";
 
 type Bg = { id: string; name: string; style: React.CSSProperties };
@@ -25,10 +25,9 @@ type Props = {
 
 export function WallCreateTripForm(p: Props) {
   return (
-    <Box sx={{ position: "fixed", inset: 0, zIndex: 2500, bgcolor: "rgba(35,50,65,0.28)", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }} onMouseDown={(e) => { if (e.target === e.currentTarget) p.onClose(); }}>
-      <Paper elevation={8} sx={{ width: "min(980px, 94vw)", maxHeight: "88vh", overflowY: "auto", p: 4, borderRadius: 4, bgcolor: "#fbfdfd", border: "2px solid #7f97a8", boxShadow: "0 24px 60px rgba(0,0,0,0.25)", position: "relative" }}>
+    <AppModal open onClose={p.onClose} maxWidth={980} zIndex={2500} showCloseButton={false} ariaLabel="Новая страница поездки">
         <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 34, fontWeight: 700, mb: 1, color: "#1f2a33" }}>Новая страница поездки</Typography>
-        <Typography sx={{ color: "#5f7282", mb: 3 }}>Заполните карточку — после сохранения она упадёт на страницу журнала.</Typography>
+        <Typography sx={{ color: "text.secondary", mb: 3 }}>Заполните карточку — после сохранения она упадёт на страницу журнала.</Typography>
         <TextField label="Название" fullWidth value={p.newName} onChange={(e) => p.setNewName(e.target.value)} sx={{ mb: 2 }} />
         <TextField label="Описание / заметка" fullWidth multiline minRows={6} value={p.newDesc} onChange={(e) => p.setNewDesc(e.target.value)} sx={{ mb: 2 }} inputRef={p.newDescInputRef} />
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2, mb: 2 }}>
@@ -72,7 +71,6 @@ export function WallCreateTripForm(p: Props) {
           <AppButton variant="text" onClick={p.onClose}>Отмена</AppButton>
           <AppButton variant="contained" onClick={p.onCreate} disabled={p.creating || !p.newName.trim()}>Сохранить</AppButton>
         </Box>
-      </Paper>
-    </Box>
+    </AppModal>
   );
 }
