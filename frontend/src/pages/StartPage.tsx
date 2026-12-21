@@ -6,6 +6,7 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { formatServerDateTime } from "../utils/date";
 import { assignRouteColors, getRouteColor } from "../utils/routeColors";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
@@ -335,7 +336,7 @@ export default function StartPage() {
                     <ListItemButton onClick={() => navigate(`/trips/${ev.trip_id}`, { state: { from: "/" } })}>
                       <ListItemText
                         primary={`${ev.user_name} ${ev.message || (ev.event_type === "created" ? `добавил(а) новую поездку «${ev.trip_name}»!` : `обновил(а) поездку «${ev.trip_name}»!`)}`}
-                        secondary={`${ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}${ev.is_mine ? " • ваша поездка" : ""}`}
+                        secondary={`${formatServerDateTime(ev.created_at)}${ev.is_mine ? " • ваша поездка" : ""}`}
                       />
                     </ListItemButton>
                     {idx < shownEvents.length - 1 && <Divider component="li" />}
