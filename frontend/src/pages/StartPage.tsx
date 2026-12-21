@@ -202,18 +202,13 @@ export default function StartPage() {
   const selectedTripPoints = selectedTopTripId
     ? (mapTrips.find((t) => t.id === selectedTopTripId)?.route_points || []).map((p) => [p.lat, p.lng] as [number, number])
     : [];
-  const routePalette = ["#1976d2","#d32f2f","#2e7d32","#ed6c02","#6a1b9a","#00838f","#c2185b","#5d4037","#558b2f","#ef6c00","#283593","#00897b"]; 
-  const colorForTrip = (id: string) => {
-    let h = 0;
-    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-    return routePalette[h % routePalette.length];
-  };
+  const routeColors = useMemo(() => assignRouteColors(mapTrips), [mapTrips]);
 
   const tripsLayer = (showTripsLayer || !!selectedTopTripId) ? visibleTrips.map((t) => {
     if (!t.route_points || t.route_points.length === 0) return null;
     const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
     const start = pts[0];
-    const color = colorForTrip(t.id);
+    const color = getRouteColor(routeColors, t.id);
     return (
       <Fragment key={t.id}>
         {pts.length > 1 && (

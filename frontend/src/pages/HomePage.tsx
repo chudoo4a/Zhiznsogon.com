@@ -94,6 +94,7 @@ export default function HomePage() {
   const [selectedRoutePoints, setSelectedRoutePoints] = useState<Array<{lat:number;lng:number}>>([]);
   const [selectedTripMedia, setSelectedTripMedia] = useState<MediaItem[]>([]);
   const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);
+  const routeColors = useMemo(() => assignRouteColors(mapTrips), [mapTrips]);
   const [showTripsLayer, setShowTripsLayer] = useState(true);
 
   const loadTrips = useCallback(async () => {
@@ -279,9 +280,7 @@ export default function HomePage() {
           {showTripsLayer && mapTrips.map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
             const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
-            const routePalette = ["#1976d2","#d32f2f","#2e7d32","#ed6c02","#6a1b9a","#00838f","#c2185b","#5d4037","#558b2f","#ef6c00","#283593","#00897b"]; 
-            let h = 0; for (let i = 0; i < t.id.length; i++) h = (h * 31 + t.id.charCodeAt(i)) >>> 0;
-            const color = routePalette[h % routePalette.length];
+            const color = getRouteColor(routeColors, t.id);
             return (
               <Fragment key={`all-${t.id}`}>
                 {pts.length > 1 && (
