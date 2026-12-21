@@ -81,8 +81,8 @@ export function TripRoutePanel(p: Props) {
   }
 
   return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ position: "relative", height: p.mapBox.h, width: p.mapBox.w, minWidth: 320, minHeight: 260, maxWidth: "calc(100vw - 48px)", border: "1px solid #9bbad1", borderRadius: 8 }}>
+    <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+      <div style={{ position: "relative", height: p.mapBox.h, width: p.mapBox.w, minWidth: 320, minHeight: 260, maxWidth: "calc(100vw - 48px)", border: "1px solid #9bbad1", borderRadius: 8, flex: "1 1 560px", order: 2 }}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
             <>
@@ -150,7 +150,7 @@ export function TripRoutePanel(p: Props) {
       </div>
 
       {p.isOwner && (
-        <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
+        <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", flex: "0 1 440px", minWidth: 320, maxWidth: 560, order: 1, alignSelf: "flex-start" }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input type="checkbox" checked={p.useRoadRouting} onChange={(e) => p.setUseRoadRouting(e.target.checked)} />
