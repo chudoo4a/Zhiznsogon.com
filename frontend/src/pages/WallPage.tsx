@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Alert, Box, CircularProgress, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
 import { AppButton } from "../components/ui";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import AddIcon from "@mui/icons-material/Add";
+import DashboardIcon from "@mui/icons-material/Dashboard";
+import ViewListIcon from "@mui/icons-material/ViewList";
+import GridViewIcon from "@mui/icons-material/GridView";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import type { CSSProperties } from "react";
 import { resolveEmojiToken } from "../components/wall/emojiPacks";
@@ -93,6 +96,7 @@ function renderDescription(text: string) {
 }
 
 export default function WallPage() {
+  const navigate = useNavigate();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -197,15 +201,14 @@ export default function WallPage() {
 
         {/* Main */}
         <Box sx={{ flex: 1, minWidth: 0, position: "relative", pr: { xs: 1, md: 1.5 }, pl: { xs: 1, md: 1.5 }, pt: 1 }}>
-          <Box sx={{ display: "flex", gap: 0.75, alignItems: "center", mb: 1, flexWrap: "wrap" }}>
-            <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.5 }}>Вид:</Typography>
+          <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", mb: 1, flexWrap: "wrap" }}>
             {([
-              { id: "board", label: "Доска" },
-              { id: "list", label: "Список" },
-              { id: "grid", label: "Сетка" },
+              { id: "board", label: "Доска", icon: <DashboardIcon fontSize="small" /> },
+              { id: "list", label: "Список", icon: <ViewListIcon fontSize="small" /> },
+              { id: "grid", label: "Сетка", icon: <GridViewIcon fontSize="small" /> },
             ] as const).map((m) => (
-              <AppButton key={m.id} size="small" variant={viewMode === m.id ? "contained" : "outlined"} onClick={() => setViewMode(m.id)}>
-                {m.label}
+              <AppButton key={m.id} size="small" variant={viewMode === m.id ? "contained" : "outlined"} onClick={() => setViewMode(m.id)} title={m.label} aria-label={m.label} sx={{ minWidth: 40, px: 1 }}>
+                {m.icon}
               </AppButton>
             ))}
           </Box>
@@ -249,12 +252,14 @@ export default function WallPage() {
           {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}><CircularProgress /></Box>
           ) : viewMode === "list" ? (
-            <Box sx={{ maxWidth: 1100, mr: "auto", ml: 0, pt: 1.5, pr: 1.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
+            <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
+              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
+                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "flex", flexDirection: "column", gap: 1.25 }}>
               {trips.map((t) => {
                 const cover = mediaThumbUrl(t.cover_media_id);
                 const rating = ratings[t.id];
                 return (
-                  <Paper key={t.id} elevation={0} sx={{ p: 1.25, borderRadius: 3, border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+                  <Paper key={t.id} elevation={0} onClick={() => navigate(`/trips/${t.id}`, { state: { from: "/wall" } })} sx={{ p: 1.25, borderRadius: 3, border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "flex", gap: 1.5, alignItems: "flex-start", cursor: "pointer" }}>
                     <Box component={RouterLink} to={`/trips/${t.id}`} state={{ from: "/wall" }} sx={{ width: 96, height: 96, flexShrink: 0, borderRadius: 2, overflow: "hidden", bgcolor: "rgba(210,225,235,0.55)", border: "1px solid rgba(120,145,165,0.25)", display: "block", textDecoration: "none" }}>
                       {cover ? <img src={cover} alt={t.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#6e7f8b", fontStyle: "italic", fontSize: 12 }}>фото</Box>}
                     </Box>
@@ -277,9 +282,13 @@ export default function WallPage() {
                   </Paper>
                 );
               })}
+                </Box>
+              </Box>
             </Box>
           ) : viewMode === "grid" ? (
-            <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, pt: 1.5, pr: 1.5, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 260px))", gap: 2, alignItems: "start" }}>
+            <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
+              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
+                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 260px))", gap: 2, alignItems: "start" }}>
               {trips.map((t) => {
                 const cover = mediaThumbUrl(t.cover_media_id);
                 const rating = ratings[t.id];
@@ -288,7 +297,7 @@ export default function WallPage() {
                 const name = t.name || "Без названия";
                 const desc = t.description || "";
                 return (
-                  <Paper key={t.id} elevation={0} sx={{ position: "relative", width: 260, height: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent" }}>
+                  <Paper key={t.id} elevation={0} onClick={() => navigate(`/trips/${t.id}`, { state: { from: "/wall" } })} sx={{ position: "relative", width: 260, height: 260, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", bgcolor: "transparent", cursor: "pointer" }}>
                     <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
                     {rating && rating.ratings_count > 0 && (
                       <Box sx={{ position: "absolute", top: 8, right: 10, zIndex: 6, fontSize: 11, color: "#6a5a2a", bgcolor: "rgba(255,248,225,0.92)", border: "1px solid #eadca8", borderRadius: 10, px: 0.9, py: 0.35, lineHeight: 1.2, pointerEvents: "none", textAlign: "right" }}>
@@ -313,6 +322,8 @@ export default function WallPage() {
                   </Paper>
                 );
               })}
+                </Box>
+              </Box>
             </Box>
           ) : (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
@@ -346,7 +357,8 @@ export default function WallPage() {
                     return (
                       <Paper key={t.id} elevation={0}
                         onMouseDown={() => { if (unlocked) void bringToFront(t.id); }}
-                        sx={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", zIndex: z, bgcolor: "transparent",
+                        onClick={() => { if (!unlocked && !isEditing) navigate(`/trips/${t.id}`, { state: { from: "/wall" } }); }}
+                        sx={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, p: 1.25, overflow: "hidden", borderRadius: 4, border: "1px solid #d8e2ea", boxShadow: "0 8px 20px rgba(25,35,45,0.10)", zIndex: z, bgcolor: "transparent", cursor: !unlocked && !isEditing ? "pointer" : "default",
                           animation: dropping ? "dropIn 0.65s cubic-bezier(.2,.8,.2,1)" : "none",
                           '@keyframes dropIn': { '0%': { transform: 'translateY(-260px) scale(0.96)', opacity: 0.2 }, '70%': { transform: 'translateY(12px) scale(1.01)', opacity: 1 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } },
                           transition: "box-shadow .2s ease" }}>
