@@ -53,7 +53,7 @@ export function useTripRouteEditor(opts: {
     setIsDrawingRoute(true);
   }
   function finishDrawingRoute() { setIsDrawingRoute(false); }
-  function clearDrawnRoute() { setDrawnPoints([]); historyRef.current = []; setIsDrawingRoute(false); }
+  function clearDrawnRoute() { setDrawnPoints([]); historyRef.current = []; /* keep drawing mode; user may want to redraw or save empty */ }
   function undoLastPoint() {
     const snapshot = historyRef.current.pop();
     if (snapshot) {
@@ -127,22 +127,23 @@ export function useTripRouteEditor(opts: {
   }
 
   async function saveDrawnRoute() {
-    if (!id || drawnPoints.length < 2) return;
+    if (!id) return;
+    // allow saving empty route (clear route)
+    const format = trip?.route_format || "gpx";
+    const payloadPoints = drawnPoints.map((p) => ({
+      lat: p.lat,
+      lng: p.lng,
+      elevation: p.elevation ?? null,
+      time: p.time ?? null,
+      ...(p.label ? { label: p.label } : {}),
+      ...(p.manual ? { manual: true } : {}),
+    }));
     try {
-      const format = trip?.route_format || "gpx";
-      const payloadPoints = drawnPoints.map((p) => ({
-        lat: p.lat,
-        lng: p.lng,
-        elevation: p.elevation ?? null,
-        time: p.time ?? null,
-        ...(p.label ? { label: p.label } : {}),
-        ...(p.manual ? { manual: true } : {}),
-      }));
       await apiFetch(`/trips/${id}`, {
         method: "PUT",
         body: JSON.stringify({ route_points: payloadPoints, route_format: format }),
       });
-      setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format });
+      setLastRouteInfo(payloadPoints.length >= 2 ? { count: drawnPoints.length, distanceKm: drawnDistanceKm, format } : null);
       setDrawnPoints([]);
       historyRef.current = [];
       setIsDrawingRoute(false);

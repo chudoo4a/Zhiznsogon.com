@@ -88,15 +88,15 @@ export function TripRouteMapView(props: MapViewProps) {
         />
         );
       })}
-      {routePoints.length > 1 && (
+      {!isDrawingRoute && routePoints.length > 1 && (
         <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
       )}
-      {routePoints.length >= 1 && (
+      {!isDrawingRoute && routePoints.length >= 1 && (
         <Marker position={[routePoints[0].lat, routePoints[0].lng]}>
           <Popup>Старт маршрута</Popup>
         </Marker>
       )}
-      {routePoints.length > 1 && (
+      {!isDrawingRoute && routePoints.length > 1 && (
         <Marker position={[routePoints[routePoints.length - 1].lat, routePoints[routePoints.length - 1].lng]}>
           <Popup>Финиш маршрута</Popup>
         </Marker>
