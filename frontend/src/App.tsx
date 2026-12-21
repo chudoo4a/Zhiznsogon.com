@@ -1,6 +1,7 @@
 import { Routes, Route, Link as RouterLink, Navigate, useLocation } from "react-router-dom";
-import { AppBar, Toolbar, Typography, Button, Container, Box, CircularProgress } from "@mui/material";
+import { AppBar, Toolbar, Typography, Container, Box, CircularProgress } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import { AppButton } from "./components/ui";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import TripDetailPage from "./pages/TripDetailPage";
@@ -43,25 +44,26 @@ export default function App() {
 
           <Box sx={{ flex: "1 1 0", display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 1, minWidth: 0 }}>
             {!user && (
-              <Button component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 600 }}>
+              <AppButton component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 600 }}>
                 Вход
-              </Button>
+              </AppButton>
             )}
             {user && isWall && (
-              <Button component={RouterLink} to="/" title="Вернуться на главный экран"
-                sx={{ minWidth: 0, px: 1.25, py: 0.5, borderRadius: 999, border: "1px solid #b7d7ef", bgcolor: "#E5F0FA", color: "#234", textTransform: "none", gap: 0.6, boxShadow: "none", '&:hover': { bgcolor: '#d7eaf7' } }}>
+              <AppButton component={RouterLink} to="/" title="Вернуться на главный экран"
+                variant="outlined"
+                sx={{ minWidth: 0, px: 1.25, py: 0.5, borderRadius: 999, border: "1px solid #b7d7ef", bgcolor: "#E5F0FA", color: "#234", gap: 0.6, '&:hover': { bgcolor: '#d7eaf7', borderColor: '#9cc7e8' } }}>
                 <Box component="span" sx={{ fontSize: 18, lineHeight: 1, color: "#3b6ea5" }}>➜</Box>
                 <Box component="span" sx={{ fontSize: 24, lineHeight: 1, display: "inline-block", animation: "spinPlanet 6s linear infinite", '@keyframes spinPlanet': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } } }}>🌍</Box>
-              </Button>
+              </AppButton>
             )}
             {user && (
               <>
-                <Button component={RouterLink} to="/profile" variant="contained" sx={{ fontWeight: 600 }}>
+                <AppButton component={RouterLink} to="/profile" variant="contained" sx={{ fontWeight: 600 }}>
                   {user.display_name || user.username}
-                </Button>
-                <Button onClick={logout} variant="contained" title="Выйти" aria-label="Выйти" sx={{ fontWeight: 600, minWidth: 44, px: 1.5 }}>
+                </AppButton>
+                <AppButton onClick={logout} variant="contained" title="Выйти" aria-label="Выйти" sx={{ fontWeight: 600, minWidth: 44, px: 1.5 }}>
                   <LogoutIcon />
-                </Button>
+                </AppButton>
               </>
             )}
           </Box>
