@@ -69,16 +69,17 @@ export const appTheme = createTheme({
             },
           },
           "&.MuiButton-outlinedPrimary": {
-            color: "#163a57",
-            borderColor: "#7fb0d6",
-            backgroundColor: "rgba(229,240,250,0.92)",
+            color: "#0f2f47",
+            borderColor: "#5a93bf",
+            backgroundColor: "#f4f9fd",
             "&:hover": {
-              backgroundColor: "#d7eaf7",
-              borderColor: "#5f9fcf",
+              backgroundColor: "#dcecf7",
+              borderColor: "#3f7fb0",
             },
           },
           "&.MuiButton-textPrimary": {
-            color: "#163a57",
+            color: "#0f2f47",
+            fontWeight: 700,
             "&:hover": {
               backgroundColor: "#dcecf7",
             },
