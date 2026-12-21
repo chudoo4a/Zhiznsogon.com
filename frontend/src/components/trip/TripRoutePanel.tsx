@@ -221,9 +221,9 @@ export function TripRoutePanel(p: Props) {
                       {(p.routeSegments?.length || 0) > 0 && (
                         <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {p.routeSegments!.map((seg, i) => (
-                            <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #ddd", borderRadius: 12, background: "#fff", fontSize: 12 }}>
+                            <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #9bbad1", borderRadius: 12, background: "#F7FBFF", fontSize: 12 }}>
                               <span style={{ width: 10, height: 10, borderRadius: 2, background: seg.color, display: "inline-block" }} />
-                              <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#333' }}>
+                              <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#1a2b3c' }}>
                                 Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
                               </button>
                               <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
@@ -292,9 +292,9 @@ export function TripRoutePanel(p: Props) {
                     {(p.routeSegments?.length || 0) > 0 && (
                       <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {p.routeSegments!.map((seg, i) => (
-                          <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #ddd", borderRadius: 12, background: "#fff", fontSize: 12 }}>
+                          <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #9bbad1", borderRadius: 12, background: "#F7FBFF", fontSize: 12 }}>
                             <span style={{ width: 10, height: 10, borderRadius: 2, background: seg.color, display: "inline-block" }} />
-                            <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#333' }}>
+                            <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#1a2b3c' }}>
                               Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
                             </button>
                             <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>

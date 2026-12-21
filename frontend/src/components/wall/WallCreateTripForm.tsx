@@ -41,7 +41,7 @@ export function WallCreateTripForm(p: Props) {
             <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
               {p.backgrounds.map((bgOpt) => (
                 <button key={bgOpt.id} type="button" onClick={() => p.setNewBg(bgOpt.id)} title={bgOpt.name}
-                  style={{ width: 34, height: 34, borderRadius: 10, border: p.newBg === bgOpt.id ? "2px solid #1976d2" : "1px solid #c8d6e2", padding: 0, cursor: "pointer", ...(bgOpt.style as any) }} />
+                  style={{ width: 34, height: 34, borderRadius: 10, border: p.newBg === bgOpt.id ? "2px solid #3f7ea8" : "1px solid #9bbad1", padding: 0, cursor: "pointer", ...(bgOpt.style as any) }} />
               ))}
             </Box>
           </Box>
@@ -49,7 +49,7 @@ export function WallCreateTripForm(p: Props) {
         <Box sx={{ mb: 2 }}>
           <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>Аватар поездки</Typography>
           <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-            <Box sx={{ width: 72, height: 72, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.6)", border: "1px solid #cfdbe6" }}>
+            <Box sx={{ width: 72, height: 72, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.6)", border: "1px solid #9bbad1" }}>
               {p.newCover ? <img src={p.mediaThumbUrl(p.newCover) || ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
             </Box>
             <AppButton size="small" component="label" variant="outlined" disabled={p.busyId === "new"}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onUploadCover(f); e.currentTarget.value = ""; }} /></AppButton>

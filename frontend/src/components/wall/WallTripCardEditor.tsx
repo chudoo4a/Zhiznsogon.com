@@ -56,10 +56,10 @@ export function WallTripCardEditor(p: Props) {
           {p.draftCover && <AppButton size="small" color="warning" onClick={() => p.setDraftCover(null)}>Убрать</AppButton>}
         </Box>
         {p.albumFor === p.tripId && (
-          <Box sx={{ mt: 1, display: "flex", gap: 0.75, flexWrap: "wrap", maxHeight: 140, overflowY: "auto", p: 0.75, border: "1px solid #d0deea", borderRadius: 3, bgcolor: "rgba(255,255,255,0.7)" }}>
+          <Box sx={{ mt: 1, display: "flex", gap: 0.75, flexWrap: "wrap", maxHeight: 140, overflowY: "auto", p: 0.75, border: "1px solid #9bbad1", borderRadius: 3, bgcolor: "rgba(255,255,255,0.7)" }}>
             {p.albumLoading ? <CircularProgress size={20} /> : p.album.length === 0 ? <Typography variant="caption" color="text.secondary">В альбоме нет фото</Typography> : p.album.map((m) => {
               const src = p.mediaThumbUrl(m.id);
-              return <button key={m.id} type="button" onClick={() => p.setDraftCover(m.id)} style={{ padding: 0, border: p.draftCover === m.id ? "2px solid #1976d2" : "1px solid #ccd8e2", borderRadius: 8, background: "transparent", cursor: "pointer", overflow: "hidden" }}>{src ? <img src={src} alt="" style={{ width: 52, height: 52, objectFit: "cover", display: "block" }} /> : null}</button>;
+              return <button key={m.id} type="button" onClick={() => p.setDraftCover(m.id)} style={{ padding: 0, border: p.draftCover === m.id ? "2px solid #3f7ea8" : "1px solid #9bbad1", borderRadius: 8, background: "transparent", cursor: "pointer", overflow: "hidden" }}>{src ? <img src={src} alt="" style={{ width: 52, height: 52, objectFit: "cover", display: "block" }} /> : null}</button>;
             })}
           </Box>
         )}
