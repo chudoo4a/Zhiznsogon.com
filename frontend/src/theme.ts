@@ -57,6 +57,7 @@ export const appTheme = createTheme({
         root: {
           textTransform: "none",
           boxShadow: "none",
+          borderRadius: uiTokens.radius.md,
           "&.MuiButton-containedPrimary": {
             backgroundColor: uiTokens.colors.primary,
             color: uiTokens.colors.primaryText,
@@ -64,6 +65,20 @@ export const appTheme = createTheme({
             "&:hover": {
               backgroundColor: uiTokens.colors.primaryHover,
               boxShadow: "none",
+            },
+          },
+          "&.MuiButton-outlinedPrimary": {
+            color: uiTokens.colors.primaryText,
+            borderColor: uiTokens.colors.primaryHover,
+            "&:hover": {
+              backgroundColor: "#d7eaf7",
+              borderColor: uiTokens.colors.primaryHover,
+            },
+          },
+          "&.MuiButton-textPrimary": {
+            color: uiTokens.colors.text,
+            "&:hover": {
+              backgroundColor: "#dcecf7",
             },
           },
         },
