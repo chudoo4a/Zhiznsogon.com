@@ -292,7 +292,7 @@ export default function TripDetailPage() {
     return (
       <Box>
         <Box sx={{ mb: 1 }}>
-          <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+          <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
         </Box>
         <Typography sx={{ color: "crimson", mb: 1 }}>{error || "Поездка не найдена."}</Typography>
         <AppButton variant="outlined" onClick={() => void loadData()}>
@@ -307,7 +307,7 @@ export default function TripDetailPage() {
   return (
     <Box>
       <Box sx={{ mb: 1 }}>
-        <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+        <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
       </Box>
       {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} />}
       {editingName && isOwner ? (
