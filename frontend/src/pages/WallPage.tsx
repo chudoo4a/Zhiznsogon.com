@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Box, Button, CircularProgress, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
+import { AppButton } from "../components/ui";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import AddIcon from "@mui/icons-material/Add";
@@ -196,12 +197,12 @@ export default function WallPage() {
         <Box sx={{ flex: 1, minWidth: 0, position: "relative", pr: { xs: 1, md: 1.5 }, pl: { xs: 1, md: 1.5 }, pt: 1 }}>
           {/* Controls under Oleg/Выход */}
           <Box sx={{ position: "fixed", top: 87, right: 16, zIndex: 2000, display: "flex", gap: 0.75, alignItems: "center" }}>
-            <Button onClick={() => { setCreateOpen(v => { const next = !v; if (next) { setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); } return next; }); }} variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} size="small"
-              sx={{ bgcolor: "#b7d7ef", color: "#000", borderRadius: 2, textTransform: "none", fontWeight: 600, boxShadow: "none", '&:hover': { bgcolor: '#9cc7e8' }, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
+            <AppButton onClick={() => { setCreateOpen(v => { const next = !v; if (next) { setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); } return next; }); }} variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} size="small"
+              sx={{ borderRadius: 2, fontWeight: 600, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
               Новая поездка
-            </Button>
+            </AppButton>
             <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
-              sx={{ bgcolor: "#b7d7ef", color: "#000", border: "1px solid #9cc7e8", boxShadow: "none", '&:hover': { bgcolor: '#9cc7e8' }, width: 32, height: 32 }}>
+              sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
               {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
             </IconButton>
           </Box>
