@@ -59,7 +59,7 @@ function routesIntersectOrClose(ptsA: Pt[], ptsB: Pt[]) {
       if (segmentsIntersect(ptsA[i], ptsA[Math.min(i + sa, ptsA.length - 1)], ptsB[j], ptsB[Math.min(j + sb, ptsB.length - 1)])) return true;
     }
   }
-  return true; // boxes close but no sampled intersection - still treat as nearby
+  return false;
 }
 
 export function assignRouteColors<T extends { id: string; route_points?: Pt[] | null }>(trips: T[]): Record<string, string> {

@@ -19,6 +19,7 @@ import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { assignRouteColors, getRouteColor } from "../utils/routeColors";
 import { useAuth } from "../contexts/AuthContext";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
