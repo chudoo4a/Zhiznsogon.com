@@ -149,7 +149,7 @@ export function TripRoutePanel(p: Props) {
           title="Изменить размер карты"
         />
       </div>
-      {p.isOwner && (
+      {p.isOwner && p.isDrawingRoute && (
         <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
