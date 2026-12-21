@@ -100,16 +100,6 @@ export default function WallPage() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
-  useEffect(() => {
-    if (saveStatus === 'conflict') {
-      const now = Date.now();
-      if (now - lastConflictReloadRef.current > 1500) {
-        lastConflictReloadRef.current = now;
-        setError('Стена была изменена в другой сессии. Данные обновлены.');
-        void load();
-      }
-    }
-  }, [saveStatus, load]);
   const tripsRef = useRef(trips);
   useEffect(() => { tripsRef.current = trips; }, [trips]);
 
