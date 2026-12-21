@@ -5,6 +5,7 @@ import { CompassOverlay } from "../map/CompassOverlay";
 import { InvalidateSizeOnChange } from "./TripMapHelpers";
 import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
+import { haversineKm } from "../../utils/geo";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
 type MediaItem = any;
@@ -27,8 +28,10 @@ type Props = {
   useRoadRouting: boolean;
   routingBusy: boolean;
   onPickMap: (lat: number, lng: number) => void;
-  onAddDrawPoint: (lat: number, lng: number) => void;
+  onAddDrawPoint: (lat: number, lng: number, label?: string | null) => void;
   onUpdateDrawPoint: (idx: number, lat: number, lng: number) => void;
+  onDeleteDrawPoint: (idx: number) => void;
+  onMoveDrawPoint: (idx: number, dir: -1 | 1) => void;
   onUnbind: (id: string) => Promise<void>;
   setActionError: (v: string | null) => void;
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
@@ -66,7 +69,7 @@ export function TripRoutePanel(p: Props) {
   }
 
   function addPlace(pt: PlaceResult) {
-    p.onAddDrawPoint(pt.lat, pt.lng);
+    p.onAddDrawPoint(pt.lat, pt.lng, pt.displayName);
     setPlaceResults([]);
     setPlaceQuery("");
   }
@@ -182,13 +185,49 @@ export function TripRoutePanel(p: Props) {
           {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
             <div style={{ marginTop: 8 }}>
               <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
+              {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
+
+              {(() => {
+                const manual = p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter(x => x.pt.manual);
+                const mainPoints = manual.length > 0
+                  ? manual
+                  : p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter((_, i, arr) => arr.length <= 30 || i === 0 || i === arr.length - 1 || i % 10 === 0);
+                if (mainPoints.length === 0) return null;
+                return (
+                  <div style={{ marginTop: 8 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>Основные точки маршрута ({mainPoints.length})</div>
+                    <div style={{ maxHeight: 220, overflowY: "auto", background: "#fff", border: "1px solid #d3e3f2", borderRadius: 6 }}>
+                      {mainPoints.map((item, i) => {
+                        const next = mainPoints[i + 1];
+                        const dist = next ? haversineKm(item.pt, next.pt) : null;
+                        return (
+                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            <div style={{ flex: "1 1 220px" }}>
+                              <div style={{ fontSize: 13 }}>
+                                <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(5)}, {item.pt.lng.toFixed(5)})</span>
+                              </div>
+                              {dist !== null && <div style={{ fontSize: 12, color: "#666" }}>↓ до следующей: ~{dist.toFixed(2)} км</div>}
+                            </div>
+                            <div style={{ display: "flex", gap: 4 }}>
+                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</button>
+                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</button>
+                              <button type="button" style={{ padding: "2px 6px" }} onClick={() => p.onDeleteDrawPoint(item.idx)} title="Удалить точку">Удалить</button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Перенести точку можно стрелками (порядок) или перетаскиванием маркера на карте.</div>
+                  </div>
+                );
+              })()}
+
               {p.drawnPoints.length >= 2 && !p.isDrawingRoute && (
-                <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                   <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
                   <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
                 </div>
               )}
-              {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
             </div>
           )}
         </div>

@@ -251,8 +251,10 @@ export default function TripDetailPage() {
         useRoadRouting={useRoadRouting}
         routingBusy={routingBusy}
         onPickMap={onPickMap}
-        onAddDrawPoint={(lat, lng) => { void addPoint(lat, lng); }}
+        onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
         onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const oldPt = n[i]; n[i] = { ...oldPt, lat, lng }; return n; })}
+        onDeleteDrawPoint={(idx) => setDrawnPoints((prev) => prev.filter((_, i) => i !== idx))}
+        onMoveDrawPoint={(idx, dir) => setDrawnPoints((prev) => { const j = idx + dir; if (j < 0 || j >= prev.length) return prev; const n = [...prev]; [n[idx], n[j]] = [n[j], n[idx]]; return n; })}
         onUnbind={onUnbind}
         setActionError={setActionError}
         loadData={loadData}
@@ -318,7 +320,7 @@ export default function TripDetailPage() {
           bindMediaId={bindMediaId}
           drawnDistanceKm={drawnDistanceKm}
           onPickMap={onPickMap}
-          onAddDrawPoint={(lat, lng) => { void addPoint(lat, lng); }}
+          onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
           onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
           onUnbind={onUnbind}
           setActionError={setActionError}

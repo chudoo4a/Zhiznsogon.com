@@ -13,7 +13,7 @@ function simplifyByDistance(points: RoutePoint[], minKm = 1): RoutePoint[] {
   return result;
 }
 
-export type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
+export type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 
 type TripLike = { id: string; route_format?: string | null; original_route_json?: string | null } | null;
 
@@ -56,8 +56,8 @@ export function useTripRouteEditor(opts: {
     }
   }
 
-  async function addPoint(lat: number, lng: number) {
-    const to: RoutePoint = { lat, lng, elevation: null, time: null };
+  async function addPoint(lat: number, lng: number, label?: string | null) {
+    const to: RoutePoint = { lat, lng, elevation: null, time: null, label: label ?? null, manual: true };
     const prev = pointsRef.current;
     const from = prev[prev.length - 1];
     // Save snapshot for one-step undo of the whole action (manual point or routed segment).
@@ -72,7 +72,12 @@ export function useTripRouteEditor(opts: {
       // Avoid duplicating the first point of segment (same as "from")
       const raw = segment.length > 1 ? segment.slice(1) : [to];
       // Downsample dense road geometry for manual-edit usability.
-      const toAppend = raw.length > 2 ? simplifyByDistance(raw, 1) : raw;
+      const simplified = raw.length > 2 ? simplifyByDistance(raw, 1) : raw;
+      const toAppend: RoutePoint[] = simplified.map((p, i) => ({
+        ...p,
+        manual: i === simplified.length - 1,
+        label: i === simplified.length - 1 ? (label ?? null) : null,
+      }));
       setDrawnPoints((p) => [...p, ...toAppend]);
     } catch {
       // Fallback: straight line point
@@ -107,12 +112,19 @@ export function useTripRouteEditor(opts: {
     if (!id || drawnPoints.length < 2) return;
     try {
       const format = trip?.route_format || "gpx";
+      const payloadPoints = drawnPoints.map((p) => ({
+        lat: p.lat,
+        lng: p.lng,
+        elevation: p.elevation ?? null,
+        time: p.time ?? null,
+      }));
       await apiFetch(`/trips/${id}`, {
         method: "PUT",
-        body: JSON.stringify({ route_points: drawnPoints, route_format: format }),
+        body: JSON.stringify({ route_points: payloadPoints, route_format: format }),
       });
       setLastRouteInfo({ count: drawnPoints.length, distanceKm: drawnDistanceKm, format });
       setDrawnPoints([]);
+      historyRef.current = [];
       setIsDrawingRoute(false);
       await loadData({ silent: true });
     } catch (err) {
