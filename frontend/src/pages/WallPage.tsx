@@ -144,6 +144,17 @@ export default function WallPage() {
     }
   }, [setLayout]);
 
+  useEffect(() => {
+    if (saveStatus === 'conflict') {
+      const now = Date.now();
+      if (now - lastConflictReloadRef.current > 1500) {
+        lastConflictReloadRef.current = now;
+        setError('Стена была изменена в другой сессии. Данные обновлены.');
+        void load();
+      }
+    }
+  }, [saveStatus, load]);
+
   useEffect(() => { void load(); }, [load]);
 
   const editor = useWallEditor({ trips, setTrips, load, layoutRef, canvasRef, setLayout, setError });
