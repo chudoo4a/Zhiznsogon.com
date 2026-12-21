@@ -32,6 +32,7 @@ export function useTripRouteEditor(opts: {
   const [routingBusy, setRoutingBusy] = useState(false);
   const pointsRef = useRef<RoutePoint[]>([]);
   const historyRef = useRef<RoutePoint[][]>([]);
+  const baselineRef = useRef<RoutePoint[]>([]);
   useEffect(() => { pointsRef.current = drawnPoints; }, [drawnPoints]);
 
   const drawnDistanceKm = useMemo(() => {
