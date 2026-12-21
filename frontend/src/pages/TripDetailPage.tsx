@@ -81,7 +81,9 @@ export default function TripDetailPage() {
 
   const [showRoutePoints, setShowRoutePoints] = useState(false);
   const [selectedMainIdxs, setSelectedMainIdxs] = useState<number[]>([]);
-  const [routeSegments, setRouteSegments] = useState<{id:string;color:string;pointIdxs:number[]}[]>([]);
+  type RouteSegment = {id:string;color:string;pointIdxs:number[];comment?:string};
+  const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const segmentColors = ["#ff3b30","#00e676","#2979ff","#ff9100","#e040fb","#00e5ff","#ffea00","#76ff03"];
   const [mapExpanded, setMapExpanded] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, restoreOriginalRoute, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
@@ -98,6 +100,21 @@ export default function TripDetailPage() {
   function finishDrawingRoute() { finishDrawingRouteHook(); }
   function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); setRouteSegments([]); }
   function undoLastDrawnPoint() { undoLastPoint(); }
+  useEffect(() => {
+    if (!id) return;
+    try {
+      const raw = localStorage.getItem(`trip_route_segments:${id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x) => x && Array.isArray(x.pointIdxs)));
+      }
+    } catch {}
+  }, [id]);
+  useEffect(() => {
+    if (!id) return;
+    try { localStorage.setItem(`trip_route_segments:${id}`, JSON.stringify(routeSegments)); } catch {}
+  }, [id, routeSegments]);
+
   function toggleMainPointSelection(idx: number) {
     setSelectedMainIdxs((prev) => prev.includes(idx) ? prev.filter(x => x !== idx) : [...prev, idx]);
   }
@@ -105,11 +122,17 @@ export default function TripDetailPage() {
     const pts = selectedMainIdxs.slice().sort((a,b)=>a-b);
     if (pts.length < 2) return;
     const color = segmentColors[routeSegments.length % segmentColors.length];
-    setRouteSegments((prev) => [...prev, { id: String(Date.now()) + Math.random().toString(16).slice(2), color, pointIdxs: pts }]);
+    const seg = { id: String(Date.now()) + Math.random().toString(16).slice(2), color, pointIdxs: pts, comment: "" };
+    setRouteSegments((prev) => [...prev, seg]);
     setSelectedMainIdxs([]);
+    setActiveSegmentId(seg.id);
   }
   function deleteRouteSegment(id: string) {
     setRouteSegments((prev) => prev.filter(s => s.id !== id));
+    setActiveSegmentId((cur) => cur === id ? null : cur);
+  }
+  function updateRouteSegmentComment(id: string, comment: string) {
+    setRouteSegments((prev) => prev.map(s => s.id === id ? { ...s, comment } : s));
   }
 
   const routePoints = useMemo<RoutePoint[]>(() => {
@@ -291,6 +314,7 @@ export default function TripDetailPage() {
         onToggleMainPoint={toggleMainPointSelection}
         onCreateRouteSegment={createRouteSegment}
         onDeleteRouteSegment={deleteRouteSegment}
+        onSegmentClick={setActiveSegmentId}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -356,8 +380,37 @@ export default function TripDetailPage() {
           onClose={() => setMapExpanded(false)}
           routeSegments={routeSegments}
           selectedMainIdxs={selectedMainIdxs}
+          onSegmentClick={setActiveSegmentId}
         />
       )}
+      {activeSegmentId && (() => {
+        const seg = routeSegments.find(s => s.id === activeSegmentId);
+        if (!seg) return null;
+        const idx = routeSegments.findIndex(s => s.id === activeSegmentId);
+        return (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setActiveSegmentId(null)}>
+            <div style={{ width: 'min(520px, 96vw)', background: '#fff', borderRadius: 10, padding: 16, boxShadow: '0 8px 30px rgba(0,0,0,0.25)' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <span style={{ width: 14, height: 14, borderRadius: 3, background: seg.color, display: 'inline-block' }} />
+                <strong>Отрезок {idx + 1}</strong>
+                <span style={{ color: '#666', fontSize: 12 }}>({seg.pointIdxs.length} точек)</span>
+              </div>
+              <label style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>Комментарий</label>
+              <textarea
+                value={seg.comment || ''}
+                onChange={(e) => updateRouteSegmentComment(seg.id, e.target.value)}
+                rows={5}
+                style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #bbb', borderRadius: 6, resize: 'vertical' }}
+                placeholder="Комментарий к отрезку..."
+              />
+              <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button type="button" onClick={() => { deleteRouteSegment(seg.id); }} style={{ padding: '6px 10px' }}>Удалить отрезок</button>
+                <button type="button" onClick={() => setActiveSegmentId(null)} style={{ padding: '6px 10px' }}>Закрыть</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

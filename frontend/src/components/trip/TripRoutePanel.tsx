@@ -46,10 +46,11 @@ type Props = {
   hasOriginalRoute: boolean;
   setUseRoadRouting: (v: boolean) => void;
   selectedMainIdxs?: number[];
-  routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
+  routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   onToggleMainPoint?: (idx: number) => void;
   onCreateRouteSegment?: () => void;
   onDeleteRouteSegment?: (id: string) => void;
+  onSegmentClick?: (id: string) => void;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -137,6 +138,7 @@ export function TripRoutePanel(p: Props) {
             canEdit={p.isOwner}
             routeSegments={p.routeSegments}
             selectedMainIdxs={p.selectedMainIdxs}
+            onSegmentClick={p.onSegmentClick}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />
@@ -235,7 +237,9 @@ export function TripRoutePanel(p: Props) {
                         {p.routeSegments!.map((seg, i) => (
                           <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #ddd", borderRadius: 12, background: "#fff", fontSize: 12 }}>
                             <span style={{ width: 10, height: 10, borderRadius: 2, background: seg.color, display: "inline-block" }} />
-                            Отрезок {i + 1} ({seg.pointIdxs.length} точ.)
+                            <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#333' }}>
+                              Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
+                            </button>
                             <button type="button" onClick={() => p.onDeleteRouteSegment?.(seg.id)} style={{ padding: "0 4px" }}>x</button>
                           </span>
                         ))}

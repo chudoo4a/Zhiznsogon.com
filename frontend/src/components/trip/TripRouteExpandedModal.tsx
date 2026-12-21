@@ -31,8 +31,9 @@ type Props = {
   undoLastDrawnPoint: () => void;
   saveDrawnRoute: () => void;
   onClose: () => void;
-  routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
+  routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   selectedMainIdxs?: number[];
+  onSegmentClick?: (id: string) => void;
 };
 
 export function TripRouteExpandedModal(p: Props) {
@@ -66,6 +67,7 @@ export function TripRouteExpandedModal(p: Props) {
             setActionError={p.setActionError} loadData={p.loadData} canEdit={p.isOwner}
             routeSegments={p.routeSegments}
             selectedMainIdxs={p.selectedMainIdxs}
+            onSegmentClick={p.onSegmentClick}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />

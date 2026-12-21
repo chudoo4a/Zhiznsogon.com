@@ -35,12 +35,13 @@ type MapViewProps = {
   setActionError: (v: string | null) => void;
   loadData: (opts?: { silent?: boolean }) => Promise<void>;
   canEdit?: boolean;
-  routeSegments?: {id:string;color:string;pointIdxs:number[]}[];
+  routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   selectedMainIdxs?: number[];
+  onSegmentClick?: (id: string) => void;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [] } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick } = props;
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
@@ -80,7 +81,7 @@ export function TripRouteMapView(props: MapViewProps) {
         const end = valid[valid.length - 1];
         const pts = src.slice(start, end + 1);
         if (pts.length < 2) return null;
-        return <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} />;
+        return <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} eventHandlers={{ click: () => onSegmentClick?.(seg.id) }} />;
       })}
       {(() => {
         const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
