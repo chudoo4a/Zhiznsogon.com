@@ -366,7 +366,7 @@ export default function StartPage() {
             <Box sx={{ color: "text.secondary", fontSize: 14 }}>Пока тихо. Напишите первым 🙂</Box>
           ) : (
             chatMessages.map((m) => (
-              <Box key={m.id} sx={{ mb: 1, pb: 0.5, borderBottom: "1px solid #b7d2e5" }}>
+              <Box key={m.id} sx={{ mb: 1, pb: 0.5, borderBottom: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ fontWeight: 600, fontSize: 12, color: "#6a1b9a" }}>{m.author_name || "Пользователь"}</Box>
                 <Box sx={{ fontSize: 13, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</Box>
               </Box>

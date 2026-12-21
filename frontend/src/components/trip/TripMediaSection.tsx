@@ -48,7 +48,7 @@ export function TripMediaSection(props: {
             <input type="file" accept="image/*,video/*" multiple onChange={props.onUpload} disabled={uploading} />
           </Box>
           {uploading && <Typography component="span" sx={{ ml: 1 }}>Загрузка...</Typography>}
-          {uploadError && <Typography sx={{ color: "crimson", mt: 0.5 }}>{uploadError}</Typography>}
+          {uploadError && <Typography color="error" sx={{ mt: 0.5 }}>{uploadError}</Typography>}
         </Box>
       )}
       {media.length === 0 ? (

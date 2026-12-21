@@ -32,7 +32,7 @@ export function TripRouteSettingsPanel(props: {
             </Box>
           )}
           {uploadingRoute && <Typography component="span" sx={{ ml: 1 }}>Загрузка маршрута...</Typography>}
-          {routeError && <Typography sx={{ color: "crimson", mt: 0.5 }}>{routeError}</Typography>}
+          {routeError && <Typography color="error" sx={{ mt: 0.5 }}>{routeError}</Typography>}
           {routeInfoDisplay && (
             <Typography sx={{ mt: 0.5 }}>
               Точек маршрута: {routeInfoDisplay.count}, ~{routeInfoDisplay.distanceKm.toFixed(2)} км (формат {routeInfoDisplay.format})
@@ -46,7 +46,7 @@ export function TripRouteSettingsPanel(props: {
             />
           )}
         </Box>
-        {actionError && <Typography sx={{ color: "crimson" }}>{actionError}</Typography>}
+        {actionError && <Typography color="error">{actionError}</Typography>}
       </Box>
     </Box>
   );

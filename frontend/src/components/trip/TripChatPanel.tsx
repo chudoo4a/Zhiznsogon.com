@@ -71,7 +71,7 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
       <div style={{ fontWeight: 600, marginBottom: 8, cursor: "move", userSelect: "none" }} onMouseDown={(e) => { dragRef.current = { mode: "move", sx: e.clientX, sy: e.clientY, start: { ...box } }; }}>
         Чат поездки <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>
       </div>
-      {error && <div style={{ color: "crimson", fontSize: 12, marginBottom: 4 }}>{error}</div>}
+            {error && <div style={{ color: "#b00020", fontSize: 12, marginBottom: 4 }}>{error}</div>}
       <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #9bbad1", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
         {messages.length === 0 ? (
           <div style={{ color: "#666" }}>Пока нет сообщений</div>

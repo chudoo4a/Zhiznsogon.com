@@ -294,7 +294,7 @@ export default function TripDetailPage() {
         <Box sx={{ mb: 1 }}>
           <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
         </Box>
-        <Typography sx={{ color: "crimson", mb: 1 }}>{error || "Поездка не найдена."}</Typography>
+        <Typography color="error" sx={{ mb: 1 }}>{error || "Поездка не найдена."}</Typography>
         <AppButton variant="outlined" onClick={() => void loadData()}>
           Повторить
         </AppButton>
