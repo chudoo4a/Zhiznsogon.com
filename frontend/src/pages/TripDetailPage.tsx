@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../components/ui";
+import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, CircleMarker, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
@@ -86,7 +87,7 @@ export default function TripDetailPage() {
   type RouteSegment = {id:string;color:string;pointIdxs:number[];comment?:string};
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
-  const segmentColors = ["#ff3b30","#00e676","#2979ff","#ff9100","#e040fb","#00e5ff","#ffea00","#76ff03"];
+  const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
   const [mapExpanded, setMapExpanded] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
@@ -102,7 +103,7 @@ export default function TripDetailPage() {
   }
   async function finishDrawingRoute() {
     if (hasUnsavedChanges()) {
-      const shouldSave = window.confirm("Сохранить изменения маршрута?");
+      const shouldSave = window.confirm(drawnPoints.length === 0 ? "Маршрут пустой. Сохранить пустой маршрут?" : "Сохранить изменения маршрута?");
       if (shouldSave) {
         const saved = await saveDrawnRoute();
         if (saved) {
@@ -128,7 +129,7 @@ export default function TripDetailPage() {
       try {
         const r = await apiFetch<{segments: RouteSegment[]}>(`/trips/${id}/segments`);
         const list = Array.isArray(r.segments) ? r.segments.filter((x:any) => x && Array.isArray(x.point_idxs)) : [];
-        setRouteSegments(list.map((x:any) => ({ id: String(x.id), color: x.color || '#ff3b30', pointIdxs: (x.point_idxs||[]).map((n:any)=>Number(n)).filter((n:number)=>Number.isFinite(n)), comment: x.comment || '' })));
+        setRouteSegments(list.map((x:any) => ({ id: String(x.id), color: x.color || DEFAULT_SEGMENT_COLOR, pointIdxs: (x.point_idxs||[]).map((n:any)=>Number(n)).filter((n:number)=>Number.isFinite(n)), comment: x.comment || '' })));
         // migrate localStorage once if server empty
         if (list.length === 0) {
           try {
@@ -142,7 +143,7 @@ export default function TripDetailPage() {
                     if (created?.segment?.id) {
                       setRouteSegments((prev) => {
                         const exists = prev.some(p => p.id === created.segment.id);
-                        const mapped = { id: String(created.segment.id), color: created.segment.color || seg.color || '#ff3b30', pointIdxs: (created.segment.point_idxs||seg.pointIdxs||[]).map((n:any)=>Number(n)), comment: created.segment.comment || '' };
+                        const mapped = { id: String(created.segment.id), color: created.segment.color || seg.color || DEFAULT_SEGMENT_COLOR, pointIdxs: (created.segment.point_idxs||seg.pointIdxs||[]).map((n:any)=>Number(n)), comment: created.segment.comment || '' };
                         return exists ? prev : [...prev, mapped];
                       });
                     }
@@ -159,7 +160,7 @@ export default function TripDetailPage() {
           const raw = localStorage.getItem(`trip_route_segments:${id}`);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x:any) => x && Array.isArray(x.pointIdxs)).map((x:any)=>({id:String(x.id), color:x.color||'#ff3b30', pointIdxs:(x.pointIdxs||[]).map((n:any)=>Number(n)), comment:x.comment||''})));
+            if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x:any) => x && Array.isArray(x.pointIdxs)).map((x:any)=>({id:String(x.id), color:x.color||DEFAULT_SEGMENT_COLOR, pointIdxs:(x.pointIdxs||[]).map((n:any)=>Number(n)), comment:x.comment||''})));
           }
         } catch {}
       } finally {

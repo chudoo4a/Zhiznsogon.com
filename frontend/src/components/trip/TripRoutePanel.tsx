@@ -58,7 +58,7 @@ export function TripRoutePanel(p: Props) {
   const [placeBusy, setPlaceBusy] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [panelFitsLeft, setPanelFitsLeft] = useState(true);
+  const [panelFitsLeft, setPanelFitsLeft] = useState(false);
 
   useEffect(() => {
     function check() {
@@ -226,7 +226,7 @@ export function TripRoutePanel(p: Props) {
                               <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#1a2b3c' }}>
                                 Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
                               </button>
-                              <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
+                              <AppButton size="small" variant="text" color="error" aria-label={`Удалить отрезок ${i + 1}`} onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
                             </span>
                           ))}
                         </div>
@@ -297,7 +297,7 @@ export function TripRoutePanel(p: Props) {
                             <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#1a2b3c' }}>
                               Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
                             </button>
-                            <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
+                            <AppButton size="small" variant="text" color="error" aria-label={`Удалить отрезок ${i + 1}`} onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
                           </span>
                         ))}
                       </div>

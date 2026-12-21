@@ -1,5 +1,8 @@
 type Pt = { lat: number; lng: number };
 
+export const SEGMENT_COLORS = ["#ff3b30", "#00e676", "#2979ff", "#ff9100", "#e040fb", "#00e5ff", "#ffea00", "#76ff03"] as const;
+export const DEFAULT_SEGMENT_COLOR = SEGMENT_COLORS[0];
+
 const PALETTE = [
   "#1e88e5", // blue
   "#43a047", // green
