@@ -278,7 +278,7 @@ export default function HomePage() {
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
           <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
-          {showTripsLayer && mapTrips.map((t) => {
+          {showTripsLayer && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
             const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
             const color = getRouteColor(routeColors, t.id);
