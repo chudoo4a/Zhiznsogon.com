@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
-import { AppButton } from "../components/ui";
+import { AppButton, AppModal } from "../components/ui";
 import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, CircleMarker, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
@@ -463,27 +463,34 @@ export default function TripDetailPage() {
         if (!seg) return null;
         const idx = routeSegments.findIndex(s => s.id === activeSegmentId);
         return (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setActiveSegmentId(null)}>
-            <div style={{ width: 'min(520px, 96vw)', background: '#F7FBFF', borderRadius: 10, padding: 16, boxShadow: '0 8px 30px rgba(0,0,0,0.25)', border: '1px solid #9bbad1' }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <AppModal
+            open
+            onClose={() => setActiveSegmentId(null)}
+            ariaLabel={`Отрезок ${idx + 1}`}
+            maxWidth={520}
+            zIndex={3000}
+            showCloseButton={false}
+            title={
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ width: 14, height: 14, borderRadius: 3, background: seg.color, display: 'inline-block' }} />
                 <strong>Отрезок {idx + 1}</strong>
                 <span style={{ color: '#5b6a75', fontSize: 12 }}>({seg.pointIdxs.length} точек)</span>
               </div>
-              <label style={{ display: 'block', fontSize: 13, marginBottom: 6, color: '#1a2b3c' }}>Комментарий</label>
-              <textarea
-                value={seg.comment || ''}
-                onChange={(e) => updateRouteSegmentComment(seg.id, e.target.value)}
-                rows={5}
-                style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #9bbad1', borderRadius: 6, resize: 'vertical', background: '#fff' }}
-                placeholder="Комментарий к отрезку..."
-              />
-              <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <AppButton size="small" variant="outlined" color="error" onClick={() => { deleteRouteSegment(seg.id); }}>Удалить отрезок</AppButton>
-                <AppButton size="small" variant="contained" onClick={() => setActiveSegmentId(null)}>Закрыть</AppButton>
-              </div>
+            }
+          >
+            <label style={{ display: 'block', fontSize: 13, marginBottom: 6, color: '#1a2b3c' }}>Комментарий</label>
+            <textarea
+              value={seg.comment || ''}
+              onChange={(e) => updateRouteSegmentComment(seg.id, e.target.value)}
+              rows={5}
+              style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #9bbad1', borderRadius: 6, resize: 'vertical', background: '#fff' }}
+              placeholder="Комментарий к отрезку..."
+            />
+            <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <AppButton size="small" variant="outlined" color="error" onClick={() => { deleteRouteSegment(seg.id); }}>Удалить отрезок</AppButton>
+              <AppButton size="small" variant="contained" onClick={() => setActiveSegmentId(null)}>Закрыть</AppButton>
             </div>
-          </div>
+          </AppModal>
         );
       })()}
     </Box>
