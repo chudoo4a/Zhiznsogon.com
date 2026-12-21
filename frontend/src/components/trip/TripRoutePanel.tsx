@@ -82,7 +82,8 @@ export function TripRoutePanel(p: Props) {
 
   return (
     <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
-      <div style={{ position: "relative", height: Math.max(p.mapBox.h, 560), width: Math.max(p.mapBox.w, 900), minWidth: 360, minHeight: 360, maxWidth: "100%", border: "1px solid #9bbad1", borderRadius: 8, flex: "2 1 760px", order: 2 }}>
+      <div style={{ flex: "3 1 980px", order: 2, minWidth: 360, maxWidth: "100%" }}>
+      <div style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 360, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
             <>
@@ -148,9 +149,8 @@ export function TripRoutePanel(p: Props) {
           title="Изменить размер карты"
         />
       </div>
-
       {p.isOwner && (
-        <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", flex: "0 0 380px", minWidth: 320, maxWidth: 420, order: 1, alignSelf: "flex-start" }}>
+        <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input type="checkbox" checked={p.useRoadRouting} onChange={(e) => p.setUseRoadRouting(e.target.checked)} />
@@ -190,6 +190,12 @@ export function TripRoutePanel(p: Props) {
           <div style={{ fontSize: 12, color: "#666", marginTop: 6 }}>
             Можно добавить точку кликом по карте или поиском по названию населённого пункта. Режим "по дорогам" выключен по умолчанию.
           </div>
+        </div>
+      )}
+      </div>
+
+      {p.isOwner && (
+        <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", flex: "0 0 360px", minWidth: 300, maxWidth: 400, order: 1, alignSelf: "flex-start" }}>
 
           {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
             <div style={{ marginTop: 8 }}>
