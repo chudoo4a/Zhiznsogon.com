@@ -87,7 +87,7 @@ export default function LoginPage() {
           </Box>
           <Divider sx={{ my: 2 }} />
           {mode === "login" ? (
-            <AppButton fullWidth variant="outlined" onClick={() => { setMode("register"); setError(null); }}>
+            <AppButton fullWidth variant="contained" onClick={() => { setMode("register"); setError(null); }}>
               Зарегистрироваться
             </AppButton>
           ) : (

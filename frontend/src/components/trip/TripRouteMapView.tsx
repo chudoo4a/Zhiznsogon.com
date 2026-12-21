@@ -83,8 +83,8 @@ export function TripRouteMapView(props: MapViewProps) {
         const pts = src.slice(start, end + 1);
         if (pts.length < 2) return null;
         return [
-          <Polyline key={`seg-hit-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 20, opacity: 0.001 }} eventHandlers={{ click: () => onSegmentClick?.(seg.id) }} />,
-          <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} eventHandlers={{ click: () => onSegmentClick?.(seg.id) }} />,
+          <Polyline key={`seg-hit-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 20, opacity: 0.001 }} eventHandlers={{ click: () => { if (!bindMediaId && !isDrawingRoute) onSegmentClick?.(seg.id); } }} />,
+          <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} eventHandlers={{ click: () => { if (!bindMediaId && !isDrawingRoute) onSegmentClick?.(seg.id); } }} />,
         ];
       })}
       {(() => {
