@@ -328,7 +328,7 @@ export default function WallPage() {
           ) : viewMode === "grid" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
               <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
-                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: "repeat(auto-fill, 260px)", gap: 2, alignItems: "start", justifyContent: "flex-start" }}>
+                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: "repeat(auto-fill, 260px)", gap: 2, alignItems: "start", alignContent: "start", justifyContent: "flex-start" }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
                 const cover = mediaThumbUrl(isEditing ? draftCover : t.cover_media_id);
