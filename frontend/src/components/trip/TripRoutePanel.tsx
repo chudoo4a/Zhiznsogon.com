@@ -81,7 +81,7 @@ export function TripRoutePanel(p: Props) {
   }
 
   return (
-    <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+    <div style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap", marginLeft: -24, width: "calc(100% + 24px)" }}>
       <div style={{ flex: "3 1 980px", order: 2, minWidth: 360, maxWidth: "100%" }}>
       <div style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 360, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
