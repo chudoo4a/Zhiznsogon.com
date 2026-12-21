@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Box, Button, Typography, Paper, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
+import { Box, Typography, Paper, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
+import { AppButton } from "../components/ui";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersControl, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -280,12 +281,12 @@ export default function StartPage() {
         <Paper sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-              <Button component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />} sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+              <AppButton component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />}>
                 Мой профиль (поездки и карта)
-              </Button>
-              <Button component={RouterLink as any} to="/wall" variant="contained" sx={{ bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+              </AppButton>
+              <AppButton component={RouterLink as any} to="/wall" variant="contained">
                 Стена
-              </Button>
+              </AppButton>
             </Box>
             <Typography variant="h6" sx={{ flex: 1, textAlign: "center" }}>Карта профилей</Typography>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
@@ -297,13 +298,14 @@ export default function StartPage() {
             <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}><CircularProgress /></Box>
           ) : (
             <Box sx={{ position: "relative", flex: 1, minHeight: { xs: 420, md: 0 }, borderRadius: 1, overflow: "hidden" }}>
-              <button
-                type="button"
+              <AppButton
+                size="small"
+                variant="contained"
                 onClick={() => setMapExpanded(true)}
-                style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", color: "#000", fontWeight: 500 }}
+                sx={{ position: "absolute", top: 8, right: 8, zIndex: 1000 }}
               >
                 Развернуть
-              </button>
+              </AppButton>
               {!mapExpanded ? (
                 <>
                   <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
@@ -356,7 +358,7 @@ export default function StartPage() {
       <Paper sx={{ p: 2, mt: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1 }}>
           <Typography variant="h6">Общий чат</Typography>
-          <Button size="small" onClick={() => void loadGeneralChat()} disabled={chatSending}>Обновить</Button>
+          <AppButton size="small" variant="text" onClick={() => void loadGeneralChat()} disabled={chatSending}>Обновить</AppButton>
         </Box>
         {chatError && <Typography color="error" variant="body2" sx={{ mb: 1 }}>{chatError}</Typography>}
         <Box ref={chatBoxRef} sx={{ height: 220, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1, p: 1, bgcolor: "#E5F0FA" }}>
@@ -380,9 +382,9 @@ export default function StartPage() {
             onChange={(e) => setChatText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void onSendGeneralChat(); }}
           />
-          <Button variant="contained" onClick={() => void onSendGeneralChat()} disabled={!chatText.trim() || chatSending}>
+          <AppButton variant="contained" onClick={() => void onSendGeneralChat()} disabled={!chatText.trim() || chatSending}>
             Отправить
-          </Button>
+          </AppButton>
         </Box>
       </Paper>
 
@@ -390,9 +392,9 @@ export default function StartPage() {
         <div role="dialog" aria-modal="true" aria-label="Карта во весь экран" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 2000, display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", color: "#fff" }}>
             <div style={{ fontWeight: 600 }}>Карта профилей и прогулок</div>
-            <button type="button" onClick={() => setMapExpanded(false)} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer", color: "#000" }}>
+            <AppButton size="small" variant="contained" onClick={() => setMapExpanded(false)}>
               Свернуть
-            </button>
+            </AppButton>
           </div>
           <div style={{ flex: 1, minHeight: 0, margin: "0 12px 12px 12px", borderRadius: 8, overflow: "hidden", background: "#E5F0FA", position: "relative" }}>
             <MapContainer className="trip-map" center={center} zoom={7} style={{ height: "100%", width: "100%" }}>
