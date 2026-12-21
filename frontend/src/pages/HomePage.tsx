@@ -2,7 +2,6 @@ import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState 
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
   Box,
-  Button,
   Typography,
   Alert,
   List,
@@ -10,9 +9,9 @@ import {
   ListItemText,
   CircularProgress,
   TextField,
-  Paper,
   Divider,
 } from "@mui/material";
+import { AppButton, AppCard } from "../components/ui";
 import AddIcon from "@mui/icons-material/Add";
 import { MapContainer, Marker, Popup, Polyline, useMap, CircleMarker } from "react-leaflet";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
@@ -209,11 +208,10 @@ export default function HomePage() {
   return (
     <Box>
       <Box sx={{ mb: 1 }}>
-        <Button component={RouterLink} to="/" variant="text">← На стартовую</Button>
+        <AppButton component={RouterLink} to="/" variant="text">← На стартовую</AppButton>
       </Box>
       <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 180px)", minHeight: 400 }}>
-      <Paper
-        elevation={1}
+      <AppCard
         sx={{
           width: 320,
           flexShrink: 0,
@@ -234,9 +232,9 @@ export default function HomePage() {
               size="small"
               sx={{ flex: 1, minWidth: 120 }}
             />
-            <Button type="submit" variant="contained" size="small" disabled={creating} startIcon={<AddIcon />}>
+            <AppButton type="submit" variant="contained" size="small" disabled={creating} startIcon={<AddIcon />}>
               Добавить
-            </Button>
+            </AppButton>
           </Box>
         </Box>
         <Divider />
@@ -267,7 +265,7 @@ export default function HomePage() {
             ))}
           </List>
         )}
-      </Paper>
+      </AppCard>
       <Box sx={{ flex: 1, minWidth: 0, borderRadius: 1, overflow: "hidden", border: "1px solid", borderColor: "divider", position: "relative" }}>
         <Box sx={{ position: "absolute", top: 10, left: 56, zIndex: 1000, bgcolor: "transparent", px: 0.5, py: 0.25, borderRadius: 1 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer", color: "#000", fontWeight: 500, textShadow: "0 0 2px #fff, 0 0 2px #fff" }}>
