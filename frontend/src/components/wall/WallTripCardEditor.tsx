@@ -41,7 +41,7 @@ export function WallTripCardEditor(p: Props) {
         <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
           {p.backgrounds.map((bgOpt) => (
             <button key={bgOpt.id} type="button" onClick={() => p.setDraftBg(bgOpt.id)} title={bgOpt.name}
-              style={{ width: 34, height: 34, borderRadius: 10, border: p.draftBg === bgOpt.id ? "2px solid #1976d2" : "1px solid #c8d6e2", padding: 0, cursor: "pointer", ...(bgOpt.style as any) }} />
+              style={{ width: 34, height: 34, borderRadius: 10, border: p.draftBg === bgOpt.id ? "2px solid #3f7ea8" : "1px solid #9bbad1", padding: 0, cursor: "pointer", ...(bgOpt.style as any) }} />
           ))}
         </Box>
       </Box>

@@ -181,13 +181,13 @@ export function TripRoutePanel(p: Props) {
           </div>
           {placeError && <div style={{ color: "#b00020", marginTop: 6, fontSize: 13 }}>{placeError}</div>}
           {placeResults.length > 0 && (
-            <div style={{ marginTop: 6, background: "#fff", border: "1px solid #d3e3f2", borderRadius: 6, maxHeight: 180, overflowY: "auto" }}>
+            <div style={{ marginTop: 6, background: "#F7FBFF", border: "1px solid #9bbad1", borderRadius: 6, maxHeight: 180, overflowY: "auto" }}>
               {placeResults.map((r, i) => (
                 <button
                   key={`${r.lat}-${r.lng}-${i}`}
                   type="button"
                   onClick={() => addPlace(r)}
-                  style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", border: "none", borderBottom: "1px solid #eef4fa", background: "transparent", cursor: "pointer" }}
+                  style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 10px", border: "none", borderBottom: "1px solid #dbe8f2", background: "transparent", cursor: "pointer", color: "#1a2b3c" }}
                   title="Добавить точку маршрута"
                 >
                   {r.displayName}
