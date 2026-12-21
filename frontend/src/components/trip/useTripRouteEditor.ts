@@ -49,11 +49,26 @@ export function useTripRouteEditor(opts: {
     if (!hasManual && pts.length > 0) {
       normalized = pts.map((p, i) => ({ ...p, manual: i === 0 || i === pts.length - 1 }));
     }
+    baselineRef.current = normalized.map((p) => ({ ...p }));
     setDrawnPoints(normalized);
     historyRef.current = [];
     setIsDrawingRoute(true);
   }
   function finishDrawingRoute() { setIsDrawingRoute(false); }
+  function hasUnsavedChanges() {
+    const a = baselineRef.current;
+    const b = pointsRef.current;
+    if (a.length !== b.length) return true;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].lat !== b[i].lat || a[i].lng !== b[i].lng || (a[i].label ?? null) !== (b[i].label ?? null) || !!a[i].manual !== !!b[i].manual) return true;
+    }
+    return false;
+  }
+  function rollbackToBaseline() {
+    setDrawnPoints(baselineRef.current.map((p) => ({ ...p })));
+    historyRef.current = [];
+    setIsDrawingRoute(false);
+  }
   function clearDrawnRoute() { setDrawnPoints([]); historyRef.current = []; /* keep drawing mode; user may want to redraw or save empty */ }
   function undoLastPoint() {
     const snapshot = historyRef.current.pop();
