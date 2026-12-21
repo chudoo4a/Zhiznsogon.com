@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { haversineKm } from "../../utils/geo";
 import { routeByRoads } from "../../utils/geoSearch";
 import { apiFetch } from "../../api/client";
+import { appLog } from "../../utils/logger";
 
 function simplifyByDistance(points: RoutePoint[], minKm = 1): RoutePoint[] {
   if (points.length <= 2) return points;
@@ -138,17 +139,22 @@ export function useTripRouteEditor(opts: {
       ...(p.label ? { label: p.label } : {}),
       ...(p.manual ? { manual: true } : {}),
     }));
+    const manualCount = payloadPoints.filter((p: any) => p.manual).length;
+    const labeledCount = payloadPoints.filter((p: any) => p.label).length;
+    appLog.info("route.save.start", { tripId: id, points: payloadPoints.length, manual: manualCount, labeled: labeledCount, format });
     try {
       await apiFetch(`/trips/${id}`, {
         method: "PUT",
         body: JSON.stringify({ route_points: payloadPoints, route_format: format }),
       });
+      appLog.info("route.save.ok", { tripId: id, points: payloadPoints.length, manual: manualCount, labeled: labeledCount });
       setLastRouteInfo(payloadPoints.length >= 2 ? { count: drawnPoints.length, distanceKm: drawnDistanceKm, format } : null);
       setDrawnPoints([]);
       historyRef.current = [];
       setIsDrawingRoute(false);
       await loadData({ silent: true });
     } catch (err) {
+      appLog.error("route.save.error", { tripId: id, points: payloadPoints.length, manual: manualCount, labeled: labeledCount, message: err instanceof Error ? err.message : String(err) });
       setActionError(err instanceof Error ? err.message : "Ошибка сохранения маршрута");
     }
   }

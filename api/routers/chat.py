@@ -1,4 +1,5 @@
 import logging
+from core.observability import log_event
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session

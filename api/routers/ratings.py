@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends
 from pydantic import field_validator
 from sqlalchemy.orm import Session
@@ -7,8 +8,10 @@ from api.schemas import StrictModel
 from core.database import UserModel, get_db, get_db_tx, get_trip_by_id, get_user_by_id
 from core.services.ratings import get_rating_summary, get_ratings_batch, get_visible_top_trips, set_trip_rating
 from core.error_handling import ForbiddenError, NotFoundError
+from core.observability import log_event
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class TripRatingRequest(StrictModel):
@@ -64,5 +67,7 @@ def get_trip_rating(trip_id: str, current_user: UserModel = Depends(get_current_
 
 @router.post("/trips/{trip_id}/rating")
 def post_trip_rating(trip_id: str, payload: TripRatingRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+    log_event(logger, logging.INFO, "ratings.set.start", user_id=current_user.id, trip_id=trip_id, rating=payload.rating)
     summary = set_trip_rating(trip_id, current_user_id=current_user.id, rating=float(payload.rating), db=db)
+    log_event(logger, logging.INFO, "ratings.set.ok", user_id=current_user.id, trip_id=trip_id, rating=payload.rating)
     return {"success": True, **summary}

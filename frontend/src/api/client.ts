@@ -1,3 +1,5 @@
+import { appLog } from "../utils/logger";
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 export function getApiBase(): string {
@@ -24,20 +26,41 @@ export async function apiFetch<T>(
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${getApiBase()}${path.startsWith("/") ? path : `/${path}`}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 401) {
-      setAuthToken(null);
-      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("auth:unauthorized"));
-      throw new Error("UNAUTHORIZED");
+  const method = (options.method || "GET").toUpperCase();
+  const url = `${getApiBase()}${path.startsWith("/") ? path : `/${path}`}`;
+  const started = performance.now();
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    const requestId = res.headers.get("x-request-id") || undefined;
+    const durationMs = Math.round(performance.now() - started);
+    if (!res.ok) {
+      if (res.status === 401) {
+        setAuthToken(null);
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+        appLog.warn("api.unauthorized", { method, path, status: res.status, durationMs, requestId });
+        throw new Error("UNAUTHORIZED");
+      }
+      const msg = (data && data.error && data.error.message) || res.statusText || "Request failed";
+      appLog.warn("api.error", { method, path, status: res.status, durationMs, requestId, message: msg });
+      throw new Error(msg);
     }
-    const msg = (data && data.error && data.error.message) || res.statusText || "Request failed";
-    throw new Error(msg);
+    appLog.info("api.ok", { method, path, status: res.status, durationMs, requestId });
+    return data as T;
+  } catch (e) {
+    if (e instanceof Error && (e.message === "UNAUTHORIZED" || e.message)) {
+      // already logged above for HTTP errors; log network errors
+      if (!(e.message === "UNAUTHORIZED")) {
+        // http error already logged
+      }
+    }
+    if (e instanceof TypeError) {
+      appLog.error("api.network_error", { method, path, message: e.message });
+    }
+    throw e;
   }
-  return data as T;
 }

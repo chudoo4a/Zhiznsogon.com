@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 from logging.handlers import RotatingFileHandler
+from core.observability import ContextFilter, clear_context, log_event, set_request_id, set_user_id
 import time
 import uuid
 import mimetypes
@@ -97,26 +98,27 @@ from api.schemas import (
 logger = logging.getLogger("travel_website.api")
 logger.setLevel(logging.INFO)
 if not logger.handlers:
+    _fmt = logging.Formatter("%(asctime)s %(levelname)s [rid=%(request_id)s uid=%(user_id)s] %(message)s")
+    _f = ContextFilter()
     _log_dir = Path(__file__).resolve().parent.parent / "logs"
-    _ok = False
+    _log_dir.mkdir(parents=True, exist_ok=True)
     try:
-        _log_dir.mkdir(parents=True, exist_ok=True)
         _fh = RotatingFileHandler(_log_dir / "api_actions.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
-        _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-        logger.addHandler(_fh)
-        _ok = True
+        _fh.setFormatter(_fmt); _fh.addFilter(_f); logger.addHandler(_fh)
     except Exception:
-        pass
-    if not _ok:
         try:
             _fh2 = RotatingFileHandler("/tmp/travel_api_actions.log", maxBytes=2_000_000, backupCount=2, encoding="utf-8")
-            _fh2.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-            logger.addHandler(_fh2)
+            _fh2.setFormatter(_fmt); _fh2.addFilter(_f); logger.addHandler(_fh2)
         except Exception:
             pass
-    _sh = logging.StreamHandler()
-    _sh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    logger.addHandler(_sh)
+    _sh = logging.StreamHandler(); _sh.setFormatter(_fmt); _sh.addFilter(_f); logger.addHandler(_sh)
+    logger.addFilter(_f)
+    # Ensure all module loggers inherit request context fields in formatting.
+    logging.getLogger().setLevel(logging.INFO)
+    if not any(isinstance(h, logging.StreamHandler) for h in logging.getLogger().handlers):
+        _rsh = logging.StreamHandler(); _rsh.setFormatter(_fmt); _rsh.addFilter(_f); logging.getLogger().addHandler(_rsh)
+    if not any(isinstance(f, ContextFilter) for f in logging.getLogger().filters):
+        logging.getLogger().addFilter(_f)
 
 logger.info("API logger started")
 
@@ -239,16 +241,21 @@ async def rate_limit_middleware(request: Request, call_next):
 async def request_id_middleware(request: Request, call_next):
     req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
     request.state.request_id = req_id
+    set_request_id(req_id)
+    set_user_id(None)
     start = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception:
         duration_ms = int((time.perf_counter() - start) * 1000)
-        logger.exception("request_failed method=%s path=%s duration_ms=%s request_id=%s", request.method, request.url.path, duration_ms, req_id)
+        logger.exception("request_failed method=%s path=%s status=500 duration_ms=%s request_id=%s user_id=%s", request.method, request.url.path, duration_ms, req_id, getattr(request.state, "user_id", "-"))
+        clear_context()
         raise
     duration_ms = int((time.perf_counter() - start) * 1000)
     response.headers["X-Request-ID"] = req_id
-    logger.info("request method=%s path=%s status=%s duration_ms=%s request_id=%s", request.method, request.url.path, response.status_code, duration_ms, req_id)
+    uid = getattr(request.state, "user_id", "-")
+    logger.info("request method=%s path=%s status=%s duration_ms=%s request_id=%s user_id=%s", request.method, request.url.path, response.status_code, duration_ms, req_id, uid)
+    clear_context()
     return response
 
 
@@ -405,6 +412,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db_tx)):
         "token_type": "bearer",
     }))
     set_auth_cookie(resp, token, remember=False)
+    set_user_id(user.id)
+    log_event(logger, logging.INFO, "auth.register.ok", user_id=user.id, username=user.username)
     return resp
 
 
@@ -424,13 +433,17 @@ def login(payload: LoginRequest, db: Session = Depends(get_db_tx)):
         "token_type": "bearer",
     }))
     set_auth_cookie(resp, token, remember=bool(payload.remember_me))
+    set_user_id(user.id)
+    log_event(logger, logging.INFO, "auth.login.ok", user_id=user.id, username=user.username, remember_me=bool(payload.remember_me))
     return resp
 
 
 @app.post("/auth/logout")
-def logout():
+def logout(request: Request):
+    uid = getattr(request.state, "user_id", None)
     resp = JSONResponse({"success": True})
     resp.delete_cookie("access_token", path="/")
+    log_event(logger, logging.INFO, "auth.logout.ok", user_id=uid)
     return resp
 
 

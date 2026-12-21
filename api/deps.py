@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from core.auth import decode_access_token, password_fingerprint
 from core.database import UserModel, get_db, get_db_tx, get_user_by_id
 from core.error_handling import UnauthorizedError
+from core.observability import set_user_id
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 COOKIE_NAME = "access_token"
@@ -36,7 +37,10 @@ async def get_current_user(
         token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise UnauthorizedError("Требуется авторизация")
-    return _resolve_user_from_token(token, db)
+    user = _resolve_user_from_token(token, db)
+    request.state.user_id = str(user.id)
+    set_user_id(user.id)
+    return user
 
 
 async def get_optional_current_user(
@@ -55,4 +59,7 @@ async def get_optional_current_user(
         token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None
-    return _resolve_user_from_token(token, db)
+    user = _resolve_user_from_token(token, db)
+    request.state.user_id = str(user.id)
+    set_user_id(user.id)
+    return user

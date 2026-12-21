@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends
@@ -9,8 +10,10 @@ from api.schemas import StrictModel
 from core.database import UserModel, get_db, get_db_tx, get_media_by_id
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 from core.services.wall import batch_update_layout, build_wall_update_fields, update_wall_item, wall_item_response
+from core.observability import log_event
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class WallLayoutItem(StrictModel):
@@ -46,12 +49,16 @@ class WallItemUpdateRequest(StrictModel):
 
 @router.patch("/wall/layout")
 def patch_wall_layout(payload: WallLayoutBatchRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+    log_event(logger, logging.INFO, "wall.layout.start", user_id=current_user.id, items_count=len(payload.items))
     batch_update_layout(user_id=current_user.id, items=[i.model_dump(exclude_none=True) for i in payload.items], expected_updated_at=payload.expected_updated_at, db=db)
+    log_event(logger, logging.INFO, "wall.layout.ok", user_id=current_user.id, items_count=len(payload.items))
     return {"success": True, "updated": len(payload.items)}
 
 
 @router.put("/wall/items/{trip_id}")
 def put_wall_item(trip_id: str, payload: WallItemUpdateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+    log_event(logger, logging.INFO, "wall.item.update.start", user_id=current_user.id, trip_id=trip_id)
     fields = build_wall_update_fields(db=db, user_id=current_user.id, payload=payload)
     item = update_wall_item(trip_id=trip_id, user_id=current_user.id, db=db, expected_updated_at=payload.expected_updated_at, **fields)
+    log_event(logger, logging.INFO, "wall.item.update.ok", user_id=current_user.id, trip_id=trip_id)
     return {"success": True, "item": wall_item_response(trip_id, item)}

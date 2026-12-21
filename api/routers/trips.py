@@ -24,6 +24,7 @@ from core.database import (
 from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
 from core.policy import require_trip_edit, require_trip_view
 from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_trips_for_user
+from core.observability import log_event
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ def create_trip(
         point.model_dump(mode="json", exclude_none=True)
         for point in payload.route_points
     ]
+    log_event(logger, logging.INFO, "trip.create.start", user_id=current_user.id, name=payload.name, points_count=len(route_points), route_format=payload.route_format)
     trip, wall = create_trip_with_event(
         db=db,
         current_user_id=current_user.id,
@@ -68,6 +70,7 @@ def create_trip(
         route_points=route_points,
         route_format=payload.route_format,
     )
+    log_event(logger, logging.INFO, "trip.create.ok", user_id=current_user.id, trip_id=trip.id, name=trip.name)
     return {"success": True, "trip": enrich_trip_detail(db=db, trip=trip, current_user=current_user, wall=wall)}
 
 
@@ -81,7 +84,9 @@ def list_trips(
     """List all trips of the authenticated user (without route_json)."""
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
-    return {"success": True, "trips": list_trips_for_user(db=db, user_id=current_user.id, limit=limit, offset=offset)}
+    items = list_trips_for_user(db=db, user_id=current_user.id, limit=limit, offset=offset)
+    log_event(logger, logging.INFO, "trip.list.ok", user_id=current_user.id, count=len(items), limit=limit, offset=offset)
+    return {"success": True, "trips": items}
 
 
 @router.get("/trips/{trip_id}", response_model=TripResponse)
@@ -97,6 +102,7 @@ def get_trip(
     trip = get_trip_by_id(trip_id=trip_id, db=db)
     require_trip_view(getattr(current_user, "id", None), trip, trip_id)
     wall = get_trip_wall_item(trip.id, db=db)
+    log_event(logger, logging.INFO, "trip.get.ok", user_id=getattr(current_user, "id", None), trip_id=trip_id, owner_id=trip.user_id)
     return {"success": True, "trip": enrich_trip_detail(db=db, trip=trip, current_user=current_user, wall=wall)}
 
 
@@ -113,10 +119,14 @@ def update_trip_endpoint(
     if payload.expected_updated_at is not None and trip.updated_at is not None:
         # optimistic concurrency guard (P1 #12)
         if trip.updated_at.replace(tzinfo=None) != payload.expected_updated_at.replace(tzinfo=None):
+            log_event(logger, logging.WARNING, "trip.update.conflict", user_id=current_user.id, trip_id=trip_id)
             raise TravelError(code=ErrorCodes.CONFLICT, message="Поездка была изменена другим запросом. Обновите страницу.", status=409)
     old_name = trip.name
     old_description = trip.description or ""
     route_points = None
+    route_points_count = None
+    route_manual_count = None
+    route_labeled_count = None
     if payload.route_points is not None:
         route_points = []
         for p in payload.route_points:
@@ -129,6 +139,21 @@ def update_trip_endpoint(
             if getattr(p, "manual", None) is not None:
                 item["manual"] = bool(p.manual)
             route_points.append(item)
+        route_points_count = len(route_points)
+        route_manual_count = sum(1 for p in route_points if p.get("manual"))
+        route_labeled_count = sum(1 for p in route_points if p.get("label"))
+    log_event(
+        logger, logging.INFO, "trip.update.start",
+        user_id=current_user.id, trip_id=trip_id,
+        name_changed=payload.name is not None and payload.name != old_name,
+        description_changed=payload.description is not None and payload.description != old_description,
+        route_changed=payload.route_points is not None,
+        visibility_changed=payload.visibility is not None,
+        route_points_count=route_points_count,
+        route_manual_count=route_manual_count,
+        route_labeled_count=route_labeled_count,
+        route_format=payload.route_format,
+    )
     try:
         updated = db_update_trip(
             trip_id=trip_id,
@@ -140,6 +165,7 @@ def update_trip_endpoint(
             db=db,
         )
     except ValidationError as e:
+        log_event(logger, logging.WARNING, "trip.update.validation_error", user_id=current_user.id, trip_id=trip_id, error=str(e.message))
         raise TravelError(code=ErrorCodes.VALIDATION_ERROR, message=str(e.message), status=422, metadata=e.metadata)
     if updated is None:
         raise NotFoundError("Trip", trip_id)
@@ -170,5 +196,6 @@ def update_trip_endpoint(
     except Exception:
         logger.warning("Failed to create trip_updated event for trip %s", trip_id, exc_info=True)
     wall = get_trip_wall_item(trip_id, db=db)
+    log_event(logger, logging.INFO, "trip.update.ok", user_id=current_user.id, trip_id=trip_id, route_points_count=route_points_count, route_manual_count=route_manual_count, route_labeled_count=route_labeled_count)
     return {"success": True, "trip": enrich_trip_detail(db=db, trip=updated, current_user=current_user, wall=wall)}
 
