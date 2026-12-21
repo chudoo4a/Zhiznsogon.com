@@ -208,8 +208,10 @@ export function TripRoutePanel(p: Props) {
                         const next = mainPoints[i + 1];
                         const dist = next ? haversineKm(item.pt, next.pt) : null;
                         const checked = selected.has(item.idx);
+                        const segColor = (p.routeSegments || []).find(seg => (seg.point_idxs || (seg as any).pointIdxs || []).includes(item.idx))?.color;
+                        const bg = checked ? "#fff3e0" : (segColor ? `${segColor}22` : undefined);
                         return (
-                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: checked ? "#fff3e0" : undefined }}>
+                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "6px 8px", borderBottom: "1px solid #eef4fa", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: bg, borderLeft: segColor ? `4px solid ${segColor}` : "4px solid transparent" }}>
                             <label style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 220px", cursor: "pointer" }}>
                               <input type="checkbox" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
                               <div>
