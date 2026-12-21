@@ -1,4 +1,5 @@
-import { Box, Button, Paper, Slider, TextField, Typography } from "@mui/material";
+import { Box, Paper, Slider, TextField, Typography } from "@mui/material";
+import { AppButton } from "../ui";
 import { WallEmojiPicker } from "./WallEmojiPicker";
 
 type Bg = { id: string; name: string; style: React.CSSProperties };
@@ -51,25 +52,25 @@ export function WallCreateTripForm(p: Props) {
             <Box sx={{ width: 72, height: 72, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.6)", border: "1px solid #cfdbe6" }}>
               {p.newCover ? <img src={p.mediaThumbUrl(p.newCover) || ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
             </Box>
-            <Button size="small" component="label" variant="outlined" disabled={p.busyId === "new"}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onUploadCover(f); e.currentTarget.value = ""; }} /></Button>
-            {p.newCover && <Button size="small" color="warning" onClick={() => p.setNewCover(null)}>Убрать</Button>}
+            <AppButton size="small" component="label" variant="outlined" disabled={p.busyId === "new"}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onUploadCover(f); e.currentTarget.value = ""; }} /></AppButton>
+            {p.newCover && <AppButton size="small" color="warning" onClick={() => p.setNewCover(null)}>Убрать</AppButton>}
             <Typography variant="caption" color="text.secondary">Выбор из альбома доступен после создания поездки (в редактировании).</Typography>
           </Box>
         </Box>
         <Box sx={{ mb: 2 }}>
           <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>GPS маршрут (GPX/KML/TCX)</Typography>
           <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-            <Button size="small" component="label" variant="outlined">Выбрать файл<input hidden type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onParseRouteFile(f); e.currentTarget.value = ""; }} /></Button>
+            <AppButton size="small" component="label" variant="outlined">Выбрать файл<input hidden type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onParseRouteFile(f); e.currentTarget.value = ""; }} /></AppButton>
             <Typography variant="body2" color="text.secondary">{p.newRouteName ? `Файл: ${p.newRouteName}${p.newRoutePoints ? ` (точек: ${p.newRoutePoints.length})` : ""}` : "Маршрут не выбран"}</Typography>
-            {p.newRoutePoints && <Button size="small" color="warning" onClick={p.onClearRoute}>Убрать</Button>}
+            {p.newRoutePoints && <AppButton size="small" color="warning" onClick={p.onClearRoute}>Убрать</AppButton>}
           </Box>
         </Box>
         <Box sx={{ mb: 2 }}>
           <WallEmojiPicker onInsert={p.onInsertEmoji} />
         </Box>
         <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end" }}>
-          <Button onClick={p.onClose}>Отмена</Button>
-          <Button variant="contained" onClick={p.onCreate} disabled={p.creating || !p.newName.trim()} sx={{ bgcolor: "#2f6ea5" }}>Сохранить</Button>
+          <AppButton variant="text" onClick={p.onClose}>Отмена</AppButton>
+          <AppButton variant="contained" onClick={p.onCreate} disabled={p.creating || !p.newName.trim()}>Сохранить</AppButton>
         </Box>
       </Paper>
     </Box>

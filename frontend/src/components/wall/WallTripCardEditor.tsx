@@ -1,4 +1,5 @@
-import { Box, Button, CircularProgress, Slider, TextField, Typography } from "@mui/material";
+import { Box, CircularProgress, Slider, TextField, Typography } from "@mui/material";
+import { AppButton } from "../ui";
 import { WallEmojiPicker } from "./WallEmojiPicker";
 
 type Bg = { id: string; name: string; style: React.CSSProperties };
@@ -50,9 +51,9 @@ export function WallTripCardEditor(p: Props) {
           <Box sx={{ width: 64, height: 64, borderRadius: 3, overflow: "hidden", bgcolor: "rgba(210,225,235,0.6)", border: "1px solid #cfdbe6" }}>
             {p.draftCover ? <img src={p.mediaThumbUrl(p.draftCover) || ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
           </Box>
-          <Button size="small" component="label" variant="outlined" disabled={p.busyId === p.tripId}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onUploadCover(p.tripId, f); e.currentTarget.value = ""; }} /></Button>
-          <Button size="small" variant="outlined" onClick={() => p.onLoadAlbum(p.tripId)} disabled={p.albumLoading}>Из альбома</Button>
-          {p.draftCover && <Button size="small" color="warning" onClick={() => p.setDraftCover(null)}>Убрать</Button>}
+          <AppButton size="small" component="label" variant="outlined" disabled={p.busyId === p.tripId}>Из файла<input hidden type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onUploadCover(p.tripId, f); e.currentTarget.value = ""; }} /></AppButton>
+          <AppButton size="small" variant="outlined" onClick={() => p.onLoadAlbum(p.tripId)} disabled={p.albumLoading}>Из альбома</AppButton>
+          {p.draftCover && <AppButton size="small" color="warning" onClick={() => p.setDraftCover(null)}>Убрать</AppButton>}
         </Box>
         {p.albumFor === p.tripId && (
           <Box sx={{ mt: 1, display: "flex", gap: 0.75, flexWrap: "wrap", maxHeight: 140, overflowY: "auto", p: 0.75, border: "1px solid #d0deea", borderRadius: 3, bgcolor: "rgba(255,255,255,0.7)" }}>
@@ -66,15 +67,15 @@ export function WallTripCardEditor(p: Props) {
       <Box>
         <Typography variant="caption" sx={{ display: "block", mb: 0.5 }}>GPS маршрут (GPX/KML/TCX)</Typography>
         <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-          <Button size="small" component="label" variant="outlined">Загрузить маршрут<input hidden type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onParseRouteFile(f); e.currentTarget.value = ""; }} /></Button>
+          <AppButton size="small" component="label" variant="outlined">Загрузить маршрут<input hidden type="file" accept=".gpx,.kml,.tcx,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onParseRouteFile(f); e.currentTarget.value = ""; }} /></AppButton>
           <Typography variant="caption" color="text.secondary">{p.draftRouteName ? `Выбран: ${p.draftRouteName}${p.draftRoutePoints ? ` (${p.draftRoutePoints.length} точек)` : ""} — сохранится по кнопке «Сохранить»` : "Маршрут не выбран"}</Typography>
-          {p.draftRoutePoints && <Button size="small" color="warning" onClick={p.onClearRoute}>Убрать</Button>}
+          {p.draftRoutePoints && <AppButton size="small" color="warning" onClick={p.onClearRoute}>Убрать</AppButton>}
         </Box>
       </Box>
       <WallEmojiPicker onInsert={p.onInsertEmoji} />
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: "auto" }}>
-        <Button size="small" variant="contained" onClick={p.onSave} disabled={p.busyId === p.tripId}>Сохранить</Button>
-        <Button size="small" onClick={p.onCancel}>Отмена</Button>
+        <AppButton size="small" variant="contained" onClick={p.onSave} disabled={p.busyId === p.tripId}>Сохранить</AppButton>
+        <AppButton size="small" variant="text" onClick={p.onCancel}>Отмена</AppButton>
       </Box>
     </Box>
   );
