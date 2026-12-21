@@ -20,8 +20,9 @@ export function WallTripCardView(props: {
   renderDescription: (text: string) => React.ReactNode;
   shortDescription: (text: string, maxLen: number) => string;
   onOpenEdit: () => void;
+  wallView?: "board" | "list" | "grid";
 }) {
-  const { tripId, name, description, cover, rating, unlocked, width, height, bgStyle, opacity, titleFontSize, bodyFontSize, renderDescription, shortDescription, onOpenEdit } = props;
+  const { tripId, name, description, cover, rating, unlocked, width, height, bgStyle, opacity, titleFontSize, bodyFontSize, renderDescription, shortDescription, onOpenEdit, wallView } = props;
   return (
     <>
       <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bgStyle }} />
@@ -41,7 +42,7 @@ export function WallTripCardView(props: {
             {unlocked ? (
               <span style={{ color: "inherit" }}>{name || "Без названия"}</span>
             ) : (
-              <RouterLink to={`/trips/${tripId}`} state={{ from: "/wall" }} style={{ color: "inherit", textDecoration: "none", pointerEvents: "auto" }}>{name || "Без названия"}</RouterLink>
+              <RouterLink to={`/trips/${tripId}`} state={{ from: "/wall", wallView }} style={{ color: "inherit", textDecoration: "none", pointerEvents: "auto" }}>{name || "Без названия"}</RouterLink>
             )}
           </Typography>
           <Typography sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "break-word", color: "#44545f", fontSize: bodyFontSize(width, height), lineHeight: 1.45 }}>

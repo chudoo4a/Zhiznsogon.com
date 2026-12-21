@@ -72,9 +72,11 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  const navState = (location.state as { from?: string; wallView?: "board" | "list" | "grid" } | null) || null;
+  const from = navState?.from;
   const backTo = from === "/" ? "/" : from === "/wall" ? "/wall" : "/my";
   const backLabel = backTo === "/" ? "← На стартовую" : backTo === "/wall" ? "← К стене" : "← К списку";
+  const backState = from === "/wall" && navState?.wallView ? { wallView: navState.wallView } : undefined;
 
   const d = useTripDetailData(id);
   const { trip, media, error, actionError, setActionError, loading, uploading, uploadError, uploadingRoute, routeError, lastRouteInfo, setLastRouteInfo,
@@ -292,7 +294,7 @@ export default function TripDetailPage() {
     return (
       <Box>
         <Box sx={{ mb: 1 }}>
-          <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
+          <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small">{backLabel}</AppButton>
         </Box>
         <Typography>Загрузка...</Typography>
       </Box>
@@ -302,7 +304,7 @@ export default function TripDetailPage() {
     return (
       <Box>
         <Box sx={{ mb: 1 }}>
-          <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
+          <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small">{backLabel}</AppButton>
         </Box>
         <Typography color="error" sx={{ mb: 1 }}>{error || "Поездка не найдена."}</Typography>
         <AppButton variant="outlined" onClick={() => void loadData()}>
@@ -317,7 +319,7 @@ export default function TripDetailPage() {
   return (
     <Box>
       <Box sx={{ mb: 1 }}>
-        <AppButton component={Link} to={backTo} variant="contained" size="small">{backLabel}</AppButton>
+        <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small">{backLabel}</AppButton>
       </Box>
       {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} />}
       {editingName && isOwner ? (

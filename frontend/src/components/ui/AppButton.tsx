@@ -6,6 +6,7 @@ export type AppButtonProps = ButtonProps & {
   href?: string;
   target?: string;
   rel?: string;
+  state?: unknown;
   component?: React.ElementType;
 };
 
