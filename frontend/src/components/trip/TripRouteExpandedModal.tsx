@@ -2,6 +2,7 @@ import { MapContainer } from "react-leaflet";
 import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
 import { TripRouteMapView } from "./TripRouteMapView";
+import { AppButton } from "../ui";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 
@@ -42,19 +43,19 @@ export function TripRouteExpandedModal(p: Props) {
       <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2001, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
-            <button type="button" onClick={p.startDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>
+            <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute}>
               {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
-            </button>
+            </AppButton>
           ) : (
             <>
-              <button type="button" onClick={p.finishDrawingRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #6a1b9a", background: "#6a1b9a", color: "#fff", cursor: "pointer" }}>Закончить</button>
+              <AppButton size="small" variant="contained" onClick={p.finishDrawingRoute}>Закончить</AppButton>
               {p.drawnPoints.length > 0 && (
-                <button type="button" onClick={p.undoLastDrawnPoint} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>Отменить точку</button>
+                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint}>Отменить точку</AppButton>
               )}
-              <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>Очистить</button>
+              <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>Очистить</AppButton>
             </>
           ))}
-          <button type="button" onClick={p.onClose} style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #9bbad1", background: "#E5F0FA", cursor: "pointer" }}>Свернуть</button>
+          <AppButton size="small" variant="outlined" onClick={p.onClose}>Свернуть</AppButton>
         </div>
         <MapContainer className="trip-map" center={p.center} zoom={p.mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
@@ -76,8 +77,8 @@ export function TripRouteExpandedModal(p: Props) {
             <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
             {p.drawnPoints.length >= 2 && !p.isDrawingRoute && (
               <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-                <button type="button" onClick={() => void p.saveDrawnRoute()} style={{ padding: "4px 10px" }}>Сохранить маршрут</button>
-                <button type="button" onClick={p.clearDrawnRoute} style={{ padding: "4px 10px" }}>Очистить</button>
+                <AppButton size="small" variant="contained" onClick={() => void p.saveDrawnRoute()}>Сохранить маршрут</AppButton>
+                <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute}>Очистить</AppButton>
               </div>
             )}
             {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
