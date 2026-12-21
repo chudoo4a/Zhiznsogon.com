@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { Box, Typography } from "@mui/material";
+import { AppButton } from "../components/ui";
 import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, CircleMarker, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
@@ -263,35 +265,35 @@ export default function TripDetailPage() {
 
   if (loading) {
     return (
-      <div>
-        <p>
-          <Link to={backTo}>{backLabel}</Link>
-        </p>
-        <p>Загрузка...</p>
-      </div>
+      <Box>
+        <Box sx={{ mb: 1 }}>
+          <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+        </Box>
+        <Typography>Загрузка...</Typography>
+      </Box>
     );
   }
   if (error || !trip) {
     return (
-      <div>
-        <p>
-          <Link to={backTo}>{backLabel}</Link>
-        </p>
-        <p style={{ color: "crimson" }}>{error || "Поездка не найдена."}</p>
-        <button type="button" onClick={() => void loadData()}>
+      <Box>
+        <Box sx={{ mb: 1 }}>
+          <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+        </Box>
+        <Typography sx={{ color: "crimson", mb: 1 }}>{error || "Поездка не найдена."}</Typography>
+        <AppButton variant="outlined" onClick={() => void loadData()}>
           Повторить
-        </button>
-      </div>
+        </AppButton>
+      </Box>
     );
   }
 
   const base = getApiBase();
 
   return (
-    <div>
-      <p>
-        <Link to={backTo}>{backLabel}</Link>
-      </p>
+    <Box>
+      <Box sx={{ mb: 1 }}>
+        <AppButton component={Link} to={backTo} variant="text">{backLabel}</AppButton>
+      </Box>
       {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} />}
       {editingName && isOwner ? (
         <input
@@ -306,31 +308,33 @@ export default function TripDetailPage() {
           style={{ fontSize: "1.5em", fontWeight: 600, padding: 4, width: "100%", maxWidth: 500 }}
         />
       ) : (
-        <h2
+        <Typography
+          variant="h4"
+          component="h2"
           onDoubleClick={() => { if (isOwner) { setNameDraft(trip.name); setEditingName(true); } }}
-          style={{ cursor: isOwner ? "text" : "default" }}
+          sx={{ cursor: isOwner ? "text" : "default", mb: 0.5 }}
           title={isOwner ? "Двойной клик для редактирования" : undefined}
         >
           {trip.name}
-        </h2>
+        </Typography>
       )}
-      {!isOwner && trip.owner_name && <p style={{ color: "#666" }}>Автор: {trip.owner_name}</p>}
-      <p style={{ color: "#666", marginTop: 4 }}>
+      {!isOwner && trip.owner_name && <Typography color="text.secondary">Автор: {trip.owner_name}</Typography>}
+      <Typography color="text.secondary" sx={{ mt: 0.5 }}>
         Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
         {isOwner && (
-          <button type="button" style={{ marginLeft: 8, padding: "2px 8px" }} onClick={() => void toggleVisibility()}>
+          <AppButton variant="text" size="small" sx={{ ml: 1, py: 0.25, px: 1 }} onClick={() => void toggleVisibility()}>
             {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
-          </button>
+          </AppButton>
         )}
-      </p>
-      {trip.description && <p>{trip.description}</p>}
+      </Typography>
+      {trip.description && <Typography sx={{ mt: 1 }}>{trip.description}</Typography>}
       {bindMediaId && (
-        <p style={{ color: "#6a1b9a", fontWeight: 600 }}>
+        <Typography sx={{ color: "#6a1b9a", fontWeight: 600, mt: 1 }}>
           Режим привязки: кликните по карте, чтобы поставить точку для выбранного фото.{" "}
-          <button type="button" onClick={() => setBindMediaId(null)} disabled={bindBusy}>
+          <AppButton variant="text" size="small" onClick={() => setBindMediaId(null)} disabled={bindBusy}>
             Отмена
-          </button>
-        </p>
+          </AppButton>
+        </Typography>
       )}
       <TripRoutePanel
         mapBox={mapBox}
@@ -469,6 +473,6 @@ export default function TripDetailPage() {
           </div>
         );
       })()}
-    </div>
+    </Box>
   );
 }
