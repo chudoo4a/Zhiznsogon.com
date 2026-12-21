@@ -42,8 +42,18 @@ export function useTripRouteEditor(opts: {
   function startDrawingRoute(routePoints: RoutePoint[]) {
     const pts = routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng), label: p.label ?? null, manual: !!p.manual })) : [];
     const hasManual = pts.some((p) => p.manual);
-    // For legacy routes without manual flags, treat existing points as editable anchors.
-    const normalized = hasManual ? pts : pts.map((p) => ({ ...p, manual: true }));
+    // For legacy routes without manual flags, keep only sparse anchors to avoid thousands of "main" points.
+    let normalized = pts;
+    if (!hasManual && pts.length > 0) {
+      const anchors = new Set<number>();
+      anchors.add(0);
+      anchors.add(pts.length - 1);
+      let last = 0;
+      for (let i = 1; i < pts.length - 1; i++) {
+        if (haversineKm(pts[last], pts[i]) >= 10) { anchors.add(i); last = i; }
+      }
+      normalized = pts.map((p, i) => ({ ...p, manual: anchors.has(i) }));
+    }
     setDrawnPoints(normalized);
     historyRef.current = [];
     setIsDrawingRoute(true);
