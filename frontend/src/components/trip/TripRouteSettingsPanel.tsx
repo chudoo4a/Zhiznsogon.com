@@ -14,6 +14,7 @@ export function TripRouteSettingsPanel(props: {
   onUploadRoute: (e: React.ChangeEvent<HTMLInputElement>) => void;
   setShowRoutePoints: (v: boolean) => void;
   actionError: string | null;
+  isDrawingRoute?: boolean;
 }) {
   const { trip, isOwner, uploadingRoute, routeError, routeInfoDisplay, routePoints, showRoutePoints, downsampledRoutePoints, onUploadRoute, setShowRoutePoints, actionError } = props;
   return (
@@ -35,7 +36,7 @@ export function TripRouteSettingsPanel(props: {
               Точек маршрута: {routeInfoDisplay.count}, ~{routeInfoDisplay.distanceKm.toFixed(2)} км (формат {routeInfoDisplay.format})
             </p>
           )}
-          {routePoints.length > 0 && (
+          {routePoints.length > 0 && !props.isDrawingRoute && (
             <label style={{ display: "block", marginTop: 4 }}>
               <input
                 type="checkbox"

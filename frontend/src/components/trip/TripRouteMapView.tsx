@@ -96,7 +96,7 @@ export function TripRouteMapView(props: MapViewProps) {
           <Popup>Финиш маршрута</Popup>
         </Marker>
       )}
-      {showRoutePoints &&
+      {showRoutePoints && !isDrawingRoute &&
         downsampledRoutePoints.map((p, idx) => (
           <CircleMarker
             key={`rp-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}-${idx}`}

@@ -116,7 +116,7 @@ export default function TripDetailPage() {
   }, [trip?.route_json]);
 
   const downsampledRoutePoints = useMemo<RoutePoint[]>(() => {
-    if (routePoints.length === 0) return [];
+    if (isDrawingRoute || !showRoutePoints || routePoints.length === 0) return [];
     const result: RoutePoint[] = [routePoints[0]];
     for (let i = 1; i < routePoints.length; i++) {
       const d = haversineKm(result[result.length - 1], routePoints[i]);
@@ -130,7 +130,7 @@ export default function TripDetailPage() {
       result.push(last);
     }
     return result;
-  }, [routePoints]);
+  }, [routePoints, isDrawingRoute, showRoutePoints]);
 
 
   const routeInfoDisplay = useMemo(() => {
@@ -280,6 +280,7 @@ export default function TripDetailPage() {
         onUploadRoute={onUploadRoute}
         setShowRoutePoints={setShowRoutePoints}
         actionError={actionError}
+        isDrawingRoute={isDrawingRoute}
       />
 
       <TripMediaSection
