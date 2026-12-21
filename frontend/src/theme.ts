@@ -60,11 +60,12 @@ export const appTheme = createTheme({
           borderRadius: uiTokens.radius.md,
           fontWeight: 600,
           "&.MuiButton-containedPrimary": {
-            backgroundColor: uiTokens.colors.primary,
+            backgroundColor: "rgba(183, 215, 239, 0.82)",
             color: uiTokens.colors.primaryText,
             boxShadow: "none",
+            backdropFilter: "blur(2px)",
             "&:hover": {
-              backgroundColor: uiTokens.colors.primaryHover,
+              backgroundColor: "rgba(156, 199, 232, 0.9)",
               boxShadow: "none",
             },
           },

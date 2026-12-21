@@ -100,7 +100,11 @@ export default function TripDetailPage() {
     startDrawingRouteHook(basePoints);
     setBindMediaId(null);
   }
-  function finishDrawingRoute() { finishDrawingRouteHook(); }
+  function finishDrawingRoute() {
+    finishDrawingRouteHook();
+    setDrawnPoints([]);
+    setSelectedMainIdxs([]);
+  }
   function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); setRouteSegments([]); }
   function undoLastDrawnPoint() { undoLastPoint(); }
   const segmentsLoadedRef = useRef(false);
