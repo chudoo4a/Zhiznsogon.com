@@ -42,13 +42,9 @@ export function useTripRouteEditor(opts: {
 
   function startDrawingRoute(routePoints: RoutePoint[]) {
     const pts = routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng), label: p.label ?? null, manual: !!p.manual })) : [];
-    const hasManual = pts.some((p) => p.manual);
-    // For legacy routes without manual flags we cannot know which points were user-picked cities.
-    // Keep only start/end as anchors; user can re-add real cities via search/click and save.
-    let normalized = pts;
-    if (!hasManual && pts.length > 0) {
-      normalized = pts.map((p, i) => ({ ...p, manual: i === 0 || i === pts.length - 1 }));
-    }
+    // Preserve points exactly as loaded. Do not auto-mark start/end as manual for legacy routes:
+    // that creates fake "main points" and can overwrite saved route metadata on confirm-save.
+    const normalized = pts;
     baselineRef.current = normalized.map((p) => ({ ...p }));
     setDrawnPoints(normalized);
     historyRef.current = [];
