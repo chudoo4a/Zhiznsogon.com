@@ -179,7 +179,7 @@ export default function WallPage() {
     <Box sx={{ width: "100vw", ml: "calc(50% - 50vw)", boxSizing: "border-box", pr: 0.5, pl: 0 }}>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0 }}>
         {/* Left sidebar */}
-        <Box sx={{ width: { xs: 54, md: 200 }, flexShrink: 0, minHeight: "calc(100vh - 90px)", borderRight: "1px solid #c9d8e4", bgcolor: "#dceaf4", pt: 2, px: 1, position: "sticky", top: 0 }}>
+        <Box sx={{ width: { xs: 54, md: 200 }, flexShrink: 0, minHeight: "calc(100vh - 90px)", borderRight: "1px solid #9bbad1", bgcolor: "#dceaf4", pt: 2, px: 1, position: "sticky", top: 0 }}>
           <Typography sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: "#567", px: 1, mb: 1, display: { xs: "none", md: "block" } }}>ЖУРНАЛ</Typography>
           {[
             { label: "Аккаунты", hint: "скоро" },
