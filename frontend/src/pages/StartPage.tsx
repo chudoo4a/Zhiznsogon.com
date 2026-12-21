@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Box, Typography, Paper, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
-import { AppButton } from "../components/ui";
+import { Box, Typography, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
+import { AppButton, AppCard } from "../components/ui";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersControl, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -249,7 +249,7 @@ export default function StartPage() {
   return (
     <Box sx={{ width: "100vw", ml: "calc(50% - 50vw)", pl: 1, pr: 2, boxSizing: "border-box" }}>
       <Box sx={{ display: "flex", gap: 2, alignItems: "stretch", flexDirection: { xs: "column", md: "row" }, height: { xs: "auto", md: "calc(100vh - 140px)" }, minHeight: { xs: "auto", md: 520 }, mt: 1 }}>
-        <Paper sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+        <AppCard sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
           <Typography variant="h6" gutterBottom>Лучшие поездки</Typography>
           <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
             {topTrips.length === 0 ? (
@@ -276,9 +276,9 @@ export default function StartPage() {
               </List>
             )}
           </Box>
-        </Paper>
+        </AppCard>
 
-        <Paper sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <AppCard sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               <AppButton component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />}>
@@ -320,8 +320,8 @@ export default function StartPage() {
               )}
             </Box>
           )}
-        </Paper>
-        <Paper sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+        </AppCard>
+        <AppCard sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
           <Typography variant="h6" gutterBottom>Обновления поездок</Typography>
           <Box ref={eventsBoxRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1 }}>
             {eventsLoading ? (
@@ -351,11 +351,11 @@ export default function StartPage() {
             value={eventQuery}
             onChange={(e) => setEventQuery(e.target.value)}
           />
-        </Paper>
+        </AppCard>
 
       </Box>
 
-      <Paper sx={{ p: 2, mt: 2 }}>
+      <AppCard sx={{ p: 2, mt: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1 }}>
           <Typography variant="h6">Общий чат</Typography>
           <AppButton size="small" variant="text" onClick={() => void loadGeneralChat()} disabled={chatSending}>Обновить</AppButton>
@@ -386,7 +386,7 @@ export default function StartPage() {
             Отправить
           </AppButton>
         </Box>
-      </Paper>
+      </AppCard>
 
       {mapExpanded && (
         <div role="dialog" aria-modal="true" aria-label="Карта во весь экран" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 2000, display: "flex", flexDirection: "column" }}>
