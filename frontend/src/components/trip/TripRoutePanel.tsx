@@ -210,7 +210,7 @@ export function TripRoutePanel(p: Props) {
                 return (
                   <div style={{ marginTop: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Основные точки маршрута ({mainPoints.length})</div>
-                    <div style={{ maxHeight: 260, overflowY: "auto", background: "#f7fbff", border: "1px solid #b7d7ef", borderRadius: 6, padding: 4 }}>
+                    <div style={{ maxHeight: 260, overflowY: "auto", background: "#f7fbff", border: "1px solid #9bbad1", borderRadius: 6, padding: 4 }}>
                       {mainPoints.map((item, i) => {
                         const next = mainPoints[i + 1];
                         const dist = next ? haversineKm(item.pt, next.pt) : null;
