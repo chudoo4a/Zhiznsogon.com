@@ -1,4 +1,5 @@
-import { Box, Button, Paper, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
+import { AppButton } from "../ui";
 import { Link as RouterLink } from "react-router-dom";
 
 type Rating = { avg_rating: number | null; ratings_count: number };
@@ -47,7 +48,7 @@ export function WallTripCardView(props: {
             {description ? renderDescription(shortDescription(description, 120)) : <Box component="span" sx={{ color: "#7b8a95", fontStyle: "italic" }}>Добавьте заметку о поездке...</Box>}
           </Typography>
         </Box>
-        {unlocked && <Box sx={{ pt: 1, pointerEvents: "auto" }}><Button size="small" variant="contained" onClick={onOpenEdit} sx={{ fontWeight: 700, bgcolor: "#2f6ea5", color: "#fff", '&:hover': { bgcolor: '#255f90' } }}>Редактировать</Button></Box>}
+        {unlocked && <Box sx={{ pt: 1, pointerEvents: "auto" }}><AppButton size="small" variant="contained" onClick={onOpenEdit} sx={{ fontWeight: 700 }}>Редактировать</AppButton></Box>}
       </Box>
     </>
   );
