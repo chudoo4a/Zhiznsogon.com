@@ -2,14 +2,13 @@ import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
-  Button,
   TextField,
   Typography,
   Alert,
-  Paper,
   Stack,
   Avatar,
 } from "@mui/material";
+import { AppButton, AppCard } from "../components/ui";
 import { MapContainer, TileLayer, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
@@ -118,7 +117,7 @@ export default function ProfilePage() {
       </Typography>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {ok && <Alert severity="success" sx={{ mb: 2 }}>{ok}</Alert>}
-      <Paper sx={{ p: 3 }}>
+      <AppCard sx={{ p: 3 }}>
         <Stack spacing={2}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <Avatar src={avatarSrc || undefined} sx={{ width: 72, height: 72 }}>
@@ -126,10 +125,10 @@ export default function ProfilePage() {
             </Avatar>
             <Box>
               <Typography variant="subtitle2">Аватар</Typography>
-              <Button component="label" variant="outlined" size="small" disabled={uploading}>
+              <AppButton component="label" variant="outlined" size="small" disabled={uploading}>
                 {uploading ? "Загрузка..." : "Выбрать изображение"}
                 <input type="file" hidden accept="image/*" onChange={onAvatarChange} />
-              </Button>
+              </AppButton>
             </Box>
           </Box>
           <Box component="form" onSubmit={onSave}>
@@ -148,9 +147,9 @@ export default function ProfilePage() {
                     Не задано
                   </Typography>
                 )}
-                <Button variant="outlined" onClick={() => setShowMap((v) => !v)}>
+                <AppButton variant="outlined" onClick={() => setShowMap((v) => !v)}>
                   {showMap ? "Закрыть карту" : "Указать на карте"}
-                </Button>
+                </AppButton>
               </Box>
               {showMap && (
                 <Box sx={{ height: 300, width: "100%", border: "1px solid #9bbad1", borderRadius: 1, overflow: "hidden" }}>
@@ -164,13 +163,13 @@ export default function ProfilePage() {
                 </Box>
               )}
               <Box sx={{ display: "flex", gap: 2 }}>
-                <Button type="submit" variant="contained" disabled={saving}>{saving ? "Сохранение..." : "Сохранить"}</Button>
-                <Button variant="text" onClick={() => navigate("/")}>На главную</Button>
+                <AppButton type="submit" variant="contained" disabled={saving}>{saving ? "Сохранение..." : "Сохранить"}</AppButton>
+                <AppButton variant="text" onClick={() => navigate("/")}>На главную</AppButton>
               </Box>
             </Stack>
           </Box>
         </Stack>
-      </Paper>
+      </AppCard>
     </Box>
   );
 }
