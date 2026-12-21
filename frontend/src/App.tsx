@@ -1,21 +1,5 @@
 import { Routes, Route, Link as RouterLink, Navigate, useLocation } from "react-router-dom";
 import { AppBar, Toolbar, Typography, Button, Container, Box, CircularProgress } from "@mui/material";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
-
-const theme = createTheme({
-  palette: {
-    primary: { main: "#b7d7ef", dark: "#9cc7e8", contrastText: "#000" },
-  },
-  components: {
-    MuiButton: {
-      styleOverrides: {
-        contained: {
-          boxShadow: "none",
-        },
-      },
-    },
-  },
-});
 import LogoutIcon from "@mui/icons-material/Logout";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -38,8 +22,7 @@ export default function App() {
   const pageTitle = location.pathname === "/" ? "Стартовая" : location.pathname === "/my" ? "Мои поездки" : location.pathname === "/profile" ? "Профиль" : location.pathname === "/wall" ? "Стена" : location.pathname.startsWith("/trips/") ? "Поездка" : "";
   const isWall = location.pathname === "/wall";
   return (
-    <ThemeProvider theme={theme}>
-    <Box sx={{ minHeight: "100vh", bgcolor: "#E5F0FA" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: "#E5F0FA", borderBottom: "1px solid #9bbad1", color: "#000" }}>
         <Toolbar sx={{ gap: 1 }}>
           <Typography variant="h6" sx={{ flex: "1 1 0", fontWeight: 700, color: "#000", minWidth: 0 }}>
@@ -60,7 +43,7 @@ export default function App() {
 
           <Box sx={{ flex: "1 1 0", display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 1, minWidth: 0 }}>
             {!user && (
-              <Button component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 600, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+              <Button component={RouterLink} to="/login" variant="contained" sx={{ fontWeight: 600 }}>
                 Вход
               </Button>
             )}
@@ -73,10 +56,10 @@ export default function App() {
             )}
             {user && (
               <>
-                <Button component={RouterLink} to="/profile" variant="contained" sx={{ textTransform: "none", fontWeight: 600, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" } }}>
+                <Button component={RouterLink} to="/profile" variant="contained" sx={{ fontWeight: 600 }}>
                   {user.display_name || user.username}
                 </Button>
-                <Button onClick={logout} variant="contained" title="Выйти" aria-label="Выйти" sx={{ fontWeight: 600, bgcolor: "#b7d7ef", color: "#000", "&:hover": { bgcolor: "#9cc7e8" }, minWidth: 44, px: 1.5 }}>
+                <Button onClick={logout} variant="contained" title="Выйти" aria-label="Выйти" sx={{ fontWeight: 600, minWidth: 44, px: 1.5 }}>
                   <LogoutIcon />
                 </Button>
               </>
@@ -131,6 +114,5 @@ export default function App() {
         </Routes>
       </Container>
     </Box>
-    </ThemeProvider>
   );
 }

@@ -1,5 +1,5 @@
 :root {
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
 }
 body {
@@ -10,10 +10,6 @@ body {
 #root {
   background: #E5F0FA;
   min-height: 100vh;
-}
-.MuiPaper-root {
-  background-color: #E5F0FA !important;
-  border: 1px solid #9bbad1 !important;
 }
 a { color: #6a1b9a; }
 
