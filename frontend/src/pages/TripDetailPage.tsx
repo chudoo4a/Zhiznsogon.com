@@ -100,18 +100,26 @@ export default function TripDetailPage() {
   function finishDrawingRoute() { finishDrawingRouteHook(); }
   function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); setRouteSegments([]); }
   function undoLastDrawnPoint() { undoLastPoint(); }
+  const segmentsLoadedRef = useRef(false);
   useEffect(() => {
     if (!id) return;
+    segmentsLoadedRef.current = false;
     try {
       const raw = localStorage.getItem(`trip_route_segments:${id}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x) => x && Array.isArray(x.pointIdxs)));
+        else setRouteSegments([]);
+      } else {
+        setRouteSegments([]);
       }
-    } catch {}
+    } catch { setRouteSegments([]); }
+    // mark loaded after state queued (next tick) to avoid overwrite
+    setTimeout(() => { segmentsLoadedRef.current = true; }, 0);
   }, [id]);
   useEffect(() => {
     if (!id) return;
+    if (!segmentsLoadedRef.current) return;
     try { localStorage.setItem(`trip_route_segments:${id}`, JSON.stringify(routeSegments)); } catch {}
   }, [id, routeSegments]);
 
