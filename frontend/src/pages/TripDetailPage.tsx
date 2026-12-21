@@ -50,7 +50,7 @@ type MediaItem = {
   coordinate_lng?: number | null;
 };
 
-type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null };
+type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 
 
 
@@ -107,6 +107,8 @@ export default function TripDetailPage() {
           lng: Number(p.lng),
           elevation: p.elevation ?? null,
           time: p.time ?? null,
+          label: p.label ?? null,
+          manual: !!p.manual,
         }))
         .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     } catch {

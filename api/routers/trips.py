@@ -123,7 +123,12 @@ def update_trip_endpoint(
             t = p.time
             if hasattr(t, "isoformat"):
                 t = t.isoformat()
-            route_points.append({"lat": p.lat, "lng": p.lng, "elevation": p.elevation, "time": t})
+            item = {"lat": p.lat, "lng": p.lng, "elevation": p.elevation, "time": t}
+            if getattr(p, "label", None):
+                item["label"] = p.label
+            if getattr(p, "manual", None) is not None:
+                item["manual"] = bool(p.manual)
+            route_points.append(item)
     try:
         updated = db_update_trip(
             trip_id=trip_id,

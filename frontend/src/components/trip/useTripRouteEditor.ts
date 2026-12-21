@@ -40,7 +40,7 @@ export function useTripRouteEditor(opts: {
   }, [drawnPoints]);
 
   function startDrawingRoute(routePoints: RoutePoint[]) {
-    setDrawnPoints(routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng) })) : []);
+    setDrawnPoints(routePoints.length > 0 ? routePoints.map((p) => ({ ...p, lat: Number(p.lat), lng: Number(p.lng), label: p.label ?? null, manual: !!p.manual })) : []);
     historyRef.current = [];
     setIsDrawingRoute(true);
   }
@@ -127,6 +127,8 @@ export function useTripRouteEditor(opts: {
         lng: p.lng,
         elevation: p.elevation ?? null,
         time: p.time ?? null,
+        ...(p.label ? { label: p.label } : {}),
+        ...(p.manual ? { manual: true } : {}),
       }));
       await apiFetch(`/trips/${id}`, {
         method: "PUT",

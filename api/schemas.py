@@ -85,6 +85,8 @@ class RoutePoint(StrictModel):
     lng: float = Field(ge=-180, le=180)
     elevation: Optional[float] = None
     time: Optional[datetime] = None
+    label: Optional[str] = Field(default=None, max_length=200)
+    manual: Optional[bool] = None
 
 
 
