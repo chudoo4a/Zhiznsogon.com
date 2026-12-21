@@ -12,7 +12,7 @@ export function TripExpensesLauncher({ tripId, canEdit }: { tripId: string; canE
           onClick={() => setOpen(v => !v)}
           title="Калькулятор расходов"
           aria-label="Калькулятор расходов"
-          sx={{ width: 48, height: 48, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid", borderColor: "primary.dark", color: "#1f4f7a", boxShadow: "0 4px 12px rgba(0,0,0,0.12)", '&:hover': { bgcolor: '#d7eaf7' } }}
+          sx={{ width: 48, height: 48, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid", borderColor: "#9bbad1", color: "#1f4f7a", boxShadow: "0 4px 12px rgba(0,0,0,0.12)", '&:hover': { bgcolor: '#d7eaf7' } }}
         >
           <CalculateIcon />
         </IconButton>

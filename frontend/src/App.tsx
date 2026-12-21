@@ -50,7 +50,7 @@ export default function App() {
             )}
             {user && isWall && (
               <AppButton component={RouterLink} to="/" title="Вернуться на главный экран"
-                sx={{ minWidth: 0, px: 1.25, py: 0.5, borderRadius: 999, border: "1px solid", borderColor: "primary.dark", bgcolor: "background.paper", color: "text.primary", gap: 0.6, '&:hover': { bgcolor: '#d7eaf7', borderColor: 'primary.dark' } }}>
+                sx={{ minWidth: 0, px: 1.25, py: 0.5, borderRadius: 999, border: "1px solid", borderColor: "#9bbad1", bgcolor: "background.paper", color: "text.primary", gap: 0.6, '&:hover': { bgcolor: '#d7eaf7', borderColor: 'primary.dark' } }}>
                 <Box component="span" sx={{ fontSize: 18, lineHeight: 1, color: "#3b6ea5" }}>➜</Box>
                 <Box component="span" sx={{ fontSize: 24, lineHeight: 1, display: "inline-block", animation: "spinPlanet 6s linear infinite", '@keyframes spinPlanet': { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } } }}>🌍</Box>
               </AppButton>
