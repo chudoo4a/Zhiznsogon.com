@@ -205,8 +205,27 @@ export function TripRoutePanel(p: Props) {
 
               {(() => {
                 const mainPoints = p.drawnPoints.map((pt, idx) => ({ pt, idx })).filter(x => x.pt.manual);
-                if (mainPoints.length === 0) return null;
                 const selected = new Set(p.selectedMainIdxs || []);
+                if (mainPoints.length === 0) {
+                  return (
+                    <div style={{ marginTop: 8 }}>
+                      {(p.routeSegments?.length || 0) > 0 && (
+                        <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {p.routeSegments!.map((seg, i) => (
+                            <span key={seg.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px", border: "1px solid #ddd", borderRadius: 12, background: "#fff", fontSize: 12 }}>
+                              <span style={{ width: 10, height: 10, borderRadius: 2, background: seg.color, display: "inline-block" }} />
+                              <button type="button" onClick={() => p.onSegmentClick?.(seg.id)} style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', color: '#333' }}>
+                                Отрезок {i + 1} ({seg.pointIdxs.length} точ.){seg.comment ? " 💬" : ""}
+                              </button>
+                              <AppButton size="small" variant="text" color="error" onClick={() => p.onDeleteRouteSegment?.(seg.id)} sx={{ minWidth: 24, px: 0.5, py: 0 }}>x</AppButton>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Основных точек с меткой нет. Добавьте точки через поиск/карту — они появятся в списке.</div>
+                    </div>
+                  );
+                }
                 return (
                   <div style={{ marginTop: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Основные точки маршрута ({mainPoints.length})</div>
