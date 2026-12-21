@@ -1,4 +1,6 @@
 import type { ChangeEvent } from "react";
+import { Box, Typography } from "@mui/material";
+import { AppButton } from "../ui";
 
 type MediaItem = {
   id: string;
@@ -38,73 +40,73 @@ export function TripMediaSection(props: {
 
   return (
     <>
-      <h3>Фото ({media.length})</h3>
+      <Typography variant="h6" component="h3" sx={{ mb: 1 }}>Фото ({media.length})</Typography>
       {isOwner && (
-        <div style={{ marginBottom: 12 }}>
-          <label>
-            Добавить фото:{" "}
+        <Box sx={{ mb: 1.5 }}>
+          <Box component="label" sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Typography component="span">Добавить фото:</Typography>
             <input type="file" accept="image/*,video/*" multiple onChange={props.onUpload} disabled={uploading} />
-          </label>
-          {uploading && <span style={{ marginLeft: 8 }}>Загрузка...</span>}
-          {uploadError && <p style={{ color: "crimson" }}>{uploadError}</p>}
-        </div>
+          </Box>
+          {uploading && <Typography component="span" sx={{ ml: 1 }}>Загрузка...</Typography>}
+          {uploadError && <Typography sx={{ color: "crimson", mt: 0.5 }}>{uploadError}</Typography>}
+        </Box>
       )}
       {media.length === 0 ? (
-        <p>Нет медиа.</p>
+        <Typography color="text.secondary">Нет медиа.</Typography>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 1.5 }}>
           {media.map((m) => {
             const isSelected = selectedMediaId === m.id;
             const thumb = safeMediaUrl(base, m.thumb_url, token);
             const fileUrl = safeMediaUrl(base, m.file_url, token);
             return (
-              <div key={m.id} style={{ display: "flex", flexDirection: "column" }}>
-                <div
+              <Box key={m.id} sx={{ display: "flex", flexDirection: "column" }}>
+                <Box
                   role="button"
                   tabIndex={0}
                   onClick={() => props.onSelect(isSelected ? null : m.id)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onSelect(isSelected ? null : m.id); } }}
-                  style={{ border: isSelected ? "2px solid #6a1b9a" : "1px solid #ddd", borderRadius: 8, overflow: "hidden", cursor: "pointer", background: "#E5F0FA" }}
+                  sx={{ border: isSelected ? "2px solid #6a1b9a" : "1px solid #ddd", borderRadius: 2, overflow: "hidden", cursor: "pointer", bgcolor: "background.default" }}
                   title="Нажмите, чтобы показать действия"
                 >
                   {thumb ? (
-                    <img src={thumb} alt={m.file_name} style={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} />
+                    <Box component="img" src={thumb} alt={m.file_name} sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} />
                   ) : (
-                    <div style={{ width: "100%", aspectRatio: "1", background: "#eee", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#666" }}>
+                    <Box sx={{ width: "100%", aspectRatio: "1", bgcolor: "#eee", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "text.secondary" }}>
                       {m.media_type}
-                    </div>
+                    </Box>
                   )}
-                </div>
+                </Box>
                 {isSelected && (
-                  <div style={{ marginTop: 6, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", boxShadow: "0 2px 6px rgba(0,0,0,0.08)", fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, wordBreak: "break-word", marginBottom: 4 }}>{m.file_name}</div>
+                  <Box sx={{ mt: 0.75, p: 1, border: "1px solid", borderColor: "#9bbad1", borderRadius: 2, bgcolor: "background.default", boxShadow: "0 2px 6px rgba(0,0,0,0.08)", fontSize: 12 }}>
+                    <Typography sx={{ fontWeight: 600, wordBreak: "break-word", mb: 0.5, fontSize: 12 }}>{m.file_name}</Typography>
                     {m.coordinate_lat != null && m.coordinate_lng != null ? (
-                      <div style={{ color: "#2e7d32", marginBottom: 6 }}>Привязано: {Number(m.coordinate_lat).toFixed(4)}, {Number(m.coordinate_lng).toFixed(4)}</div>
+                      <Typography sx={{ color: "#2e7d32", mb: 0.75, fontSize: 12 }}>Привязано: {Number(m.coordinate_lat).toFixed(4)}, {Number(m.coordinate_lng).toFixed(4)}</Typography>
                     ) : (
-                      <div style={{ color: "#666", marginBottom: 6 }}>Не привязано</div>
+                      <Typography color="text.secondary" sx={{ mb: 0.75, fontSize: 12 }}>Не привязано</Typography>
                     )}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      {isOwner && <button type="button" onClick={() => props.onBind(m.id)} disabled={bindBusy}>Привязать</button>}
-                      {isOwner && m.coordinate_lat != null && m.coordinate_lng != null && <button type="button" onClick={() => props.onUnbind(m.id)} disabled={bindBusy}>Отвязать координаты</button>}
-                      {fileUrl && <a href={fileUrl} target="_blank" rel="noreferrer">Открыть</a>}
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+                      {isOwner && <AppButton size="small" variant="outlined" onClick={() => props.onBind(m.id)} disabled={bindBusy}>Привязать</AppButton>}
+                      {isOwner && m.coordinate_lat != null && m.coordinate_lng != null && <AppButton size="small" variant="outlined" onClick={() => props.onUnbind(m.id)} disabled={bindBusy}>Отвязать координаты</AppButton>}
+                      {fileUrl && <AppButton size="small" variant="text" component="a" href={fileUrl} target="_blank" rel="noreferrer">Открыть</AppButton>}
                       {isOwner && (pendingDeleteId === m.id ? (
-                        <div>
-                          <div style={{ marginBottom: 4 }}>Удалить фото?</div>
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <button type="button" onClick={() => props.onDelete(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>Да, удалить</button>
-                            <button type="button" onClick={() => props.onOpenDelete(null)} disabled={bindBusy}>Отмена</button>
-                          </div>
-                        </div>
+                        <Box>
+                          <Typography sx={{ mb: 0.5, fontSize: 12 }}>Удалить фото?</Typography>
+                          <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+                            <AppButton size="small" variant="outlined" onClick={() => props.onDelete(m.id)} disabled={bindBusy} sx={{ color: "#b00", borderColor: "#d8a0a0" }}>Да, удалить</AppButton>
+                            <AppButton size="small" variant="text" onClick={() => props.onOpenDelete(null)} disabled={bindBusy}>Отмена</AppButton>
+                          </Box>
+                        </Box>
                       ) : (
-                        <button type="button" onClick={() => props.onOpenDelete(m.id)} disabled={bindBusy} style={{ color: "#b00" }}>Удалить</button>
+                        <AppButton size="small" variant="text" onClick={() => props.onOpenDelete(m.id)} disabled={bindBusy} sx={{ color: "#b00" }}>Удалить</AppButton>
                       ))}
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
                 )}
-              </div>
+              </Box>
             );
           })}
-        </div>
+        </Box>
       )}
     </>
   );

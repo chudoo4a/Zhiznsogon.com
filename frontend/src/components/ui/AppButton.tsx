@@ -3,6 +3,9 @@ import type { ElementType } from "react";
 
 export type AppButtonProps = ButtonProps & {
   to?: string;
+  href?: string;
+  target?: string;
+  rel?: string;
   component?: ElementType;
 };
 
