@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
+import { Alert, Box, Checkbox, Chip, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
+import { AppButton } from "../ui";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
@@ -144,7 +145,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
         {canEdit && (
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <TextField size="small" label="Имя участника" value={newParticipant} onChange={(e) => setNewParticipant(e.target.value)} />
-            <Button variant="outlined" startIcon={<AddIcon />} onClick={() => void addParticipant()} disabled={!newParticipant.trim()}>Добавить</Button>
+            <AppButton variant="outlined" startIcon={<AddIcon />} onClick={() => void addParticipant()} disabled={!newParticipant.trim()}>Добавить</AppButton>
           </Box>
         )}
       </Box>
@@ -174,7 +175,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
               </Box>
             </Box>
             <Box sx={{ gridColumn: "1 / -1" }}>
-              <Button variant="contained" onClick={() => void addExpense()} disabled={!participants.length}>Добавить расход</Button>
+              <AppButton variant="contained" onClick={() => void addExpense()} disabled={!participants.length}>Добавить расход</AppButton>
             </Box>
           </Box>
         ) : (
