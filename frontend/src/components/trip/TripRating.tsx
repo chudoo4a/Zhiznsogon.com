@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Box, Typography } from "@mui/material";
 import { apiFetch } from "../../api/client";
 
 type RatingSummary = { avg_rating: number | null; ratings_count: number; my_rating: number | null };
@@ -35,8 +36,8 @@ export function TripRating({ tripId, onError }: { tripId: string; onError?: (msg
   }
 
   return (
-    <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 2 }} onMouseLeave={() => setHover(null)} aria-label="Рейтинг поездки">
+    <Box sx={{ mb: 1, display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }} onMouseLeave={() => setHover(null)} aria-label="Рейтинг поездки">
         {[1, 2, 3, 4, 5].map((star) => {
           const shown = hover ?? summary.my_rating ?? summary.avg_rating ?? 0;
           const fill = Math.max(0, Math.min(1, shown - (star - 1)));
@@ -65,11 +66,11 @@ export function TripRating({ tripId, onError }: { tripId: string; onError?: (msg
             </button>
           );
         })}
-      </div>
-      <span style={{ fontSize: 13, color: "#333" }}>
+      </Box>
+      <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
         {summary.avg_rating != null ? `Рейтинг: ${summary.avg_rating.toFixed(1)} (${summary.ratings_count})` : "Нет оценок"}
         {summary.my_rating != null ? ` • ваша оценка: ${summary.my_rating} (можно изменить)` : " • выберите оценку"}
-      </span>
-    </div>
+      </Typography>
+    </Box>
   );
 }
