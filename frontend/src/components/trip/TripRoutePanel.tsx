@@ -41,10 +41,8 @@ type Props = {
   finishDrawingRoute: () => void | Promise<void>;
   clearDrawnRoute: () => void;
   undoLastDrawnPoint: () => void;
-  restoreOriginalRoute: () => void;
   setMapExpanded: (v: boolean) => void;
   startResize: (e: MouseEvent) => void;
-  hasOriginalRoute: boolean;
   setUseRoadRouting: (v: boolean) => void;
   selectedMainIdxs?: number[];
   routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
@@ -105,11 +103,6 @@ export function TripRoutePanel(p: Props) {
               <AppButton size="small" variant="contained" onClick={p.startDrawingRoute}>
                 {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
               </AppButton>
-              {p.hasOriginalRoute && (
-                <AppButton size="small" variant="contained" onClick={() => void p.restoreOriginalRoute()}>
-                  Восстановить исходный
-                </AppButton>
-              )}
             </>
           ) : (
             <>
