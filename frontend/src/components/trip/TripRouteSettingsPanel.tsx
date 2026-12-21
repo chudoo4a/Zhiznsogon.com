@@ -1,4 +1,4 @@
-import { Box, Typography } from "@mui/material";
+import { Box, Checkbox, FormControlLabel, Typography } from "@mui/material";
 
 type RoutePoint = { lat: number; lng: number };
 type TripLike = { route_format?: string | null } | null;
@@ -39,14 +39,11 @@ export function TripRouteSettingsPanel(props: {
             </Typography>
           )}
           {routePoints.length > 0 && !props.isDrawingRoute && (
-            <Box component="label" sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
-              <input
-                type="checkbox"
-                checked={showRoutePoints}
-                onChange={(e) => setShowRoutePoints(e.target.checked)}
-              />
-              <Typography component="span">Показывать точки маршрута (не чаще 1 на км, показано {downsampledRoutePoints.length})</Typography>
-            </Box>
+            <FormControlLabel
+              sx={{ mt: 0.5, ml: 0 }}
+              control={<Checkbox size="small" checked={showRoutePoints} onChange={(e) => setShowRoutePoints(e.target.checked)} />}
+              label={<Typography component="span">Показывать точки маршрута (не чаще 1 на км, показано {downsampledRoutePoints.length})</Typography>}
+            />
           )}
         </Box>
         {actionError && <Typography sx={{ color: "crimson" }}>{actionError}</Typography>}

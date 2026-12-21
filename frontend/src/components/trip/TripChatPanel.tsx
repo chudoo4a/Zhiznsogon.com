@@ -72,12 +72,12 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
         Чат поездки <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>
       </div>
       {error && <div style={{ color: "crimson", fontSize: 12, marginBottom: 4 }}>{error}</div>}
-      <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #b7d2e5", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
+      <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #9bbad1", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
         {messages.length === 0 ? (
           <div style={{ color: "#666" }}>Пока нет сообщений</div>
         ) : (
           messages.map((m) => (
-            <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: "1px solid #b7d2e5" }}>
+            <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: "1px solid #9bbad1" }}>
               <div style={{ fontWeight: 600, fontSize: 12, color: "#6a1b9a" }}>{m.author_name || "Пользователь"}</div>
               <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</div>
             </div>
@@ -85,7 +85,7 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
         )}
       </div>
       {canPost && showEmoji && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6, padding: 6, border: "1px solid #b7d2e5", borderRadius: 8, background: "#E5F0FA", maxHeight: 120, overflowY: "auto" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6, padding: 6, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", maxHeight: 120, overflowY: "auto" }}>
           {TRAVEL_EMOJIS.map((em) => (
             <button key={em} type="button" onClick={() => { setText((t) => t + em); setShowEmoji(false); }} style={{ fontSize: 18, border: "none", background: "transparent", cursor: "pointer", padding: 2 }}>{em}</button>
           ))}

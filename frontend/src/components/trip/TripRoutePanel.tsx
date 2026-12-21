@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { Checkbox } from "@mui/material";
 import { MapContainer } from "react-leaflet";
 import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
@@ -153,7 +154,7 @@ export function TripRoutePanel(p: Props) {
         <div style={{ marginTop: 8, padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA" }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <input type="checkbox" checked={p.useRoadRouting} onChange={(e) => p.setUseRoadRouting(e.target.checked)} />
+              <Checkbox size="small" checked={p.useRoadRouting} onChange={(e) => p.setUseRoadRouting(e.target.checked)} />
               Прокладывать по дорогам (OSRM, опционально)
             </label>
             {p.routingBusy && <span style={{ color: "#555" }}>Прокладываю маршрут по дорогам...</span>}
@@ -239,7 +240,7 @@ export function TripRoutePanel(p: Props) {
                         return (
                           <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "8px 10px", marginBottom: 6, border: "1px solid #9bbad1", borderRadius: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: bg || "#fff", borderLeft: `6px solid ${borderColor}`, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}>
                             <label style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 220px", cursor: "pointer" }}>
-                              <input type="checkbox" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
+                              <Checkbox size="small" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
                               <div>
                                 <div style={{ fontSize: 13 }}>
                                   <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(5)}, {item.pt.lng.toFixed(5)})</span>
