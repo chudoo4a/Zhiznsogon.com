@@ -102,12 +102,13 @@ def authenticate_user(*, db, login_name: str, password: str, remember_me: bool =
     return user, token
 
 
-def update_profile(*, db, user_id: str, display_name=..., home_lat=..., home_lng=...):
+def update_profile(*, db, user_id: str, display_name=..., home_lat=..., home_lng=..., location_hidden=...):
     updated = update_user_profile(
         user_id=user_id,
         display_name=display_name,
         home_lat=home_lat,
         home_lng=home_lng,
+        location_hidden=location_hidden,
         db=db,
     )
     if updated is None:

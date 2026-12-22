@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base(metadata=MetaData())
@@ -26,6 +26,7 @@ class UserModel(Base):
     avatar_path = Column(String, nullable=True)
     home_lat = Column(Float, nullable=True)
     home_lng = Column(Float, nullable=True)
+    location_hidden = Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 

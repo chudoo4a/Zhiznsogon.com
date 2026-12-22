@@ -4,10 +4,13 @@ from core.database import TripModel, UserModel, list_users_with_home_location
 
 
 def get_user_locations(current_user_id: str, db=None) -> list[dict]:
-    # Show all users with home location; avatar is always visible on map marker.
+    # Show users with home location to authorized users, unless user hid location.
+    # Avatar image access is handled by /auth/avatar (authorized users).
     users = list_users_with_home_location(db=db)
     items = []
     for u in users:
+        if getattr(u, "location_hidden", False) and u.id != current_user_id:
+            continue
         items.append({
             "id": u.id,
             "display_name": u.display_name,

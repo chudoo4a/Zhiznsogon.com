@@ -206,6 +206,7 @@ def _create_tables_raw(db_path: str) -> None:
             avatar_path VARCHAR,
             home_lat FLOAT,
             home_lng FLOAT,
+            location_hidden BOOLEAN NOT NULL DEFAULT 0,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL
         )
@@ -562,6 +563,7 @@ def update_user_profile(
     home_lat: object = ...,  # sentinel
     home_lng: object = ...,
     avatar_path: Optional[str] = None,
+    location_hidden: object = ...,
     db: Session | None = None,
 ) -> Optional[UserModel]:
     with _managed_session(db) as session:
@@ -577,6 +579,8 @@ def update_user_profile(
             user.home_lng = home_lng; changed = True
         if avatar_path is not None:
             user.avatar_path = avatar_path; changed = True
+        if location_hidden is not ...:
+            user.location_hidden = bool(location_hidden); changed = True
         if not changed:
             return user
         user.updated_at = _utcnow()

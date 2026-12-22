@@ -58,6 +58,7 @@ class UserPublic(BaseModel):
     avatar_url: Optional[str] = None
     home_lat: Optional[float] = None
     home_lng: Optional[float] = None
+    location_hidden: bool = False
 
 
 class AuthResponse(BaseModel):
@@ -71,6 +72,7 @@ class UserUpdateRequest(StrictModel):
     display_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     home_lat: Optional[float] = Field(default=None, ge=-90, le=90)
     home_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    location_hidden: Optional[bool] = None
 
 
 class UserResponse(BaseModel):

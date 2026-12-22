@@ -351,6 +351,7 @@ def _user_dict(user: UserModel) -> dict:
         "avatar_url": f"/auth/avatar?uid={user.id}" if has_avatar else None,
         "home_lat": getattr(user, "home_lat", None),
         "home_lng": getattr(user, "home_lng", None),
+        "location_hidden": bool(getattr(user, "location_hidden", False)),
     }
 
 
@@ -466,6 +467,7 @@ def update_me(
         display_name=payload.display_name if "display_name" in payload.model_fields_set else None,
         home_lat=payload.home_lat if "home_lat" in payload.model_fields_set else ...,
         home_lng=payload.home_lng if "home_lng" in payload.model_fields_set else ...,
+        location_hidden=payload.location_hidden if "location_hidden" in payload.model_fields_set else ...,
     )
     return {"success": True, "user": _user_dict(updated)}
 
@@ -504,10 +506,8 @@ def get_avatar_by_uid(
     uid: str = Query(...),
     db: Session = Depends(get_db),
 ):
-    """Return avatar by user id (requires auth; only own avatar allowed)."""
-    requester = resolve_user_from_request(request, db)
-    if requester.id != uid:
-        raise ForbiddenError("Нет доступа к этому аватару")
+    """Return avatar by user id (requires auth). Avatars are visible to authorized users."""
+    _requester = resolve_user_from_request(request, db)
     user = get_user_by_id(uid, db=db)
     if user is None:
         raise NotFoundError("Avatar", uid)

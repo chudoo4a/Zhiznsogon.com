@@ -7,6 +7,8 @@ import {
   Alert,
   Stack,
   Avatar,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 import { AppButton, AppCard } from "../components/ui";
 import { MapContainer, TileLayer, useMapEvents } from "react-leaflet";
@@ -39,6 +41,7 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [homeLat, setHomeLat] = useState<number | null>(null);
   const [homeLng, setHomeLng] = useState<number | null>(null);
+  const [locationHidden, setLocationHidden] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -50,6 +53,7 @@ export default function ProfilePage() {
       setDisplayName(user.display_name || "");
       setHomeLat(typeof user.home_lat === "number" ? user.home_lat : null);
       setHomeLng(typeof user.home_lng === "number" ? user.home_lng : null);
+      setLocationHidden(Boolean((user as any).location_hidden));
     }
   }, [user]);
 
@@ -68,6 +72,7 @@ export default function ProfilePage() {
       const body: Record<string, unknown> = { display_name: displayName.trim() };
       body.home_lat = homeLat;
       body.home_lng = homeLng;
+      body.location_hidden = locationHidden;
       await apiFetch("/auth/me", {
         method: "PATCH",
         body: JSON.stringify(body),
@@ -151,6 +156,10 @@ export default function ProfilePage() {
                   {showMap ? "Закрыть карту" : "Указать на карте"}
                 </AppButton>
               </Box>
+              <FormControlLabel
+                control={<Checkbox checked={locationHidden} onChange={(e) => setLocationHidden(e.target.checked)} />}
+                label="Скрывать моё местоположение на карте от других пользователей"
+              />
               {showMap && (
                 <Box sx={{ height: 300, width: "100%", border: "1px solid #9bbad1", borderRadius: 1, overflow: "hidden" }}>
                   <MapContainer center={mapCenter} zoom={12} style={{ height: "100%", width: "100%" }}>

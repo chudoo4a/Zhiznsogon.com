@@ -18,6 +18,7 @@ export type User = {
   home_lat?: number | null;
   home_lng?: number | null;
   avatar_url?: string | null;
+  location_hidden?: boolean;
 };
 
 type AuthState = {
