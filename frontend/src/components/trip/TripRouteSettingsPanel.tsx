@@ -24,9 +24,9 @@ export function TripRouteSettingsPanel(props: {
   return (
     <Box component="details" sx={{ mb: 2 }}>
       <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600, listStylePosition: "inside" }}>
-        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 2, flexWrap: "wrap", verticalAlign: "middle", width: "calc(100% - 24px)" }}>
+        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", verticalAlign: "middle", width: "calc(100% - 24px)" }}>
           <span>Настройки маршрута</span>
-          {props.visibilityControl ? <Box component="span" sx={{ fontWeight: 400 }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>{props.visibilityControl}</Box> : null}
+          {props.visibilityControl ? <Box component="span" sx={{ fontWeight: 400, ml: "auto" }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>{props.visibilityControl}</Box> : null}
         </Box>
       </Box>
       <Box sx={{ mt: 1 }}>
