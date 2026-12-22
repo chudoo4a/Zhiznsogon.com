@@ -6,7 +6,7 @@ import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
-import { snapToRoute } from "../utils/geo";
+import { snapToRoute, haversineKm } from "../utils/geo";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
@@ -54,18 +54,6 @@ type MediaItem = {
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 
 
-
-function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const R = 6371;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const lat1 = (a.lat * Math.PI) / 180;
-  const lat2 = (b.lat * Math.PI) / 180;
-  const sinDLat = Math.sin(dLat / 2);
-  const sinDLng = Math.sin(dLng / 2);
-  const h = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLng * sinDLng;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();

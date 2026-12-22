@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { apiFetch, getApiBase, getAuthToken } from "../../api/client";
 
-type Trip = { id: string; name: string; description?: string | null; cover_media_id?: string | null; wall_opacity?: number | null; wall_bg?: string | null; wall_order?: number | null };
+type Trip = { id: string; name: string; description?: string | null; cover_media_id?: string | null; wall_opacity?: number | null; wall_bg?: string | null; wall_order?: number | null; updated_at?: string | null };
 type MediaItem = { id: string; thumb_url?: string | null; file_url?: string | null; media_type: string; file_name: string };
 type Rect = { x: number; y: number; w: number; h: number };
 

@@ -1,6 +1,7 @@
 import type { ChangeEvent } from "react";
 import { Box, Typography } from "@mui/material";
 import { AppButton } from "../ui";
+import { safeMediaUrl } from "../../utils/mediaUrl";
 
 type MediaItem = {
   id: string;
@@ -12,12 +13,6 @@ type MediaItem = {
   thumb_url?: string | null;
 };
 
-function safeMediaUrl(base: string, p?: string | null, token?: string | null): string | null {
-  if (!p || typeof p !== "string") return null;
-  if (!p.startsWith("/") || p.startsWith("//")) return null;
-  const sep = p.includes("?") ? "&" : "?";
-  return base + p + (token ? `${sep}token=${encodeURIComponent(token)}` : "");
-}
 
 export function TripMediaSection(props: {
   media: MediaItem[];
@@ -57,8 +52,8 @@ export function TripMediaSection(props: {
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 1.5 }}>
           {media.map((m) => {
             const isSelected = selectedMediaId === m.id;
-            const thumb = safeMediaUrl(base, m.thumb_url, token);
-            const fileUrl = safeMediaUrl(base, m.file_url, token);
+            const thumb = safeMediaUrl(base, m.thumb_url, { token });
+            const fileUrl = safeMediaUrl(base, m.file_url, { token });
             return (
               <Box key={m.id} sx={{ display: "flex", flexDirection: "column" }}>
                 <Box

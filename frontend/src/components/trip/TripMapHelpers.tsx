@@ -45,8 +45,4 @@ export function InvalidateSizeOnChange({ w, h }: { w: number; h: number }) {
   return null;
 }
 
-export function safeMediaUrl(base: string, p?: string | null): string | null {
-  if (!p || typeof p !== "string") return null;
-  if (!p.startsWith("/") || p.startsWith("//")) return null;
-  return base + p;
-}
+export { safeMediaUrl } from "../../utils/mediaUrl";

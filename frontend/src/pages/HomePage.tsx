@@ -21,6 +21,7 @@ import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/ro
 import { useAuth } from "../contexts/AuthContext";
 import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
+import { safeMediaUrl } from "../utils/mediaUrl";
 import type { CSSProperties } from "react";
 
 const WALL_BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
@@ -74,11 +75,6 @@ type MapTrip = {
   route_points: Array<{lat:number; lng:number}>;
 };
 
-function safeMediaUrl(base: string, url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (url.startsWith("http")) return url;
-  return base + url;
-}
 
 
 function FitBounds({ points, fitKey }: { points: Array<[number, number]>; fitKey: string }) {
@@ -112,6 +108,7 @@ export default function HomePage() {
   const [newCover, setNewCover] = useState<string | null>(null);
   const [newRoutePoints, setNewRoutePoints] = useState<any[] | null>(null);
   const [newRouteName, setNewRouteName] = useState("");
+  const [newRouteFormat, setNewRouteFormat] = useState("gpx");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionTripId, setActionTripId] = useState<string | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -158,7 +155,7 @@ export default function HomePage() {
     try {
       const created = await apiFetch<{ trip: TripSummary & { id: string } }>("/trips", {
         method: "POST",
-        body: JSON.stringify({ name: newName.trim(), description: newDesc, route_points: newRoutePoints || [], route_format: "gpx" }),
+        body: JSON.stringify({ name: newName.trim(), description: newDesc, route_points: newRoutePoints || [], route_format: newRouteFormat || "gpx" }),
       });
       const tripId = (created as any)?.trip?.id;
       if (tripId) {
@@ -167,7 +164,7 @@ export default function HomePage() {
         try { await apiFetch(`/wall/items/${tripId}`, { method: "PUT", body: JSON.stringify(patch) }); } catch { /* non-blocking */ }
       }
       setCreateOpen(false);
-      setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName("");
+      setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); setNewRouteFormat("gpx");
       await loadTrips();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка создания поездки");
@@ -195,7 +192,7 @@ export default function HomePage() {
       const res = await fetch(`${base}/routes/parse`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
       const data = await res.json();
       if (!res.ok || !Array.isArray(data?.points)) throw new Error(data?.error?.message || "Не удалось разобрать маршрут");
-      setNewRoutePoints(data.points); setNewRouteName(file.name);
+      setNewRoutePoints(data.points); setNewRouteName(file.name); setNewRouteFormat((data?.format as string) || "gpx");
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка чтения маршрута"); }
   }
 
@@ -294,7 +291,7 @@ export default function HomePage() {
     <Box>
       <Box sx={{ mb: 1, display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
         <AppButton component={RouterLink} to="/" variant="contained" size="small">← На стартовую</AppButton>
-        <AppButton variant="contained" size="small" startIcon={<AddIcon />} onClick={() => { setError(null); setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); setCreateOpen(true); }}>
+        <AppButton variant="contained" size="small" startIcon={<AddIcon />} onClick={() => { setError(null); setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); setNewRouteFormat("gpx"); setCreateOpen(true); }}>
           Добавить
         </AppButton>
       </Box>
@@ -390,7 +387,7 @@ export default function HomePage() {
           )}
           {selectedTripMedia.map((m) => {
             const base = getApiBase();
-            const thumbSrc = safeMediaUrl(base, m.thumb_url || m.file_url);
+            const thumbSrc = safeMediaUrl(base, m.thumb_url || m.file_url, { allowAbsoluteHttp: true });
             const icon =
               thumbSrc && m.media_type === "photo"
                 ? L.divIcon({
@@ -448,7 +445,7 @@ export default function HomePage() {
         onCreate={() => { void createTrip(); }}
         onUploadCover={(file) => { void uploadCoverForNew(file); }}
         onParseRouteFile={(file) => { void parseRouteFile(file); }}
-        onClearRoute={() => { setNewRoutePoints(null); setNewRouteName(""); }}
+        onClearRoute={() => { setNewRoutePoints(null); setNewRouteName(""); setNewRouteFormat("gpx"); }}
         onInsertEmoji={(token) => insertEmojiNew(token)}
         newDescInputRef={newDescInputRef}
       />
