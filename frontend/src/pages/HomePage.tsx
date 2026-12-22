@@ -269,12 +269,14 @@ export default function HomePage() {
   const mapZoom = hasUserPos ? 10 : 4;
 
 
-  const fitPoints: Array<[number, number]> = [
-    ...selectedRoutePoints.map((p) => [p.lat, p.lng] as [number, number]),
-    ...selectedTripMedia
-      .map((m) => [Number(m.coordinate_lat), Number(m.coordinate_lng)] as [number, number])
-      .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])),
-  ];
+  const fitPoints: Array<[number, number]> = selectedTripId
+    ? [
+        ...selectedRoutePoints.map((p) => [p.lat, p.lng] as [number, number]),
+        ...selectedTripMedia
+          .map((m) => [Number(m.coordinate_lat), Number(m.coordinate_lng)] as [number, number])
+          .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])),
+      ]
+    : (hasUserPos ? [[userLat!, userLng!] as [number, number]] : []);
 
   let userIcon: L.DivIcon | undefined;
   if (hasUserPos) {
