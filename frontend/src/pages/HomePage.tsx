@@ -335,7 +335,7 @@ export default function HomePage() {
                   onClick={() => void onSelectTrip(t)}
                   divider={actionTripId !== t.id}
                 >
-                  <ListItemText primary={t.name} secondary={t.description || undefined} />
+                  <ListItemText primary={t.name} secondary={t.description ? (t.description.length > 220 ? t.description.slice(0, 220) + "..." : t.description) : undefined} />
                 </ListItemButton>
                 {actionTripId === t.id && (
                   <Box sx={{ display: "flex", gap: 1, px: 2, py: 1, borderBottom: "1px solid", borderColor: "divider", bgcolor: "rgba(229,240,250,0.6)" }}>
