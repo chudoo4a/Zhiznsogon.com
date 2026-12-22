@@ -377,7 +377,7 @@ export default function HomePage() {
         </Box>
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
-          <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} defaultCenter={mapCenter} defaultZoom={mapZoom} />
+          <FitBounds points={fitPoints} fitKey={selectedTripId ? `${selectedTripId}:${fitPoints.length}:${selectedRoutePoints.length}` : "none"} defaultCenter={mapCenter} defaultZoom={mapZoom} />
           {(showTripsLayer || !!selectedTripId) && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
             const basePts = t.route_points.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }));
