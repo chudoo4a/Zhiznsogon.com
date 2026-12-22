@@ -43,20 +43,20 @@ function segmentsIntersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) {
 function routesIntersectOrClose(ptsA: Pt[], ptsB: Pt[]) {
   if (ptsA.length === 0 || ptsB.length === 0) return false;
   const ba = bbox(ptsA), bb = bbox(ptsB);
-  if (!boxesClose(ba, bb, 0.15)) return false;
+  if (!boxesClose(ba, bb, 0.45)) return false;
   // sample points for cheap proximity check
-  const stepA = Math.max(1, Math.floor(ptsA.length / 30));
-  const stepB = Math.max(1, Math.floor(ptsB.length / 30));
+  const stepA = Math.max(1, Math.floor(ptsA.length / 40));
+  const stepB = Math.max(1, Math.floor(ptsB.length / 40));
   for (let i = 0; i < ptsA.length; i += stepA) {
     for (let j = 0; j < ptsB.length; j += stepB) {
       const dlat = ptsA[i].lat - ptsB[j].lat;
       const dlng = ptsA[i].lng - ptsB[j].lng;
-      if (dlat * dlat + dlng * dlng < 0.01 * 0.01) return true; // ~1km
+      if (dlat * dlat + dlng * dlng < 0.03 * 0.03) return true; // ~3km proximity
     }
   }
   // sparse segment intersection check
-  const sa = Math.max(1, Math.floor(ptsA.length / 20));
-  const sb = Math.max(1, Math.floor(ptsB.length / 20));
+  const sa = Math.max(1, Math.floor(ptsA.length / 25));
+  const sb = Math.max(1, Math.floor(ptsB.length / 25));
   for (let i = 0; i < ptsA.length - 1; i += sa) {
     for (let j = 0; j < ptsB.length - 1; j += sb) {
       if (segmentsIntersect(ptsA[i], ptsA[Math.min(i + sa, ptsA.length - 1)], ptsB[j], ptsB[Math.min(j + sb, ptsB.length - 1)])) return true;
@@ -101,4 +101,16 @@ export function assignRouteColors<T extends { id: string; route_points?: Pt[] | 
 
 export function getRouteColor(colorById: Record<string, string>, id: string): string {
   return colorById[id] || "#1e88e5";
+}
+
+// Small deterministic offset so routes sharing the same road remain both visible.
+export function offsetRoutePoints<T extends Pt>(pts: T[], routeId: string): T[] {
+  if (pts.length === 0) return pts;
+  let h = 0;
+  for (let i = 0; i < routeId.length; i++) h = (h * 31 + routeId.charCodeAt(i)) | 0;
+  const bucket = ((h % 7) + 7) % 7; // 0..6
+  const step = 0.00012; // ~13m
+  const d = (bucket - 3) * step;
+  if (d === 0) return pts;
+  return pts.map((p) => ({ ...p, lat: p.lat + d, lng: p.lng + d * 0.6 }));
 }

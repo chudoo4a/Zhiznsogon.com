@@ -17,7 +17,7 @@ import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
-import { assignRouteColors, getRouteColor } from "../utils/routeColors";
+import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/routeColors";
 import { useAuth } from "../contexts/AuthContext";
 import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
@@ -361,14 +361,16 @@ export default function HomePage() {
           <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
           {showTripsLayer && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
-            const pts = t.route_points.map((p) => [p.lat, p.lng] as [number, number]);
+            const basePts = t.route_points.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }));
+            const drawBase = selectedTripId ? basePts : offsetRoutePoints(basePts, t.id);
+            const pts = drawBase.map((p) => [p.lat, p.lng] as [number, number]);
             const color = getRouteColor(routeColors, t.id);
             return (
               <Fragment key={`all-${t.id}`}>
                 {pts.length > 1 && (
                   <Polyline
                     positions={pts}
-                    pathOptions={{ color, weight: 5, opacity: 0.95 }}
+                    pathOptions={{ color, weight: 5, opacity: 0.9 }}
                     eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
                   />
                 )}
