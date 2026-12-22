@@ -77,7 +77,6 @@ def get_trip(
 ) -> dict:
     """Get a specific trip (owner or public; anonymous only when public-read flag enabled)."""
     if current_user is None and not public_read_enabled():
-        from core.error_handling import UnauthorizedError
         raise UnauthorizedError("Требуется авторизация")
     trip = get_trip_by_id(trip_id=trip_id, db=db)
     require_trip_view(getattr(current_user, "id", None), trip, trip_id)

@@ -7,32 +7,39 @@ from datetime import datetime, timezone
 
 from core.database import create_trip as db_create_trip, create_trip_event, get_trip_wall_item
 from core.db.models import TripRouteVersionModel
+from core.error_handling import NotFoundError, ValidationError
 from core.observability import log_event
 
 logger = logging.getLogger("travel_website.api")
 
+def _utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def record_route_version(*, db, trip_id: str, user_id: str, source: str, route_format: str | None, route_points: list, distance_km: float | None = None) -> None:
     """Store lightweight route snapshot for audit/debug (no secrets, no PII beyond ids)."""
+    points = route_points or []
+    manual_count = sum(1 for p in points if isinstance(p, dict) and p.get("manual"))
+    labeled_count = sum(1 for p in points if isinstance(p, dict) and p.get("label"))
+    v = TripRouteVersionModel(
+        id=str(uuid.uuid4()),
+        trip_id=trip_id,
+        user_id=user_id,
+        source=source,
+        route_format=route_format,
+        points_count=len(points),
+        manual_count=manual_count,
+        labeled_count=labeled_count,
+        distance_km=distance_km,
+        route_json=json.dumps(points, ensure_ascii=False),
+        created_at=_utcnow_naive(),
+    )
     try:
-        points = route_points or []
-        manual_count = sum(1 for p in points if isinstance(p, dict) and p.get("manual"))
-        labeled_count = sum(1 for p in points if isinstance(p, dict) and p.get("label"))
-        v = TripRouteVersionModel(
-            id=str(uuid.uuid4()),
-            trip_id=trip_id,
-            user_id=user_id,
-            source=source,
-            route_format=route_format,
-            points_count=len(points),
-            manual_count=manual_count,
-            labeled_count=labeled_count,
-            distance_km=distance_km,
-            route_json=json.dumps(points, ensure_ascii=False),
-            created_at=datetime.now(timezone.utc),
-        )
-        db.add(v)
-        db.flush()
+        with db.begin_nested():
+            db.add(v)
+            db.flush()
     except Exception:
+        # Audit trail must never break primary flow.
         logger.warning("Failed to record route version trip_id=%s", trip_id, exc_info=True)
 
 
@@ -72,21 +79,22 @@ def create_trip_with_event(*, db, current_user_id: str, name: str, description: 
         db=db,
     )
     try:
-        create_trip_event(
-            trip_id=trip.id,
-            user_id=current_user_id,
-            event_type="created",
-            trip_name=trip.name,
-            message=f"добавил(а) новую поездку «{trip.name}»! Кто с нами? 🚀",
-            db=db,
-        )
+        with db.begin_nested():
+            create_trip_event(
+                trip_id=trip.id,
+                user_id=current_user_id,
+                event_type="created",
+                trip_name=trip.name,
+                message=f"добавил(а) новую поездку «{trip.name}»! Кто с нами? 🚀",
+                db=db,
+            )
     except Exception:
         logger.warning("Failed to create trip event for trip_id=%s", trip.id, exc_info=True)
     wall = get_trip_wall_item(trip.id, db=db)
     return trip, wall
 
 from core.database import get_trip_by_id, get_user_by_id, update_trip as db_update_trip
-from core.error_handling import ErrorCodes, NotFoundError, TravelError
+from core.error_handling import ErrorCodes, TravelError
 from core.policy import require_trip_edit
 
 
@@ -172,14 +180,15 @@ def update_trip_with_event(*, db, current_user, trip_id: str, payload) -> tuple[
                 msg = f"переименовал(а) поездку в «{updated.name}». Звучит бодро! ✨"
             else:
                 msg = f"подкрутил(а) детали поездки «{updated.name}». Загляните! 👀"
-            create_trip_event(
-                trip_id=updated.id,
-                user_id=current_user.id,
-                event_type="updated",
-                trip_name=updated.name,
-                message=msg,
-                db=db,
-            )
+            with db.begin_nested():
+                create_trip_event(
+                    trip_id=updated.id,
+                    user_id=current_user.id,
+                    event_type="updated",
+                    trip_name=updated.name,
+                    message=msg,
+                    db=db,
+                )
     except Exception:
         logger.warning("Failed to create trip_updated event for trip %s", trip_id, exc_info=True)
     wall = get_trip_wall_item(trip_id, db=db)

@@ -691,6 +691,8 @@ def upsert_trip_wall_items_batch(items: list[dict[str, Any]], db: Session | None
     """Upsert multiple wall items atomically (single commit)."""
     with _managed_session(db) as session:
         result: list[TripWallItemModel] = []
+        if not items:
+            return result
         try:
             trip_ids = [str(item["trip_id"]) for item in items if item.get("trip_id")]
             existing_rows = (
@@ -699,7 +701,10 @@ def upsert_trip_wall_items_batch(items: list[dict[str, Any]], db: Session | None
             )
             existing_by_trip = {r.trip_id: r for r in existing_rows}
             for item in items:
-                trip_id = str(item["trip_id"])
+                raw_trip_id = item.get("trip_id")
+                if not raw_trip_id:
+                    continue
+                trip_id = str(raw_trip_id)
                 fields = {k: v for k, v in item.items() if k != "trip_id"}
                 wall_item = existing_by_trip.get(trip_id)
                 if wall_item is None:
@@ -719,6 +724,7 @@ def upsert_trip_wall_items_batch(items: list[dict[str, Any]], db: Session | None
         except Exception:
             if db is None:
                 session.rollback()
+            # Borrowed session owner (get_db_tx) handles rollback.
             raise
 
 def update_trip(
