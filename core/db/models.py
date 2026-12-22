@@ -203,6 +203,31 @@ class TripExpenseShareModel(Base):
     share_amount = Column(Float, nullable=False)
 
 
+class TripMapMarkerModel(Base):
+    """Map marker/note/photo/album entity attached to a trip."""
+    __tablename__ = "trip_map_markers"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    type = Column(String, nullable=False)  # note|photo|album
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    text = Column(Text, nullable=True)
+    sort_order = Column(Float, nullable=False, default=0.0, server_default="0")
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class TripMapMarkerMediaModel(Base):
+    """Photo attached to a map marker (album/photo marker)."""
+    __tablename__ = "trip_map_marker_media"
+    id = Column(String, primary_key=True)
+    marker_id = Column(String, ForeignKey("trip_map_markers.id", ondelete="CASCADE"), nullable=False, index=True)
+    media_id = Column(String, ForeignKey("media.id", ondelete="CASCADE"), nullable=False, index=True)
+    sort_order = Column(Float, nullable=False, default=0.0, server_default="0")
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
 # Create indexes after model definitions
 Index("ix_users_email", UserModel.email, unique=True)
 Index("ix_users_username", UserModel.username, unique=True)
@@ -218,3 +243,9 @@ Index("ix_trip_expense_participants_trip_id", TripExpenseParticipantModel.trip_i
 Index("ix_trip_expenses_trip_id", TripExpenseModel.trip_id)
 Index("ix_trip_expense_shares_expense_id", TripExpenseShareModel.expense_id)
 Index("ix_trip_expense_shares_participant_id", TripExpenseShareModel.participant_id)
+Index("ix_trip_map_markers_trip_id", TripMapMarkerModel.trip_id)
+Index("ix_trip_map_markers_trip_type", TripMapMarkerModel.trip_id, TripMapMarkerModel.type)
+Index("ix_trip_map_markers_trip_order", TripMapMarkerModel.trip_id, TripMapMarkerModel.sort_order)
+Index("ix_trip_map_marker_media_marker_id", TripMapMarkerMediaModel.marker_id)
+Index("ix_trip_map_marker_media_media_id", TripMapMarkerMediaModel.media_id, unique=True)
+Index("ix_trip_map_marker_media_marker_media", TripMapMarkerMediaModel.marker_id, TripMapMarkerMediaModel.media_id, unique=True)

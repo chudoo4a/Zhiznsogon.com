@@ -1,0 +1,173 @@
+import io
+
+import pytest
+from PIL import ExifTags, Image
+
+from core.database import get_media_by_id
+
+
+def _jpeg_with_exif():
+    image = Image.new("RGB", (16, 16), (120, 130, 140))
+    exif = Image.Exif()
+    exif[ExifTags.IFD.GPSInfo] = {1: "N", 2: (55.0, 45.0, 30.0), 3: "E", 4: (37.0, 37.0, 0.0), 5: 0, 6: 10.0}
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", exif=exif)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def upload_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("TRAVEL_UPLOAD_DIR", str(tmp_path))
+    return tmp_path
+
+
+def _create_trip(client, headers, name="Marker Trip"):
+    resp = client.post("/trips", headers=headers, json={"name": name, "route_points": []})
+    assert resp.status_code == 200, resp.text
+    return resp.json()["trip"]["id"]
+
+
+def _upload_media(client, headers, trip_id, name="photo.jpg"):
+    resp = client.post(
+        "/media/upload",
+        headers=headers,
+        files={"file": (name, _jpeg_with_exif(), "image/jpeg")},
+        data={"trip_id": trip_id},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()["media"]["id"]
+
+
+def test_map_markers_crud_and_reorder(client, register_user, upload_dir):
+    user, headers = register_user()
+
+    trip_id = _create_trip(client, headers)
+
+    # create note
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "note", "lat": 10.0, "lng": 20.0, "text": "hello"})
+    assert r.status_code == 200, r.text
+    note = r.json()["marker"]
+    assert note["type"] == "note"
+    assert note["text"] == "hello"
+    assert note["lat"] == 10.0
+
+    # update note
+    r = client.patch(f"/trips/{trip_id}/map-markers/{note['id']}", headers=headers, json={"text": "updated", "lat": 11.0})
+    assert r.status_code == 200, r.text
+    assert r.json()["marker"]["text"] == "updated"
+    assert r.json()["marker"]["lat"] == 11.0
+
+    # create photo marker and album marker
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "photo", "lat": 1.0, "lng": 2.0})
+    assert r.status_code == 200, r.text
+    photo_marker = r.json()["marker"]
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "album", "lat": 3.0, "lng": 4.0})
+    assert r.status_code == 200, r.text
+    album_marker = r.json()["marker"]
+
+    # reorder
+    r = client.post(f"/trips/{trip_id}/map-markers/reorder", headers=headers, json={"ordered_ids": [album_marker["id"], note["id"], photo_marker["id"]]})
+    assert r.status_code == 200, r.text
+    ids = [m["id"] for m in r.json()["markers"]]
+    assert ids[:3] == [album_marker["id"], note["id"], photo_marker["id"]]
+
+    # list
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    assert r.status_code == 200, r.text
+    markers = r.json()["markers"]
+    assert len(markers) == 3
+
+    # delete note
+    r = client.delete(f"/trips/{trip_id}/map-markers/{note['id']}", headers=headers)
+    assert r.status_code == 200, r.text
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    assert len(r.json()["markers"]) == 2
+
+
+def test_map_marker_media_attach_uniqueness_and_coords(client, register_user, upload_dir):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+
+    m1 = _upload_media(client, headers, trip_id, "a.jpg")
+    m2 = _upload_media(client, headers, trip_id, "b.jpg")
+    m3 = _upload_media(client, headers, trip_id, "c.jpg")
+
+    # photo marker
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "photo", "lat": 50.0, "lng": 60.0})
+    assert r.status_code == 200, r.text
+    photo_marker = r.json()["marker"]
+
+    # attach one photo
+    r = client.post(f"/trips/{trip_id}/map-markers/{photo_marker['id']}/media", headers=headers, json={"media_ids": [m1]})
+    assert r.status_code == 200, r.text
+    marker = r.json()["marker"]
+    assert [x["id"] for x in marker["media_items"]] == [m1]
+
+    # media coords updated
+    dbm = get_media_by_id(m1)
+    assert dbm is not None
+    assert dbm.coordinate_lat == pytest.approx(50.0)
+    assert dbm.coordinate_lng == pytest.approx(60.0)
+
+    # photo marker cannot take 2 photos
+    r = client.post(f"/trips/{trip_id}/map-markers/{photo_marker['id']}/media", headers=headers, json={"media_ids": [m1, m2]})
+    assert r.status_code == 400
+
+    # album marker
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "album", "lat": 70.0, "lng": 80.0})
+    assert r.status_code == 200, r.text
+    album_marker = r.json()["marker"]
+
+    # attach m1+m2 to album => m1 must move from photo marker (uniqueness)
+    r = client.post(f"/trips/{trip_id}/map-markers/{album_marker['id']}/media", headers=headers, json={"media_ids": [m1, m2]})
+    assert r.status_code == 200, r.text
+    album = r.json()["marker"]
+    assert sorted([x["id"] for x in album["media_items"]]) == sorted([m1, m2])
+
+    # photo marker now has no media
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    markers = {m["id"]: m for m in r.json()["markers"]}
+    assert markers[photo_marker["id"]]["media_items"] == []
+    assert sorted([x["id"] for x in markers[album_marker["id"]]["media_items"]]) == sorted([m1, m2])
+
+    # m1 coords updated to album marker coords
+    dbm1 = get_media_by_id(m1)
+    assert dbm1.coordinate_lat == pytest.approx(70.0)
+    assert dbm1.coordinate_lng == pytest.approx(80.0)
+
+    # moving marker updates attached media coords
+    r = client.patch(f"/trips/{trip_id}/map-markers/{album_marker['id']}", headers=headers, json={"lat": 71.0, "lng": 81.0})
+    assert r.status_code == 200, r.text
+    dbm2 = get_media_by_id(m2)
+    assert dbm2.coordinate_lat == pytest.approx(71.0)
+    assert dbm2.coordinate_lng == pytest.approx(81.0)
+
+    # detach one media
+    r = client.delete(f"/trips/{trip_id}/map-markers/{album_marker['id']}/media/{m2}", headers=headers)
+    assert r.status_code == 200, r.text
+    assert [x["id"] for x in r.json()["marker"]["media_items"]] == [m1]
+
+
+def test_map_markers_permissions(client, register_user, upload_dir):
+    _, h1 = register_user()
+    _, h2 = register_user()
+    trip_id = _create_trip(client, h1, name="Private")
+
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=h1, json={"type": "note", "lat": 1, "lng": 2, "text": "x"})
+    assert r.status_code == 200
+    marker_id = r.json()["marker"]["id"]
+
+    # other user cannot read private
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=h2)
+    assert r.status_code == 403
+    # cannot mutate
+    r = client.patch(f"/trips/{trip_id}/map-markers/{marker_id}", headers=h2, json={"text": "hack"})
+    assert r.status_code == 403
+    r = client.delete(f"/trips/{trip_id}/map-markers/{marker_id}", headers=h2)
+    assert r.status_code == 403
+
+    # public readable
+    r = client.put(f"/trips/{trip_id}", headers=h1, json={"visibility": "public"})
+    assert r.status_code == 200
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=h2)
+    assert r.status_code == 200

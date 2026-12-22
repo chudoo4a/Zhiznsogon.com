@@ -62,6 +62,8 @@ from core.db.models import (  # noqa: E402
     TripExpenseParticipantModel,
     TripExpenseModel,
     TripExpenseShareModel,
+    TripMapMarkerModel,
+    TripMapMarkerMediaModel,
 )
 
 # === Engine & Session Management ===
@@ -449,6 +451,39 @@ def _create_tables_raw(db_path: str) -> None:
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_shares_expense_id ON trip_expense_shares (expense_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_shares_participant_id ON trip_expense_shares (participant_id)")
+
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_map_markers ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "type VARCHAR NOT NULL, "
+        "lat FLOAT NOT NULL, "
+        "lng FLOAT NOT NULL, "
+        "text TEXT, "
+        "sort_order FLOAT NOT NULL DEFAULT 0, "
+        "created_by VARCHAR, "
+        "created_at DATETIME NOT NULL, "
+        "updated_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_id ON trip_map_markers (trip_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_type ON trip_map_markers (trip_id, type)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_order ON trip_map_markers (trip_id, sort_order)")
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_map_marker_media ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "marker_id VARCHAR NOT NULL, "
+        "media_id VARCHAR NOT NULL, "
+        "sort_order FLOAT NOT NULL DEFAULT 0, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (marker_id) REFERENCES trip_map_markers(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (media_id) REFERENCES media(id) ON DELETE CASCADE, "
+        "UNIQUE(media_id), "
+        "UNIQUE(marker_id, media_id))"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_marker_media_marker_id ON trip_map_marker_media (marker_id)")
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_trip_map_marker_media_media_id ON trip_map_marker_media (media_id)")
 
     conn.commit()
     conn.close()
@@ -918,5 +953,16 @@ from core.repos.expenses import (  # noqa: E402
     create_trip_expense,
     update_trip_expense,
     delete_trip_expense,
+)
+
+# === Trip map markers (notes/photo/album markers) ===
+from core.repos.map_markers import (  # noqa: E402
+    list_trip_map_markers,
+    create_trip_map_marker,
+    update_trip_map_marker,
+    delete_trip_map_marker,
+    attach_media_to_marker,
+    detach_media_from_marker,
+    reorder_trip_map_markers,
 )
 

@@ -166,6 +166,7 @@ from api.routers.map import router as map_router
 from api.routers.media import router as media_router
 from api.routers.trips import router as trips_router
 from api.routers.expenses import router as expenses_router
+from api.routers.map_markers import router as map_markers_router
 app.include_router(ratings_router)
 app.include_router(chat_router)
 app.include_router(events_router)
@@ -174,6 +175,7 @@ app.include_router(map_router)
 app.include_router(trips_router)
 app.include_router(media_router)
 app.include_router(expenses_router)
+app.include_router(map_markers_router)
 
 
 # CORS for Vite dev server (and optional prod origins via env)
