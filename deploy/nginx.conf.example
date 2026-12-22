@@ -36,6 +36,7 @@ server {
     location /wall/ { proxy_pass http://127.0.0.1:8000/wall/; }
     location /map/ { proxy_pass http://127.0.0.1:8000/map/; }
     location /api/ { proxy_pass http://127.0.0.1:8000/api/; }
+    location /client-logs { proxy_pass http://127.0.0.1:8000/client-logs; }
 
     # Optional: rate limit for auth/upload (configure limit_req_zone in http{})
     # limit_req zone=authburst burst=10 nodelay;
