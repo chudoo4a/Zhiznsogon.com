@@ -55,19 +55,34 @@ def _parse_iso_dt(value: str | None):
 
 def batch_update_layout(*, user_id: str, items: list[dict[str, Any]], expected_updated_at: str | None = None, db=None):
     # Validate all first (no writes before validation passes)
-    prepared: list[dict[str, Any]] = []
+    # Keep last occurrence for same trip.
+    deduped: list[dict[str, Any]] = []
     seen: set[str] = set()
-    affected: list[tuple[object, str | None]] = []
     for item in items:
         trip_id = str(item.get("trip_id") or "")
         if not trip_id:
             raise ValidationError("trip_id обязателен", field="trip_id")
         if trip_id in seen:
-            # keep last occurrence for same trip
-            prepared = [p for p in prepared if p["trip_id"] != trip_id]
-            affected = [(t, ts) for (t, ts) in affected if getattr(t, "id", None) != trip_id]
+            deduped = [p for p in deduped if str(p.get("trip_id") or "") != trip_id]
         seen.add(trip_id)
-        trip = _ensure_owned_trip(trip_id, user_id, db=db)
+        deduped.append(item)
+
+    trip_ids = [str(item.get("trip_id") or "") for item in deduped]
+    trips_by_id: dict[str, Any] = {}
+    if trip_ids:
+        if db is not None:
+            from core.db.models import TripModel
+            rows = db.query(TripModel).filter(TripModel.id.in_(trip_ids)).all()
+            trips_by_id = {t.id: t for t in rows}
+        else:
+            for tid in trip_ids:
+                trips_by_id[tid] = get_trip_by_id(tid)
+
+    prepared: list[dict[str, Any]] = []
+    affected: list[tuple[object, str | None]] = []
+    for item in deduped:
+        trip_id = str(item.get("trip_id") or "")
+        trip = require_trip_edit(user_id, trips_by_id.get(trip_id), trip_id)
         affected.append((trip, item.get("expected_updated_at") or expected_updated_at))
         fields: dict[str, Any] = {"trip_id": trip_id}
         for key in ("wall_x", "wall_y", "wall_w", "wall_h", "wall_order"):
