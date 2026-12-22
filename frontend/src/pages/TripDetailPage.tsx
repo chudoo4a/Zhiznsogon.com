@@ -13,7 +13,7 @@ import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
-import { TripExpensesModal } from "../components/trip/TripExpensesModal";
+import { TripExpensesSection } from "../components/trip/TripExpensesSection";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 import { useTripDetailData } from "../components/trip/useTripDetailData";
 import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
@@ -77,10 +77,9 @@ export default function TripDetailPage() {
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
-  const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers">("album");
-  const [expensesOpen, setExpensesOpen] = useState(false);
+  const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers" | "notes" | "calculator">("album");
 
-  function openInfoTab(tab: "description" | "album" | "stickers") {
+  function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
     setInfoTab(tab);
     requestAnimationFrame(() => {
       document.getElementById("trip-info-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -539,7 +538,7 @@ export default function TripDetailPage() {
         onFocusSegment={setFocusedSegmentId}
         routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
         segmentInfos={segmentInfos}
-        onOpenExpenses={() => setExpensesOpen(true)}
+        onOpenExpenses={() => openInfoTab("calculator")}
         onOpenAlbum={() => openInfoTab("album")}
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
@@ -588,6 +587,8 @@ export default function TripDetailPage() {
           <Tab value="description" label="Описание" />
           <Tab value="album" label={`Альбом (${media.length})`} />
           <Tab value="stickers" label="Стикеры" />
+          <Tab value="notes" label="Заметки" />
+          <Tab value="calculator" label="Калькулятор" />
         </Tabs>
 
         <Box sx={{ p: 2, bgcolor: "#F7FBFF" }}>
@@ -623,11 +624,18 @@ export default function TripDetailPage() {
           {infoTab === "stickers" && (
             <Typography color="text.secondary">Стикеры скоро появятся.</Typography>
           )}
+
+          {infoTab === "notes" && (
+            <Typography color="text.secondary">Заметки скоро появятся.</Typography>
+          )}
+
+          {infoTab === "calculator" && id && (
+            <TripExpensesSection tripId={id} canEdit={isOwner} embedded />
+          )}
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
 
-      {id && <TripExpensesModal tripId={id} canEdit={isOwner} open={expensesOpen} onClose={() => setExpensesOpen(false)} />}
       {mapExpanded && (
         <TripRouteExpandedModal
           center={center}
