@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
-import { Alert, Box, CircularProgress, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
+import { Alert, Box, Checkbox, CircularProgress, FormControlLabel, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
 import { AppButton } from "../components/ui";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
@@ -107,6 +107,7 @@ export default function WallPage() {
     const v = (location.state as any)?.wallView;
     return v === "board" || v === "list" || v === "grid" ? v : "board";
   });
+  const [showWallBackground, setShowWallBackground] = useState(true);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
@@ -216,15 +217,24 @@ export default function WallPage() {
             ))}
           </Box>
           {/* Controls under Oleg/Выход */}
-          <Box sx={{ position: "fixed", top: 87, right: 16, zIndex: 2000, display: "flex", gap: 0.75, alignItems: "center" }}>
-            <AppButton onClick={() => { setCreateOpen(v => { const next = !v; if (next) { setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); } return next; }); }} variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} size="small"
-              sx={{ borderRadius: 2, fontWeight: 600, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
-              Новая поездка
-            </AppButton>
-            <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
-              sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
-              {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
-            </IconButton>
+          <Box sx={{ position: "fixed", top: 87, right: 16, zIndex: 2000, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
+            <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
+              <AppButton onClick={() => { setCreateOpen(v => { const next = !v; if (next) { setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); } return next; }); }} variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} size="small"
+                sx={{ borderRadius: 2, fontWeight: 600, whiteSpace: 'nowrap', px: 1.25, py: 0.4, fontSize: 13, minHeight: 30 }}>
+                Новая поездка
+              </AppButton>
+              <IconButton onClick={() => { setUnlocked(v => !v); setEditId(null); }} title={unlocked ? "Закрыть редактирование" : "Открыть редактирование"} size="small"
+                sx={{ bgcolor: "primary.main", color: "primary.contrastText", border: "1px solid", borderColor: "primary.dark", boxShadow: "none", '&:hover': { bgcolor: 'primary.dark' }, width: 32, height: 32 }}>
+                {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
+              </IconButton>
+            </Box>
+            {(viewMode === "list" || viewMode === "grid") && (
+              <FormControlLabel
+                control={<Checkbox size="small" checked={showWallBackground} onChange={(e) => setShowWallBackground(e.target.checked)} />}
+                label={<Typography sx={{ fontSize: 12, color: "text.secondary" }}>Отображение фона</Typography>}
+                sx={{ mr: 0, ml: 0, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid #9bbad1", borderRadius: 2, pr: 1 }}
+              />
+            )}
           </Box>
 
           {error && <Alert severity="error" sx={{ mb: 2, maxWidth: 1200, mr: 16 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -254,7 +264,7 @@ export default function WallPage() {
             <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}><CircularProgress /></Box>
           ) : viewMode === "list" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
-              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden", backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
+              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden", backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
                 <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, display: "flex", flexDirection: "column", gap: 1.25, maxWidth: 1100 }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
@@ -328,7 +338,7 @@ export default function WallPage() {
           ) : viewMode === "grid" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
               <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
-                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(5, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" }, gap: 2, alignItems: "start", alignContent: "start" }}>
+                <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(5, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" }, gap: 2, alignItems: "start", alignContent: "start" }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
                 const cover = mediaThumbUrl(isEditing ? draftCover : t.cover_media_id);
