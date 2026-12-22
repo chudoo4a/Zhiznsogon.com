@@ -1,6 +1,8 @@
 """Тесты меток фото на folium-карте: превью в метке и изображение в попапе."""
 
-import folium
+import pytest
+
+folium = pytest.importorskip("folium")
 
 from core.photo_map import (
     PHOTO_MARKER_SIZE_PX,

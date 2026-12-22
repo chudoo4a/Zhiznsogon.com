@@ -10,8 +10,9 @@
 
 import json
 
-import folium
 import pytest
+
+folium = pytest.importorskip("folium")
 
 from core.route_map import (
     KM_MARKER_COLOR,
