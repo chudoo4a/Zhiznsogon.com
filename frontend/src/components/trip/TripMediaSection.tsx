@@ -77,7 +77,6 @@ export function TripMediaSection(props: {
                 </Box>
                 {isSelected && (
                   <Box sx={{ mt: 0.75, p: 1, border: "1px solid", borderColor: "#9bbad1", borderRadius: 2, bgcolor: "background.default", boxShadow: "0 2px 6px rgba(0,0,0,0.08)", fontSize: 12 }}>
-                    <Typography sx={{ fontWeight: 600, wordBreak: "break-word", mb: 0.5, fontSize: 12 }}>{m.file_name}</Typography>
                     {m.coordinate_lat != null && m.coordinate_lng != null ? (
                       <Typography sx={{ color: "#2e7d32", mb: 0.75, fontSize: 12 }}>Привязано: {Number(m.coordinate_lat).toFixed(4)}, {Number(m.coordinate_lng).toFixed(4)}</Typography>
                     ) : (
