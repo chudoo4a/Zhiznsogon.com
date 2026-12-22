@@ -138,15 +138,30 @@ export default function HomePage() {
   }, [loadTrips]);
 
   useEffect(() => {
+    // My Trips page: show own trips on map (including private ones).
+    let cancelled = false;
     void (async () => {
       try {
-        const data = await apiFetch<{ trips: MapTrip[] }>("/map/trips");
-        setMapTrips(data.trips || []);
+        const details = await Promise.all(trips.map(async (t) => {
+          try {
+            const d = await apiFetch<{ trip: { id:string; name:string; user_id:string; route_json:string } }>(`/trips/${t.id}`);
+            const parsed = JSON.parse(d.trip.route_json || "[]");
+            const route_points = Array.isArray(parsed)
+              ? parsed.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng) }))
+                  .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+              : [];
+            return { id: t.id, name: t.name, user_id: d.trip.user_id, owner_name: user?.display_name || user?.username || "", is_owner: true, route_points } as MapTrip;
+          } catch {
+            return null;
+          }
+        }));
+        if (!cancelled) setMapTrips(details.filter(Boolean) as MapTrip[]);
       } catch {
-        setMapTrips([]);
+        if (!cancelled) setMapTrips([]);
       }
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [trips, user?.display_name, user?.username]);
 
   async function createTrip() {
     if (!newName.trim()) return;
@@ -356,10 +371,11 @@ export default function HomePage() {
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
           <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
-          {showTripsLayer && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
+          {(showTripsLayer || !!selectedTripId) && (selectedTripId ? mapTrips.filter((t) => t.id !== selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
+            if (!showTripsLayer && t.id !== selectedTripId) return null;
             const basePts = t.route_points.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }));
-            const drawBase = selectedTripId ? basePts : offsetRoutePoints(basePts, t.id);
+            const drawBase = offsetRoutePoints(basePts, t.id);
             const pts = drawBase.map((p) => [p.lat, p.lng] as [number, number]);
             const color = getRouteColor(routeColors, t.id);
             return (
@@ -368,22 +384,31 @@ export default function HomePage() {
                   <Polyline
                     positions={pts}
                     pathOptions={{ color, weight: 5, opacity: 0.9 }}
-                    eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
+                    eventHandlers={{ click: () => void onSelectTrip({ id: t.id, name: t.name } as TripSummary) }}
                   />
                 )}
                 <CircleMarker
                   center={pts[0]}
                   radius={4}
                   pathOptions={{ color, fillColor: color, fillOpacity: 0.85 }}
-                  eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
+                  eventHandlers={{ click: () => void onSelectTrip({ id: t.id, name: t.name } as TripSummary) }}
                 >
                   <Popup>{t.name} — {t.owner_name}</Popup>
                 </CircleMarker>
               </Fragment>
             );
           })}
-          {selectedRoutePoints.length > 1 && (
-            <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#1565c0", weight: 5, opacity: 1 }} />
+          {selectedRoutePoints.length > 0 && (
+            <>
+              {selectedRoutePoints.length > 1 && (
+                <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#1565c0", weight: 5, opacity: 1 }} />
+              )}
+              <CircleMarker
+                center={[selectedRoutePoints[0].lat, selectedRoutePoints[0].lng]}
+                radius={5}
+                pathOptions={{ color: "#1565c0", fillColor: "#1565c0", fillOpacity: 0.95 }}
+              />
+            </>
           )}
           {selectedTripMedia.map((m) => {
             const base = getApiBase();
