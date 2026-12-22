@@ -688,10 +688,25 @@ def upsert_trip_wall_items_batch(items: list[dict[str, Any]], db: Session | None
     with _managed_session(db) as session:
         result: list[TripWallItemModel] = []
         try:
+            trip_ids = [str(item["trip_id"]) for item in items if item.get("trip_id")]
+            existing_rows = (
+                session.query(TripWallItemModel).filter(TripWallItemModel.trip_id.in_(trip_ids)).all()
+                if trip_ids else []
+            )
+            existing_by_trip = {r.trip_id: r for r in existing_rows}
             for item in items:
                 trip_id = str(item["trip_id"])
                 fields = {k: v for k, v in item.items() if k != "trip_id"}
-                result.append(upsert_trip_wall_item(trip_id, commit=False, db=session, **fields))
+                wall_item = existing_by_trip.get(trip_id)
+                if wall_item is None:
+                    wall_item = TripWallItemModel(trip_id=trip_id, updated_at=_utcnow())
+                    session.add(wall_item)
+                    existing_by_trip[trip_id] = wall_item
+                for k, v in fields.items():
+                    if hasattr(wall_item, k):
+                        setattr(wall_item, k, v)
+                wall_item.updated_at = _utcnow()
+                result.append(wall_item)
             session.flush()
             if db is None:
                 for r in result:
