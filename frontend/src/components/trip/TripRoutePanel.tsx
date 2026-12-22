@@ -155,13 +155,8 @@ export function TripRoutePanel(p: Props) {
               pointerEvents: toolsOpen ? "auto" : "none",
               display: "flex",
               flexDirection: "column",
-              gap: 1,
-              p: toolsOpen ? 0.75 : 0,
-              borderRadius: 2,
-              bgcolor: "rgba(229,240,250,0.92)",
-              border: toolsOpen ? "1px solid #9bbad1" : "1px solid transparent",
-              boxShadow: toolsOpen ? "0 4px 12px rgba(0,0,0,0.12)" : "none",
-              backdropFilter: toolsOpen ? "blur(2px)" : "none",
+              gap: 0.75,
+              p: 0,
               maxWidth: toolsOpen ? 72 : 0,
               overflow: "hidden",
               opacity: toolsOpen ? 1 : 0,
@@ -175,7 +170,7 @@ export function TripRoutePanel(p: Props) {
                   size="small"
                   onClick={p.onOpenExpenses}
                   aria-label="Калькулятор расходов"
-                  sx={{ width: 44, height: 44, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                  sx={{ width: 44, height: 44, ...MAP_OVERLAY_BUTTON_SX }}
                 >
                   <CalculateOutlinedIcon sx={{ fontSize: 28 }} />
                 </IconButton>
@@ -187,7 +182,7 @@ export function TripRoutePanel(p: Props) {
                   size="small"
                   onClick={p.onOpenPhoto ?? p.onOpenAlbum}
                   aria-label="Фото"
-                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
                 >
                   <PhotoCameraOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -199,7 +194,7 @@ export function TripRoutePanel(p: Props) {
                   size="small"
                   onClick={p.onOpenAlbum}
                   aria-label="Альбом"
-                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
                 >
                   <PhotoLibraryOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -211,7 +206,7 @@ export function TripRoutePanel(p: Props) {
                   size="small"
                   onClick={p.onOpenDescription}
                   aria-label="Описание"
-                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
                 >
                   <MenuBookOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -224,7 +219,7 @@ export function TripRoutePanel(p: Props) {
                 size="small"
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-label={toolsOpen ? "Скрыть меню" : "Показать меню"}
-                sx={{ width: 28, height: 28, mt: 0.5, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "rgba(229,240,250,0.92)", "&:hover": { bgcolor: "#d7eaf7" } }}
+                sx={{ width: 28, height: 28, mt: 0.5, ...MAP_OVERLAY_BUTTON_SX }}
               >
                 {toolsOpen ? <ChevronLeftIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
               </IconButton>
