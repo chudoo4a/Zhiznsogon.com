@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { apiFetch } from "../../api/client";
+import { appLog } from "../../utils/logger";
 
 export type WallRect = { x:number; y:number; w:number; h:number };
 export type WallTrip = { id: string; wall_x?: number | null; wall_y?: number | null; wall_w?: number | null; wall_h?: number | null; wall_order?: number | null };
@@ -65,10 +66,12 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
   const [layout, setLayout] = useState<Record<string, WallRect>>({});
   const layoutRef = useRef<Record<string, WallRect>>({});
   const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
+  const getExpectedUpdatedAtRef = useRef(getExpectedUpdatedAt);
   const [maxZ, setMaxZ] = useState(10);
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'conflict'>('idle');
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
+  useEffect(() => { getExpectedUpdatedAtRef.current = getExpectedUpdatedAt; }, [getExpectedUpdatedAt]);
 
   useEffect(() => {
     const m = Math.max(10, ...trips.map(t => typeof t.wall_order === 'number' ? t.wall_order : 0));
@@ -134,7 +137,7 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
         return b.x !== cur.x || b.y !== cur.y || b.w !== cur.w || b.h !== cur.h;
       });
       if (changed.length === 0) return;
-      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAt?.(id) ?? undefined })) };
+      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAtRef.current?.(id) ?? undefined })) };
       setSaveStatus('saving');
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -149,7 +152,7 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
         }
       }
       if (lastErr) {
-        console.warn('Wall layout save failed', lastErr);
+        appLog.warn('wall.layout.save_failed', { message: lastErr instanceof Error ? lastErr.message : String(lastErr) });
         const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
         setSaveStatus(msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена') ? 'conflict' : 'error');
       }
