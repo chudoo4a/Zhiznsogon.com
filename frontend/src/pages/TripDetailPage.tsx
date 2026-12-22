@@ -110,10 +110,13 @@ export default function TripDetailPage() {
     if (!notesStorageKey) return;
     try {
       const raw = localStorage.getItem(notesStorageKey);
-      setNotes(raw ? JSON.parse(raw) : []);
-    } catch { setNotes([]); }
+      const parsed = raw ? JSON.parse(raw) : [];
+      notesRef.current = parsed;
+      setNotes(parsed);
+    } catch { notesRef.current = []; setNotes([]); }
   }, [notesStorageKey]);
   function persistNotes(next: Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>) {
+    notesRef.current = next as any;
     setNotes(next);
     if (notesStorageKey) try { localStorage.setItem(notesStorageKey, JSON.stringify(next)); } catch {}
   }
@@ -149,6 +152,19 @@ export default function TripDetailPage() {
 
   async function bindMediaToCoords(mediaId: string, lat: number, lng: number) {
     await apiFetch(`/media/${mediaId}`, { method: "PATCH", body: JSON.stringify({ lat, lng }) });
+  }
+
+  function detachMediaFromMarkers(mediaIds: string[], exceptMarkerId?: string) {
+    const set = new Set(mediaIds);
+    persistNotes((notesRef.current || []).map((n: any) => {
+      if (exceptMarkerId && n.id === exceptMarkerId) return n;
+      if (n.kind === "photo" && n.mediaId && set.has(n.mediaId)) return { ...n, mediaId: null };
+      if (n.kind === "album" && Array.isArray(n.mediaIds)) {
+        const filtered = n.mediaIds.filter((id: string) => !set.has(id));
+        if (filtered.length !== n.mediaIds.length) return { ...n, mediaIds: filtered };
+      }
+      return n;
+    }));
   }
 
   async function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
@@ -1055,6 +1071,7 @@ export default function TripDetailPage() {
                             try {
                               setActionError(null);
                               await bindMediaToCoords(m.id, marker.lat, marker.lng);
+                              detachMediaFromMarkers([m.id], marker.id);
                               persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaId: m.id } : n));
                               setPhotoMarkerPickId(null);
                               await loadData();
@@ -1081,7 +1098,9 @@ export default function TripDetailPage() {
                           try {
                             setActionError(null);
                             for (const mediaId of pickerSelectedIds) await bindMediaToCoords(mediaId, marker.lat, marker.lng);
-                            const prevIds = Array.isArray(marker.mediaIds) ? marker.mediaIds : [];
+                            detachMediaFromMarkers(pickerSelectedIds, marker.id);
+                            const freshMarker = (notesRef.current || []).find((n: any) => n.id === marker.id) || marker;
+                            const prevIds = Array.isArray(freshMarker.mediaIds) ? freshMarker.mediaIds : [];
                             const merged = Array.from(new Set([...prevIds, ...pickerSelectedIds]));
                             persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaIds: merged } : n));
                             setPhotoMarkerPickId(null);
