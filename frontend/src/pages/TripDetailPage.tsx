@@ -6,6 +6,7 @@ import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
+import { buildMigrationPayload, normalizeServerMarker as normalizeServerMarkerUtil, shouldSkipMigration, type MapMarkerItem } from "../utils/tripMapMarkers";
 import { snapToRoute, haversineKm } from "../utils/geo";
 import { routeByRoads } from "../utils/geoSearch";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
@@ -87,7 +88,6 @@ export default function TripDetailPage() {
   const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
-  type MapMarkerItem = { id: string; lat: number; lng: number; text: string; created_at?: string; kind: "note" | "photo" | "album"; mediaId?: string | null; mediaIds?: string[]; mediaItems?: Array<{ id: string; file_name?: string | null; file_url?: string | null; thumb_url?: string | null; coordinate_lat?: number | null; coordinate_lng?: number | null }>; sort_order?: number };
   const [notes, setNotes] = useState<MapMarkerItem[]>([]);
   const notesRef = useRef(notes);
   useEffect(() => { notesRef.current = notes; }, [notes]);
@@ -110,23 +110,7 @@ export default function TripDetailPage() {
 
   const notesStorageKey = id ? `trip-notes:${id}` : null;
 
-  function normalizeServerMarker(m: any): MapMarkerItem {
-    const kind = (m?.type || "note") as "note" | "photo" | "album";
-    const mediaItems = Array.isArray(m?.media_items) ? m.media_items : [];
-    const mediaIds = mediaItems.map((x: any) => String(x.id));
-    return {
-      id: String(m.id),
-      lat: Number(m.lat),
-      lng: Number(m.lng),
-      text: m?.text || "",
-      created_at: m?.created_at,
-      kind,
-      mediaId: mediaIds[0] || null,
-      mediaIds,
-      mediaItems,
-      sort_order: typeof m?.sort_order === "number" ? m.sort_order : Number(m?.sort_order || 0),
-    } as any;
-  }
+  const normalizeServerMarker = normalizeServerMarkerUtil;
 
   async function loadMapMarkers(): Promise<MapMarkerItem[]> {
     if (!id) return [];
@@ -157,7 +141,6 @@ export default function TripDetailPage() {
     if (!id || !notesStorageKey || !isOwner) return;
     const doneKey = `trip-notes-migrated:${id}`;
     const mapKey = `trip-notes-migration-map:${id}`;
-    if (localStorage.getItem(doneKey) === "1") return;
     if (markersMigrationRef.current === id) return;
     markersMigrationRef.current = id;
 
@@ -166,8 +149,10 @@ export default function TripDetailPage() {
       const raw = localStorage.getItem(notesStorageKey);
       local = raw ? JSON.parse(raw) : [];
     } catch { local = []; }
-    if (!Array.isArray(local) || local.length === 0) {
-      localStorage.setItem(doneKey, "1");
+    if (shouldSkipMigration({ doneFlag: localStorage.getItem(doneKey), hasLocal: Array.isArray(local) && local.length > 0 })) {
+      if (!Array.isArray(local) || local.length === 0) {
+        try { localStorage.setItem(doneKey, "1"); } catch {}
+      }
       return;
     }
 
@@ -180,11 +165,11 @@ export default function TripDetailPage() {
       const localId = String(n?.id || "");
       try {
         let markerId = localId && idMap[localId] ? idMap[localId] : null;
-        const kind = (n?.kind === "photo" || n?.kind === "album") ? n.kind : "note";
+        const plan = buildMigrationPayload(n);
         if (!markerId) {
           const created = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
             method: "POST",
-            body: JSON.stringify({ type: kind, lat: Number(n.lat), lng: Number(n.lng), text: kind === "note" ? (n.text || "") : null }),
+            body: JSON.stringify(plan.payload),
           });
           markerId = String(created.marker.id);
           if (localId) {
@@ -193,16 +178,10 @@ export default function TripDetailPage() {
           }
         }
 
-        if (kind === "photo" && n.mediaId) {
+        if (plan.mediaIds.length > 0) {
           await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(markerId)}/media`, {
             method: "POST",
-            body: JSON.stringify({ media_ids: [n.mediaId] }),
-          });
-        }
-        if (kind === "album" && Array.isArray(n.mediaIds) && n.mediaIds.length > 0) {
-          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(markerId)}/media`, {
-            method: "POST",
-            body: JSON.stringify({ media_ids: n.mediaIds.filter((x: any) => typeof x === "string") }),
+            body: JSON.stringify({ media_ids: plan.mediaIds }),
           });
         }
       } catch (e) {
@@ -969,7 +948,7 @@ export default function TripDetailPage() {
                       </Box>
                       <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0 }}>
                         {!isPhoto && !isAlbum && <AppButton size="small" variant="text" onClick={(e) => { e.stopPropagation(); setEditingNoteId(n.id); setNoteDraft(n.text || ""); }}>Открыть</AppButton>}
-                        <AppButton size="small" variant="text" color="error" onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(n.id)}`, { method: "DELETE" }); persistNotes((notesRef.current || []).filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); if (editingNoteId === n.id) { setEditingNoteId(null); setNoteDraft(""); } if (photoMarkerPickId === n.id) setPhotoMarkerPickId(null); if (albumPreviewMarkerId === n.id) setAlbumPreviewMarkerId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } })(); }}>Удалить</AppButton>
+                        <AppButton size="small" variant="text" color="error" disabled={markerBusy} onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { setMarkerBusy(true); if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(n.id)}`, { method: "DELETE" }); persistNotes((notesRef.current || []).filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); if (editingNoteId === n.id) { setEditingNoteId(null); setNoteDraft(""); } if (photoMarkerPickId === n.id) setPhotoMarkerPickId(null); if (albumPreviewMarkerId === n.id) setAlbumPreviewMarkerId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } finally { setMarkerBusy(false); } })(); }}>Удалить</AppButton>
                       </Box>
                     </Box>
                   </Box>
@@ -1103,9 +1082,10 @@ export default function TripDetailPage() {
             <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
               <AppButton
                 variant="contained"
-                disabled={!noteDraft.trim()}
+                disabled={!noteDraft.trim() || savingNote}
                 onClick={async () => {
                   if (!id || !editingNoteId) return;
+                  setSavingNote(true);
                   try {
                     const r = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers/${encodeURIComponent(editingNoteId)}`, {
                       method: "PATCH",
@@ -1118,10 +1098,12 @@ export default function TripDetailPage() {
                     openInfoTab("notes");
                   } catch (err) {
                     setActionError(err instanceof Error ? err.message : "Не удалось сохранить заметку");
+                  } finally {
+                    setSavingNote(false);
                   }
                 }}
               >
-                Сохранить
+                {savingNote ? "Сохранение..." : "Сохранить"}
               </AppButton>
             </Box>
           </AppModal>

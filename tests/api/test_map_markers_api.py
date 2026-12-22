@@ -226,3 +226,76 @@ def test_map_markers_negative_cases(client, register_user, upload_dir):
     r = client.delete(f"/trips/{trip_id}/map-markers/{note_id}", headers=h2)
     assert r.status_code == 403
 
+
+
+def test_map_marker_attach_idempotent_and_detach_cleanup(client, register_user, upload_dir):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+    m1 = _upload_media(client, headers, trip_id, "a.jpg")
+    m2 = _upload_media(client, headers, trip_id, "b.jpg")
+
+    # album: attaching same media twice is idempotent
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "album", "lat": 1, "lng": 2})
+    assert r.status_code == 200
+    album_id = r.json()["marker"]["id"]
+    r = client.post(f"/trips/{trip_id}/map-markers/{album_id}/media", headers=headers, json={"media_ids": [m1, m1, m2]})
+    assert r.status_code == 200
+    ids = [x["id"] for x in r.json()["marker"]["media_items"]]
+    assert ids.count(m1) == 1 and ids.count(m2) == 1
+
+    # photo marker detach removes empty photo marker (policy A)
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "photo", "lat": 3, "lng": 4})
+    photo_id = r.json()["marker"]["id"]
+    r = client.post(f"/trips/{trip_id}/map-markers/{photo_id}/media", headers=headers, json={"media_ids": [m2]})
+    assert r.status_code == 200
+    # m2 moved from album to photo marker
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    markers = {m["id"]: m for m in r.json()["markers"]}
+    assert [x["id"] for x in markers[album_id]["media_items"]] == [m1]
+    assert [x["id"] for x in markers[photo_id]["media_items"]] == [m2]
+
+    r = client.delete(f"/trips/{trip_id}/map-markers/{photo_id}/media/{m2}", headers=headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["success"] is True
+    assert body["marker"]["deleted"] is True
+
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    markers = {m["id"]: m for m in r.json()["markers"]}
+    assert photo_id not in markers
+    assert album_id in markers
+
+
+def test_map_marker_reorder_partial_and_duplicates(client, register_user, upload_dir):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+    ids = []
+    for i in range(3):
+        r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "note", "lat": i, "lng": i, "text": str(i)})
+        assert r.status_code == 200
+        ids.append(r.json()["marker"]["id"])
+
+    # duplicates ignored, missing appended at end
+    r = client.post(f"/trips/{trip_id}/map-markers/reorder", headers=headers, json={"ordered_ids": [ids[2], ids[2], ids[0]]})
+    assert r.status_code == 200
+    got = [m["id"] for m in r.json()["markers"]]
+    assert got == [ids[2], ids[0], ids[1]]
+
+
+def test_map_marker_trip_delete_cascade(client, register_user, upload_dir, db_session):
+    from core.db.models import TripMapMarkerMediaModel, TripMapMarkerModel
+
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+    m1 = _upload_media(client, headers, trip_id, "a.jpg")
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "album", "lat": 1, "lng": 2})
+    marker_id = r.json()["marker"]["id"]
+    r = client.post(f"/trips/{trip_id}/map-markers/{marker_id}/media", headers=headers, json={"media_ids": [m1]})
+    assert r.status_code == 200
+
+    r = client.delete(f"/trips/{trip_id}", headers=headers)
+    assert r.status_code == 200
+
+    db_session.expire_all()
+    assert db_session.query(TripMapMarkerModel).filter_by(trip_id=trip_id).count() == 0
+    assert db_session.query(TripMapMarkerMediaModel).filter_by(marker_id=marker_id).count() == 0

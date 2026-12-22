@@ -282,6 +282,15 @@ def detach_media_from_marker(*, trip_id: str, marker_id: str, media_id: str, db=
         if link is None:
             raise NotFoundError("MapMarkerMedia", media_id)
         session.delete(link)
+        session.flush()
+        remaining = session.query(TripMapMarkerMediaModel.id).filter_by(marker_id=marker.id).first()
+        if remaining is None and marker.type == "photo":
+            # Policy A: empty photo marker is not useful; auto-remove.
+            payload = _marker_to_dict(marker, [])
+            payload["deleted"] = True
+            session.delete(marker)
+            session.flush()
+            return payload
         marker.updated_at = _utcnow()
         session.flush()
         return _marker_to_dict(marker, _media_rows_for_marker(session, trip_id, marker.id))
