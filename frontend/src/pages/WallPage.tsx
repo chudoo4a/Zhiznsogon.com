@@ -127,7 +127,7 @@ export default function WallPage() {
     try { localStorage.setItem("wall_show_bg_v1", showWallBackground ? "1" : "0"); } catch { /* ignore */ }
   }, [showWallBackground]);
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
+  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus, clearSaveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
   const tripsRef = useRef(trips);
   useEffect(() => { tripsRef.current = trips; }, [trips]);
@@ -169,10 +169,10 @@ export default function WallPage() {
       if (now - lastConflictReloadRef.current > 1500) {
         lastConflictReloadRef.current = now;
         setError('Стена была изменена в другой сессии. Данные обновлены.');
-        void load();
+        void load().finally(() => clearSaveStatus());
       }
     }
-  }, [saveStatus, load]);
+  }, [saveStatus, load, clearSaveStatus]);
 
   useEffect(() => { void load(); }, [load]);
 

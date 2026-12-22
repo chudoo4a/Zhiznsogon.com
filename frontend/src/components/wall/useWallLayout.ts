@@ -8,24 +8,6 @@ export type WallTrip = { id: string; wall_x?: number | null; wall_y?: number | n
 
 function snap(v: number) { return Math.round(v / 24) * 24; }
 
-function defaultRect(index: number): WallRect {
-  const col = index % 3;
-  const row = Math.floor(index / 3);
-  return { x: 24 + col * 360, y: 24 + row * 320, w: 320, h: 280 };
-}
-
-function normalizeRect(input: any, index: number): WallRect {
-  const d = defaultRect(index);
-  const w = typeof input.wall_w === "number" ? input.wall_w : (input.wall_size === "s" ? 240 : input.wall_size === "l" ? 420 : 320);
-  const h = typeof input.wall_h === "number" ? input.wall_h : (input.wall_size === "s" ? 210 : input.wall_size === "l" ? 360 : 280);
-  return {
-    x: typeof input.wall_x === "number" ? input.wall_x : d.x,
-    y: typeof input.wall_y === "number" ? input.wall_y : d.y,
-    w: Math.max(200, Math.min(1000, w < 24 ? w * 120 : w)),
-    h: Math.max(150, Math.min(900, h < 24 ? h * 120 : h)),
-  };
-}
-
 function rectsOverlap(a: WallRect, b: WallRect) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -63,6 +45,35 @@ export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: nu
 }
 
 const WALL_LAYOUT_PENDING_KEY = "wall_layout_pending_v1";
+type PendingItem = { trip_id: string; wall_x: number; wall_y: number; wall_w: number; wall_h: number; expected_updated_at?: string };
+type PendingPayload = { items: PendingItem[] };
+
+function readPending(): PendingPayload | null {
+  try {
+    const raw = localStorage.getItem(WALL_LAYOUT_PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    return { items: parsed.items.filter((i: any) => i && typeof i.trip_id === "string") };
+  } catch {
+    return null;
+  }
+}
+
+function writePending(payload: PendingPayload) {
+  try { localStorage.setItem(WALL_LAYOUT_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+}
+
+function clearPending() {
+  try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
+}
+
+function mergePending(base: PendingPayload | null, next: PendingPayload): PendingPayload {
+  const byId = new Map<string, PendingItem>();
+  for (const it of base?.items || []) byId.set(it.trip_id, it);
+  for (const it of next.items || []) byId.set(it.trip_id, { ...byId.get(it.trip_id), ...it });
+  return { items: Array.from(byId.values()) };
+}
 
 export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId: string) => string | null | undefined) {
   const [layout, setLayout] = useState<Record<string, WallRect>>({});
@@ -71,39 +82,55 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
   const getExpectedUpdatedAtRef = useRef(getExpectedUpdatedAt);
   const [maxZ, setMaxZ] = useState(10);
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'conflict'>('idle');
+  const flushInFlightRef = useRef<Promise<void> | null>(null);
+  const savedTimerRef = useRef<number | null>(null);
+
+  const setSavedStatus = () => {
+    setSaveStatus('saved');
+    if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = window.setTimeout(() => setSaveStatus((s) => s === 'saved' ? 'idle' : s), 1200);
+  };
+
+  useEffect(() => () => { if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current); }, []);
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
   useEffect(() => { getExpectedUpdatedAtRef.current = getExpectedUpdatedAt; }, [getExpectedUpdatedAt]);
 
-  useEffect(() => {
-    const flushPending = async () => {
-      const raw = localStorage.getItem(WALL_LAYOUT_PENDING_KEY);
-      if (!raw) return;
+  const flushPending = async () => {
+    if (flushInFlightRef.current) return flushInFlightRef.current;
+    const run = (async () => {
+      const pending = readPending();
+      if (!pending || pending.items.length === 0) {
+        clearPending();
+        return;
+      }
+      setSaveStatus('saving');
       try {
-        const payload = JSON.parse(raw);
-        if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) {
-          localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
-          return;
-        }
-        setSaveStatus('saving');
-        await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(payload) });
-        localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
-        setSaveStatus('saved');
-        window.setTimeout(() => setSaveStatus((s) => s === 'saved' ? 'idle' : s), 1200);
+        await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(pending) });
+        clearPending();
+        setSavedStatus();
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
         if (conflict) {
-          localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
+          clearPending();
           setSaveStatus('conflict');
+        } else {
+          // keep pending for next attempt
+          setSaveStatus('error');
         }
-        // keep pending for next attempt on transient/network errors
       }
-    };
+    })().finally(() => { flushInFlightRef.current = null; });
+    flushInFlightRef.current = run;
+    return run;
+  };
+
+  useEffect(() => {
+    const onOnline = () => { void flushPending(); };
     void flushPending();
-    window.addEventListener('online', flushPending);
-    return () => window.removeEventListener('online', flushPending);
-  }, []);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const m = Math.max(10, ...trips.map(t => typeof t.wall_order === 'number' ? t.wall_order : 0));
@@ -169,14 +196,21 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
         return b.x !== cur.x || b.y !== cur.y || b.w !== cur.w || b.h !== cur.h;
       });
       if (changed.length === 0) return;
-      const payload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAtRef.current?.(id) ?? undefined })) };
+      const payload: PendingPayload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAtRef.current?.(id) ?? undefined })) };
+      // Merge with existing pending so older unsent moves are not lost.
+      const merged = mergePending(readPending(), payload);
+      writePending(merged);
+      if (flushInFlightRef.current) {
+        // Let the current flush finish; next online/mount/manual save will pick up merged payload.
+        return;
+      }
       setSaveStatus('saving');
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(payload) });
-          setSaveStatus('saved');
-          window.setTimeout(() => setSaveStatus((s) => s === 'saved' ? 'idle' : s), 1200);
+          await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(merged) });
+          clearPending();
+          setSavedStatus();
           lastErr = null;
           break;
         } catch (e) {
@@ -187,14 +221,13 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
         appLog.warn('wall.layout.save_failed', { message: lastErr instanceof Error ? lastErr.message : String(lastErr) });
         const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
         const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
-        if (!conflict) {
-          try { localStorage.setItem(WALL_LAYOUT_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+        if (conflict) {
+          clearPending();
+          setSaveStatus('conflict');
         } else {
-          try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
+          writePending(merged);
+          setSaveStatus('error');
         }
-        setSaveStatus(conflict ? 'conflict' : 'error');
-      } else {
-        try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
       }
     }
     window.addEventListener('mousemove', onMove);
@@ -211,6 +244,7 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
   };
 
   const setRect = (id: string, rect: WallRect) => setLayout(prev => ({ ...prev, [id]: rect }));
+  const clearSaveStatus = () => setSaveStatus('idle');
 
-  return { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, setMaxZ, setRect, dragRef, saveStatus };
+  return { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, setMaxZ, setRect, dragRef, saveStatus, clearSaveStatus };
 }
