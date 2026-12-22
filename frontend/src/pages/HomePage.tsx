@@ -17,7 +17,7 @@ import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
-import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/routeColors";
+import { assignRouteColors, getRouteColor, offsetRoutePoints, getRouteDash } from "../utils/routeColors";
 import { useAuth } from "../contexts/AuthContext";
 import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
@@ -365,12 +365,13 @@ export default function HomePage() {
             const drawBase = selectedTripId ? basePts : offsetRoutePoints(basePts, t.id);
             const pts = drawBase.map((p) => [p.lat, p.lng] as [number, number]);
             const color = getRouteColor(routeColors, t.id);
+            const dashArray = selectedTripId ? undefined : getRouteDash(t.id);
             return (
               <Fragment key={`all-${t.id}`}>
                 {pts.length > 1 && (
                   <Polyline
                     positions={pts}
-                    pathOptions={{ color, weight: 5, opacity: 0.9 }}
+                    pathOptions={{ color, weight: 5, opacity: 0.9, dashArray }}
                     eventHandlers={{ click: () => navigate(`/trips/${t.id}`) }}
                   />
                 )}

@@ -43,20 +43,20 @@ function segmentsIntersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) {
 function routesIntersectOrClose(ptsA: Pt[], ptsB: Pt[]) {
   if (ptsA.length === 0 || ptsB.length === 0) return false;
   const ba = bbox(ptsA), bb = bbox(ptsB);
-  if (!boxesClose(ba, bb, 0.45)) return false;
+  if (!boxesClose(ba, bb, 0.9)) return false;
   // sample points for cheap proximity check
-  const stepA = Math.max(1, Math.floor(ptsA.length / 40));
-  const stepB = Math.max(1, Math.floor(ptsB.length / 40));
+  const stepA = Math.max(1, Math.floor(ptsA.length / 60));
+  const stepB = Math.max(1, Math.floor(ptsB.length / 60));
   for (let i = 0; i < ptsA.length; i += stepA) {
     for (let j = 0; j < ptsB.length; j += stepB) {
       const dlat = ptsA[i].lat - ptsB[j].lat;
       const dlng = ptsA[i].lng - ptsB[j].lng;
-      if (dlat * dlat + dlng * dlng < 0.03 * 0.03) return true; // ~3km proximity
+      if (dlat * dlat + dlng * dlng < 0.07 * 0.07) return true; // ~7-8km proximity
     }
   }
   // sparse segment intersection check
-  const sa = Math.max(1, Math.floor(ptsA.length / 25));
-  const sb = Math.max(1, Math.floor(ptsB.length / 25));
+  const sa = Math.max(1, Math.floor(ptsA.length / 35));
+  const sb = Math.max(1, Math.floor(ptsB.length / 35));
   for (let i = 0; i < ptsA.length - 1; i += sa) {
     for (let j = 0; j < ptsB.length - 1; j += sb) {
       if (segmentsIntersect(ptsA[i], ptsA[Math.min(i + sa, ptsA.length - 1)], ptsB[j], ptsB[Math.min(j + sb, ptsB.length - 1)])) return true;
@@ -108,9 +108,19 @@ export function offsetRoutePoints<T extends Pt>(pts: T[], routeId: string): T[] 
   if (pts.length === 0) return pts;
   let h = 0;
   for (let i = 0; i < routeId.length; i++) h = (h * 31 + routeId.charCodeAt(i)) | 0;
-  const bucket = ((h % 7) + 7) % 7; // 0..6
-  const step = 0.00012; // ~13m
-  const d = (bucket - 3) * step;
+  const bucket = ((h % 9) + 9) % 9; // 0..8
+  const step = 0.00045; // ~50m per step
+  const d = (bucket - 4) * step;
   if (d === 0) return pts;
-  return pts.map((p) => ({ ...p, lat: p.lat + d, lng: p.lng + d * 0.6 }));
+  return pts.map((p) => ({ ...p, lat: p.lat + d, lng: p.lng + d * 0.55 }));
+}
+
+// Different dash patterns make same-road routes distinguishable at far zoom levels.
+export function getRouteDash(routeId: string): string | undefined {
+  let h = 0;
+  for (let i = 0; i < routeId.length; i++) h = (h * 31 + routeId.charCodeAt(i)) | 0;
+  const bucket = ((h % 3) + 3) % 3;
+  if (bucket === 0) return undefined; // solid
+  if (bucket === 1) return "12 10";
+  return "4 10";
 }

@@ -7,7 +7,7 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, LayersC
 import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { formatServerDateTime } from "../utils/date";
-import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/routeColors";
+import { assignRouteColors, getRouteColor, offsetRoutePoints, getRouteDash } from "../utils/routeColors";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import { useAuth } from "../contexts/AuthContext";
@@ -214,10 +214,11 @@ export default function StartPage() {
     const pts = drawBase.map((p) => [p.lat, p.lng] as [number, number]);
     const start = pts[0];
     const color = getRouteColor(routeColors, t.id);
+    const dashArray = selectedTopTripId ? undefined : getRouteDash(t.id);
     return (
       <Fragment key={t.id}>
         {pts.length > 1 && (
-          <Polyline positions={pts} pathOptions={{ color, weight: 5, opacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
+          <Polyline positions={pts} pathOptions={{ color, weight: 5, opacity: 0.9, dashArray }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }} />
         )}
         <CircleMarker center={start} radius={6} pathOptions={{ color, fillColor: color, fillOpacity: 0.9 }} eventHandlers={{ click: () => navigate(`/trips/${t.id}`, { state: { from: '/' } }) }}>
           <Popup><div><strong>{t.name}</strong><div style={{ fontSize: 12, color: "#666" }}>{t.owner_name}</div><div style={{ fontSize: 12, marginTop: 4, color: "#1976d2" }}>Нажмите, чтобы открыть</div></div></Popup>
