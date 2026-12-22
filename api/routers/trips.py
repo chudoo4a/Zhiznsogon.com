@@ -249,6 +249,20 @@ def _segment_dict(seg) -> dict:
     }
 
 
+@router.delete("/trips/{trip_id}")
+def delete_trip(
+    trip_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db_tx),
+) -> dict:
+    trip = get_trip_by_id(trip_id=trip_id, db=db)
+    require_trip_edit(current_user.id, trip, trip_id)
+    db.delete(trip)
+    db.flush()
+    log_event(logger, logging.INFO, "trip.delete.ok", user_id=current_user.id, trip_id=trip_id)
+    return {"success": True}
+
+
 @router.get("/trips/{trip_id}/segments")
 def list_trip_segments(
     trip_id: str,
