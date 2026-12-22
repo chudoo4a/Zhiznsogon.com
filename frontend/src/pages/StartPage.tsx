@@ -262,10 +262,7 @@ export default function StartPage() {
                 {topTrips.map((t, idx) => (
                   <Box key={t.id}>
                     <ListItemButton selected={selectedTopTripId === t.id} onClick={() => {
-                      if (selectedTopTripId === t.id) {
-                        navigate(`/trips/${t.id}`, { state: { from: "/" } });
-                        return;
-                      }
+                      if (selectedTopTripId === t.id) return;
                       setSelectedTopTripId(t.id);
                     }}>
                       <ListItemText
@@ -273,6 +270,12 @@ export default function StartPage() {
                         secondary={`${t.owner_name} • ★ ${Number(t.avg_rating || 0).toFixed(1)} (${t.ratings_count})`}
                       />
                     </ListItemButton>
+                    {selectedTopTripId === t.id && (
+                      <Box sx={{ display: "flex", gap: 1, px: 2, pb: 1, pt: 0.5 }}>
+                        <AppButton size="small" variant="contained" onClick={(e) => { e.stopPropagation(); navigate(`/trips/${t.id}`, { state: { from: "/" } }); }}>Открыть</AppButton>
+                        <AppButton size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); setSelectedTopTripId(null); }}>Назад</AppButton>
+                      </Box>
+                    )}
                     {idx < topTrips.length - 1 && <Divider component="li" />}
                   </Box>
                 ))}
