@@ -582,7 +582,7 @@ async def parse_route_file(
             metadata={"limit": MAX_ROUTE_FILE_BYTES},
         )
 
-    points = parse_route(content, fmt)
+    points = await run_in_threadpool(parse_route, content, fmt)
     total_m = 0.0
     for i in range(1, len(points)):
         total_m += haversine(
