@@ -78,7 +78,6 @@ export default function TripDetailPage() {
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
-  const segmentsBaselineRef = useRef<RouteSegment[]>([]);
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
   useEffect(() => {
@@ -115,7 +114,6 @@ export default function TripDetailPage() {
 
   function startDrawingRoute() {
     const basePoints = routePoints.length > 0 ? routePoints.map(p => ({...p})) : [];
-    segmentsBaselineRef.current = routeSegments.map((seg) => ({ ...seg, pointIdxs: [...seg.pointIdxs] }));
     startDrawingRouteHook(basePoints);
     setBindMediaId(null);
   }
@@ -225,7 +223,6 @@ export default function TripDetailPage() {
         return;
       }
       rollbackToBaseline();
-      setRouteSegments(segmentsBaselineRef.current.map((seg) => ({ ...seg, pointIdxs: [...seg.pointIdxs] })));
       setSelectedMainIdxs([]);
       setLastRouteInfo(null);
       finishDrawingRouteHook();
@@ -234,7 +231,7 @@ export default function TripDetailPage() {
     finishDrawingRouteHook();
     setSelectedMainIdxs([]);
   }
-  function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); setRouteSegments([]); }
+  function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); }
   function undoLastDrawnPoint() { undoLastPoint(); }
   const segmentsLoadedRef = useRef(false);
   useEffect(() => {
