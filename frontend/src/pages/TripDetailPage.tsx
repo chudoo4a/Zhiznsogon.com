@@ -831,7 +831,7 @@ export default function TripDetailPage() {
                     sx={{ p: 1.25, border: dragNoteId === n.id ? "1px dashed #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, bgcolor: dragNoteId === n.id ? "rgba(183,215,239,0.25)" : "#fff", cursor: "grab" }}
                     title="Клик — показать на карте. Перетащите для изменения порядка."
                   >
-                    <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+                    <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
                       <Box sx={{ width: 28, height: 28, flex: "0 0 28px", display: "flex", alignItems: "center", justifyContent: "center", color: "#1a2b3c", border: "1px solid rgba(26,43,60,0.25)", borderRadius: 1, bgcolor: "rgba(255,255,255,0.5)" }} title={isPhoto ? "Фото" : isAlbum ? "Альбом" : "Заметка"}>
                         {isPhoto ? (
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h4.05l1.83-2h4.24l1.83 2H20v12zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg>
@@ -858,10 +858,7 @@ export default function TripDetailPage() {
                           {isPhoto ? (photoMedia?.file_name ? "Фото" : "Фото (без привязки)") : isAlbum ? `Альбом (${(Array.isArray(n.mediaIds) ? n.mediaIds.length : 0)})` : n.text}
                         </Typography>
                       </Box>
-                    </Box>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 0.75, flexWrap: "wrap", alignItems: "center" }}>
-                      <Typography sx={{ fontSize: 12, color: "#5b6a75" }}>{isPhoto ? "Фото на карте" : isAlbum ? "Альбом на карте" : "Заметка на карте"}</Typography>
-                      <Box sx={{ display: "flex", gap: 0.5 }}>
+                      <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0 }}>
                         {!isPhoto && !isAlbum && <AppButton size="small" variant="text" onClick={(e) => { e.stopPropagation(); setEditingNoteId(n.id); setNoteDraft(n.text || ""); }}>Открыть</AppButton>}
                         <AppButton size="small" variant="text" color="error" onClick={(e) => { e.stopPropagation(); if (!window.confirm("Удалить заметку?")) return; persistNotes(notes.filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); }}>Удалить</AppButton>
                       </Box>
