@@ -97,6 +97,24 @@ export default function TripDetailPage() {
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
+  useEffect(() => {
+    function onMove(e: MouseEvent) {
+      const d = dragRef.current;
+      if (!d || d.mode !== "resize") return;
+      const dx = e.clientX - d.sx;
+      const dy = e.clientY - d.sy;
+      setMapBox((b) => ({
+        ...b,
+        w: Math.max(420, Math.min(d.start.w + dx, Math.max(420, window.innerWidth - 120))),
+        h: Math.max(320, Math.min(d.start.h + dy, 1200)),
+      }));
+    }
+    function onUp() { dragRef.current = null; }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, []);
+
   const isOwner = trip?.is_owner === true;
 
   function startDrawingRoute() {
