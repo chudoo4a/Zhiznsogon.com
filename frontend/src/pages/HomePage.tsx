@@ -20,6 +20,7 @@ import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { assignRouteColors, getRouteColor } from "../utils/routeColors";
 import { useAuth } from "../contexts/AuthContext";
 import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
+import { TripChatPanel } from "../components/trip/TripChatPanel";
 import type { CSSProperties } from "react";
 
 const WALL_BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
@@ -428,6 +429,11 @@ export default function HomePage() {
         </MapContainer>
         <CompassOverlay position="bottom-left" />
       </Box>
+      {selectedTripId && (
+        <Box sx={{ width: 340, flexShrink: 0, minHeight: 0, height: "100%" }}>
+          <TripChatPanel tripId={selectedTripId} canPost={true} embedded />
+        </Box>
+      )}
     </Box>
     {createOpen && (
       <WallCreateTripForm

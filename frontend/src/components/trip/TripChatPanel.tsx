@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { apiFetch } from "../../api/client";
 import { AppButton } from "../ui";
 
@@ -6,7 +6,7 @@ type ChatMessage = { id: string; user_id: string; text: string; created_at?: str
 
 const TRAVEL_EMOJIS = ["✈️","🌍","🗺️","🧳","🏔️","🏕️","⛺","🚗","🚲","🛶","🚀","📸","🌴","🔥","🤪","😂","🎉","🦄","🍻","🥾","🧭","🌊","🏖️","🌋","🛸","💀","🤡"];
 
-export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: boolean }) {
+export function TripChatPanel({ tripId, canPost, embedded = false }: { tripId: string; canPost: boolean; embedded?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
   }, [messages]);
 
   useEffect(() => {
+    if (embedded) return;
     function onMove(e: MouseEvent) {
       const d = dragRef.current;
       if (!d) return;
@@ -46,7 +47,7 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
-  }, []);
+  }, [embedded]);
 
   async function onSend() {
     if (!text.trim() || sending) return;
@@ -66,10 +67,17 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
     }
   }
 
+  const containerStyle: CSSProperties = embedded
+    ? { position: "relative", width: "100%", height: "100%", minHeight: 0, border: "1px solid #9bbad1", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#E5F0FA", boxShadow: "none" }
+    : { position: "fixed", left: box.x, top: box.y, width: box.w, height: box.h, border: "1px solid #9bbad1", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#E5F0FA", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 1000 };
+
   return (
-    <div style={{ position: "fixed", left: box.x, top: box.y, width: box.w, height: box.h, border: "1px solid #9bbad1", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", background: "#E5F0FA", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", zIndex: 1000 }}>
-      <div style={{ fontWeight: 600, marginBottom: 8, cursor: "move", userSelect: "none" }} onMouseDown={(e) => { dragRef.current = { mode: "move", sx: e.clientX, sy: e.clientY, start: { ...box } }; }}>
-        Чат поездки <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>
+    <div style={containerStyle}>
+      <div
+        style={{ fontWeight: 600, marginBottom: 8, cursor: embedded ? "default" : "move", userSelect: "none" }}
+        onMouseDown={embedded ? undefined : (e) => { dragRef.current = { mode: "move", sx: e.clientX, sy: e.clientY, start: { ...box } }; }}
+      >
+        Чат поездки {!embedded && <span style={{ fontWeight: 400, fontSize: 11, color: "#888" }}>(перетащить)</span>}
       </div>
             {error && <div style={{ color: "#b00020", fontSize: 12, marginBottom: 4 }}>{error}</div>}
       <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", fontSize: 13, marginBottom: 8, border: "1px solid #9bbad1", borderRadius: 8, padding: 8, background: "#E5F0FA" }}>
@@ -100,7 +108,7 @@ export function TripChatPanel({ tripId, canPost }: { tripId: string; canPost: bo
       ) : (
         <div style={{ fontSize: 12, color: "#666" }}>Только владелец поездки может писать в чат.</div>
       )}
-      <div style={{ position: "absolute", right: 4, bottom: 4, width: 14, height: 14, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #999 50%)", borderRadius: 2 }} onMouseDown={(e) => { e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...box } }; }} title="Растянуть" />
+      {!embedded && <div style={{ position: "absolute", right: 4, bottom: 4, width: 14, height: 14, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #999 50%)", borderRadius: 2 }} onMouseDown={(e) => { e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...box } }; }} title="Растянуть" />}
     </div>
   );
 }
