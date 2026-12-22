@@ -40,7 +40,7 @@ export function RouteInfoMenu({ distanceKm, segments, focusedSegmentId, onFocusS
                   )}
                   <Box
                     onClick={() => onFocusSegment(focusedSegmentId === seg.id ? null : seg.id)}
-                    sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.75, py: 0.5, borderRadius: 1, cursor: "pointer", bgcolor: focusedSegmentId === seg.id ? "rgba(120,170,220,0.35)" : "transparent", "&:hover": { bgcolor: "rgba(120,170,220,0.2)" } }}
+                    sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.75, py: 0.5, borderRadius: 1, cursor: "pointer", bgcolor: focusedSegmentId === seg.id ? "rgba(183,215,239,0.45)" : "transparent", "&:hover": { bgcolor: "rgba(183,215,239,0.25)" } }}
                   >
                     <Box sx={{ width: 12, height: 12, borderRadius: 0.5, bgcolor: seg.color, border: "1px solid rgba(0,0,0,0.15)", flexShrink: 0 }} />
                     <Box sx={{ minWidth: 0 }}>
@@ -66,7 +66,7 @@ export function RouteInfoMenu({ distanceKm, segments, focusedSegmentId, onFocusS
         </Box>
       )}
       <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-        <AppButton size="small" variant="contained" onClick={() => setOpen((v) => !v)}>
+        <AppButton size="small" variant="contained" onClick={() => setOpen((v) => !v)} sx={{ minWidth: 132 }}>
           {open ? "Скрыть инфо" : "Инфо маршрута"}
         </AppButton>
       </Box>

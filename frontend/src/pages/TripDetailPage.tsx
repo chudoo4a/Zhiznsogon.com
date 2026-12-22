@@ -537,7 +537,7 @@ export default function TripDetailPage() {
         onSegmentClick={setActiveSegmentId}
         focusedSegmentId={focusedSegmentId}
         onFocusSegment={setFocusedSegmentId}
-        routeDistanceKm={routeInfoDisplay?.distanceKm ?? 0}
+        routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
         segmentInfos={segmentInfos}
       />
       <TripRouteSettingsPanel
@@ -606,7 +606,7 @@ export default function TripDetailPage() {
           onSegmentClick={setActiveSegmentId}
           focusedSegmentId={focusedSegmentId}
           onFocusSegment={setFocusedSegmentId}
-          routeDistanceKm={routeInfoDisplay?.distanceKm ?? 0}
+          routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
           segmentInfos={segmentInfos}
         />
       )}

@@ -54,18 +54,30 @@ a { color: #6a1b9a; }
 }
 
 /* Leaflet zoom +/-: almost transparent with subtle contour */
-.leaflet-control-zoom a,
-.leaflet-bar a {
-  background: rgba(255, 255, 255, 0.18) !important;
-  border: 1px solid rgba(0, 0, 0, 0.25) !important;
-  box-shadow: none !important;
-  color: #333 !important;
-}
-.leaflet-control-zoom a:hover,
-.leaflet-bar a:hover {
-  background: rgba(255, 255, 255, 0.45) !important;
-}
 .leaflet-bar {
   box-shadow: none !important;
+  border: 1px solid rgba(26, 43, 60, 0.28) !important;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.leaflet-control-zoom a,
+.leaflet-bar a {
+  background: rgba(255, 255, 255, 0.30) !important;
   border: none !important;
+  border-bottom: 1px solid rgba(26, 43, 60, 0.2) !important;
+  box-shadow: none !important;
+  color: #1a2b3c !important;
+}
+.leaflet-control-zoom a:last-child,
+.leaflet-bar a:last-child {
+  border-bottom: none !important;
+}
+.leaflet-control-zoom a:hover,
+.leaflet-bar a:hover,
+.leaflet-control-zoom a:focus-visible,
+.leaflet-bar a:focus-visible,
+.leaflet-control-layers-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.55) !important;
+  outline: 2px solid rgba(155, 186, 209, 0.9);
+  outline-offset: -2px;
 }
