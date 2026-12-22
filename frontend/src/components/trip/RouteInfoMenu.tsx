@@ -23,7 +23,7 @@ export function RouteInfoMenu({ distanceKm, segments, focusedSegmentId, onFocusS
   return (
     <Box sx={{ position: "absolute", right: 10, bottom: 10, zIndex: 1200, "@media print": { display: "none" } }}>
       {open && (
-        <Box sx={{ width: { xs: "min(300px, calc(100vw - 40px))", sm: 320 }, maxHeight: "50vh", overflowY: "auto", p: 1.25, mb: 0.75, borderRadius: 2, bgcolor: "rgba(229,240,250,0.78)", border: "1px solid rgba(155,186,209,0.95)", boxShadow: "0 8px 24px rgba(0,0,0,0.18)", backdropFilter: "blur(4px)" }}>
+        <Box sx={{ width: { xs: "min(240px, calc(100vw - 40px))", sm: 256 }, maxHeight: "50vh", overflowY: "auto", p: 1.25, mb: 0.75, borderRadius: 2, bgcolor: "rgba(229,240,250,0.78)", border: "1px solid rgba(155,186,209,0.95)", boxShadow: "0 8px 24px rgba(0,0,0,0.18)", backdropFilter: "blur(4px)" }}>
           <Typography sx={{ fontWeight: 700, mb: 0.5, color: "#1a2b3c" }}>Маршрут</Typography>
           <Typography variant="body2" sx={{ color: "#1a2b3c" }}>
             Общая дистанция: <strong>{distanceKm.toFixed(2)} км</strong>
