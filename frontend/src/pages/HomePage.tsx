@@ -1,4 +1,4 @@
-import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
   Box,
@@ -8,7 +8,6 @@ import {
   ListItemButton,
   ListItemText,
   CircularProgress,
-  TextField,
   Divider,
 } from "@mui/material";
 import { AppButton, AppCard } from "../components/ui";
@@ -20,6 +19,22 @@ import L from "leaflet";
 import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { assignRouteColors, getRouteColor } from "../utils/routeColors";
 import { useAuth } from "../contexts/AuthContext";
+import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
+import type { CSSProperties } from "react";
+
+const WALL_BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
+  { id: "page", name: "Как страница", style: { background: "#E5F0FA" } },
+  { id: "paper", name: "Бумага", style: { background: "linear-gradient(180deg,#fffdf9 0%,#f7f2ea 100%)" } },
+  { id: "sand", name: "Песок", style: { background: "linear-gradient(135deg,#f6efe4 0%,#efe2c8 100%)" } },
+  { id: "sea", name: "Море", style: { background: "linear-gradient(180deg,#eef8ff 0%,#d8ecfb 100%)" } },
+  { id: "forest", name: "Лес", style: { background: "linear-gradient(180deg,#f2f8f1 0%,#dfeee0 100%)" } },
+  { id: "sunset", name: "Закат", style: { background: "linear-gradient(135deg,#fff3e8 0%,#f7d9c9 50%,#f2e6d8 100%)" } },
+];
+
+function mediaThumbUrl(mediaId: string | null | undefined): string | null {
+  if (!mediaId) return null;
+  return `${getApiBase()}/media/${encodeURIComponent(mediaId)}/thumb`;
+}
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -87,8 +102,17 @@ export default function HomePage() {
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newOpacity, setNewOpacity] = useState(1);
+  const [newBg, setNewBg] = useState("page");
+  const [newCover, setNewCover] = useState<string | null>(null);
+  const [newRoutePoints, setNewRoutePoints] = useState<any[] | null>(null);
+  const [newRouteName, setNewRouteName] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionTripId, setActionTripId] = useState<string | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const selectedTripIdRef = useRef<string | null>(null);
   const [selectedRoutePoints, setSelectedRoutePoints] = useState<Array<{lat:number;lng:number}>>([]);
@@ -96,6 +120,7 @@ export default function HomePage() {
   const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);
   const routeColors = useMemo(() => assignRouteColors(mapTrips), [mapTrips]);
   const [showTripsLayer, setShowTripsLayer] = useState(true);
+  const newDescInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
 
   const loadTrips = useCallback(async () => {
     setLoading(true);
@@ -125,17 +150,23 @@ export default function HomePage() {
     })();
   }, []);
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
+  async function createTrip() {
+    if (!newName.trim()) return;
     setCreating(true);
     setError(null);
     try {
-      await apiFetch("/trips", {
+      const created = await apiFetch<{ trip: TripSummary & { id: string } }>("/trips", {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), description: "", route_points: [], route_format: "gpx" }),
+        body: JSON.stringify({ name: newName.trim(), description: newDesc, route_points: newRoutePoints || [], route_format: "gpx" }),
       });
-      setName("");
+      const tripId = (created as any)?.trip?.id;
+      if (tripId) {
+        const patch: any = { wall_opacity: newOpacity, wall_bg: newBg };
+        if (newCover) patch.cover_media_id = newCover;
+        try { await apiFetch(`/wall/items/${tripId}`, { method: "PUT", body: JSON.stringify(patch) }); } catch { /* non-blocking */ }
+      }
+      setCreateOpen(false);
+      setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName("");
       await loadTrips();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка создания поездки");
@@ -144,13 +175,60 @@ export default function HomePage() {
     }
   }
 
+  async function uploadCoverForNew(file: File) {
+    setBusyId("new");
+    try {
+      const base = getApiBase();
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${base}/media/upload`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
+      const data = await res.json(); if (!res.ok || !data?.media?.id) throw new Error(data?.error?.message || "Ошибка загрузки");
+      setNewCover(data.media.id);
+    } catch (e) { setError(e instanceof Error ? e.message : "Ошибка загрузки аватара"); }
+    finally { setBusyId(null); }
+  }
+
+  async function parseRouteFile(file: File) {
+    try {
+      const base = getApiBase();
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${base}/routes/parse`, { method: "POST", headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}, body: form });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data?.points)) throw new Error(data?.error?.message || "Не удалось разобрать маршрут");
+      setNewRoutePoints(data.points); setNewRouteName(file.name);
+    } catch (e) { setError(e instanceof Error ? e.message : "Ошибка чтения маршрута"); }
+  }
+
+  function insertEmojiNew(token: string) {
+    const el = newDescInputRef.current as any;
+    const value = newDesc || "";
+    const start = el && typeof el.selectionStart === "number" ? el.selectionStart : value.length;
+    const end = el && typeof el.selectionEnd === "number" ? el.selectionEnd : value.length;
+    const next = value.slice(0, start) + token + value.slice(end);
+    setNewDesc(next);
+    requestAnimationFrame(() => { if (el && typeof el.focus === "function") { el.focus(); const pos = start + token.length; if (typeof el.setSelectionRange === "function") el.setSelectionRange(pos, pos); } });
+  }
+
+  async function deleteTrip(tripId: string) {
+    if (!window.confirm("Удалить поездку?")) return;
+    setError(null);
+    try {
+      await apiFetch(`/trips/${tripId}`, { method: "DELETE" });
+      if (selectedTripId === tripId) { setSelectedTripId(null); setSelectedRoutePoints([]); setSelectedTripMedia([]); }
+      setActionTripId(null);
+      await loadTrips();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка удаления поездки");
+    }
+  }
+
   async function onSelectTrip(t: TripSummary) {
     if (selectedTripId === t.id) {
-      navigate(`/trips/${t.id}`);
+      setActionTripId((prev) => (prev === t.id ? null : t.id));
       return;
     }
     selectedTripIdRef.current = t.id;
     setSelectedTripId(t.id);
+    setActionTripId(t.id);
     setSelectedRoutePoints([]);
     setSelectedTripMedia([]);
     try {
@@ -207,8 +285,11 @@ export default function HomePage() {
 
   return (
     <Box>
-      <Box sx={{ mb: 1 }}>
+      <Box sx={{ mb: 1, display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
         <AppButton component={RouterLink} to="/" variant="contained" size="small">← На стартовую</AppButton>
+        <AppButton variant="contained" size="small" startIcon={<AddIcon />} onClick={() => { setError(null); setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); setCreateOpen(true); }}>
+          Добавить
+        </AppButton>
       </Box>
       <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 180px)", minHeight: 400 }}>
       <AppCard
@@ -224,18 +305,6 @@ export default function HomePage() {
           <Typography variant="h6" gutterBottom>
             Мои поездки
           </Typography>
-          <Box component="form" onSubmit={onCreate} sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
-            <TextField
-              label="Новая поездка"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              size="small"
-              sx={{ flex: 1, minWidth: 120 }}
-            />
-            <AppButton type="submit" variant="contained" size="small" disabled={creating} startIcon={<AddIcon />}>
-              Добавить
-            </AppButton>
-          </Box>
         </Box>
         <Divider />
         {error && (
@@ -254,14 +323,21 @@ export default function HomePage() {
         ) : (
           <List dense sx={{ overflow: "auto", flex: 1 }}>
             {trips.map((t) => (
-              <ListItemButton
-                key={t.id}
-                selected={selectedTripId === t.id}
-                onClick={() => onSelectTrip(t)}
-                divider
-              >
-                <ListItemText primary={t.name} secondary={t.description || undefined} />
-              </ListItemButton>
+              <Box key={t.id}>
+                <ListItemButton
+                  selected={selectedTripId === t.id}
+                  onClick={() => void onSelectTrip(t)}
+                  divider={actionTripId !== t.id}
+                >
+                  <ListItemText primary={t.name} secondary={t.description || undefined} />
+                </ListItemButton>
+                {actionTripId === t.id && (
+                  <Box sx={{ display: "flex", gap: 1, px: 2, py: 1, borderBottom: "1px solid", borderColor: "divider", bgcolor: "rgba(229,240,250,0.6)" }}>
+                    <AppButton size="small" variant="contained" onClick={() => navigate(`/trips/${t.id}`)}>Открыть</AppButton>
+                    <AppButton size="small" variant="outlined" color="error" onClick={() => void deleteTrip(t.id)}>Удалить</AppButton>
+                  </Box>
+                )}
+              </Box>
             ))}
           </List>
         )}
@@ -347,6 +423,26 @@ export default function HomePage() {
         <CompassOverlay position="bottom-left" />
       </Box>
     </Box>
+    {createOpen && (
+      <WallCreateTripForm
+        newName={newName} setNewName={setNewName}
+        newDesc={newDesc} setNewDesc={setNewDesc}
+        newOpacity={newOpacity} setNewOpacity={setNewOpacity}
+        newBg={newBg} setNewBg={setNewBg}
+        newCover={newCover} setNewCover={setNewCover}
+        newRouteName={newRouteName} newRoutePoints={newRoutePoints}
+        creating={creating} busyId={busyId}
+        backgrounds={WALL_BACKGROUNDS}
+        mediaThumbUrl={mediaThumbUrl}
+        onClose={() => setCreateOpen(false)}
+        onCreate={() => { void createTrip(); }}
+        onUploadCover={(file) => { void uploadCoverForNew(file); }}
+        onParseRouteFile={(file) => { void parseRouteFile(file); }}
+        onClearRoute={() => { setNewRoutePoints(null); setNewRouteName(""); }}
+        onInsertEmoji={(token) => insertEmojiNew(token)}
+        newDescInputRef={newDescInputRef}
+      />
+    )}
     </Box>
   );
 }

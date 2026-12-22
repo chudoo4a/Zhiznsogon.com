@@ -20,7 +20,7 @@ export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIn
     <Box
       role="dialog"
       aria-modal="true"
-      aria-label={ariaLabel || title}
+      aria-label={ariaLabel || (typeof title === "string" ? title : undefined)}
       onClick={onClose}
       sx={{
         position: "fixed",
