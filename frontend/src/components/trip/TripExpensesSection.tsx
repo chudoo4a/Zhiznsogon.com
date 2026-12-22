@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Checkbox, Chip, Divider, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
-import { AppButton } from "../ui";
+import { Alert, Box, Checkbox, Chip, Divider, IconButton, MenuItem, TextField, Typography } from "@mui/material";
+import { AppButton, AppCard } from "../ui";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
@@ -127,7 +127,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
   };
 
   return (
-    <Paper sx={{ p: embedded ? 1 : 2, mt: embedded ? 0 : 2, bgcolor: embedded ? "transparent" : undefined, boxShadow: embedded ? "none" : undefined, border: embedded ? "none" : undefined }}>
+    <AppCard sx={{ p: embedded ? 1 : 2, mt: embedded ? 0 : 2, bgcolor: embedded ? "transparent" : undefined, boxShadow: embedded ? "none" : undefined, border: embedded ? "none" : undefined }}>
       {!embedded && <Typography variant="h6" gutterBottom>Калькулятор расходов</Typography>}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         Участники, расходы и расчёт кто кому сколько должен.
@@ -227,6 +227,6 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
         </Box>
       </Box>
       {loading && <Typography variant="caption" color="text.secondary">Обновление...</Typography>}
-    </Paper>
+    </AppCard>
   );
 }
