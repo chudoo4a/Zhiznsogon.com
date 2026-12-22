@@ -92,6 +92,7 @@ export default function TripDetailPage() {
   const notesRef = useRef(notes);
   useEffect(() => { notesRef.current = notes; }, [notes]);
   const [savingNote, setSavingNote] = useState(false);
+  const [markerBusy, setMarkerBusy] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
@@ -928,7 +929,7 @@ export default function TripDetailPage() {
                       const next = [...reordered, ...calcs];
                       persistNotes(next);
                       setDragNoteId(null);
-                      if (id) void apiFetch(`/trips/${id}/map-markers/reorder`, { method: "POST", body: JSON.stringify({ ordered_ids: next.filter((x: any) => x.kind !== "calculator").map((x: any) => x.id) }) }).catch(() => {});
+                      if (id) void apiFetch(`/trips/${id}/map-markers/reorder`, { method: "POST", body: JSON.stringify({ ordered_ids: next.filter((x: any) => x.kind !== "calculator").map((x: any) => x.id) }) }).catch((err) => setActionError(err instanceof Error ? err.message : "Не удалось сохранить порядок заметок"));
                     }}
                     onDragEnd={() => setDragNoteId(null)}
                     onClick={() => {
@@ -968,7 +969,7 @@ export default function TripDetailPage() {
                       </Box>
                       <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0 }}>
                         {!isPhoto && !isAlbum && <AppButton size="small" variant="text" onClick={(e) => { e.stopPropagation(); setEditingNoteId(n.id); setNoteDraft(n.text || ""); }}>Открыть</AppButton>}
-                        <AppButton size="small" variant="text" color="error" onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(n.id)}`, { method: "DELETE" }); persistNotes((notesRef.current || []).filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } })(); }}>Удалить</AppButton>
+                        <AppButton size="small" variant="text" color="error" onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(n.id)}`, { method: "DELETE" }); persistNotes((notesRef.current || []).filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); if (editingNoteId === n.id) { setEditingNoteId(null); setNoteDraft(""); } if (photoMarkerPickId === n.id) setPhotoMarkerPickId(null); if (albumPreviewMarkerId === n.id) setAlbumPreviewMarkerId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } })(); }}>Удалить</AppButton>
                       </Box>
                     </Box>
                   </Box>
@@ -1157,12 +1158,14 @@ export default function TripDetailPage() {
                           role="button"
                           tabIndex={0}
                           onClick={async () => {
+                            if (markerBusy) return;
                             if (isAlbum) {
                               setPickerSelectedIds((prev) => prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]);
                               return;
                             }
                             if (!window.confirm("Привязать это фото к маркеру?")) return;
                             try {
+                              setMarkerBusy(true);
                               setActionError(null);
                               await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, { method: "POST", body: JSON.stringify({ media_ids: [m.id] }) });
                               await loadMapMarkers();
@@ -1170,9 +1173,11 @@ export default function TripDetailPage() {
                               await loadData();
                             } catch (err) {
                               setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
+                            } finally {
+                              setMarkerBusy(false);
                             }
                           }}
-                          sx={{ border: selected ? "2px solid #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: "pointer", bgcolor: "#fff" }}
+                          sx={{ border: selected ? "2px solid #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: markerBusy ? "default" : "pointer", opacity: markerBusy ? 0.7 : 1, bgcolor: "#fff" }}
                           title={isAlbum ? "Выбрать фото" : "Привязать фото к маркеру"}
                         >
                           {thumb ? <Box component="img" src={thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
@@ -1185,10 +1190,10 @@ export default function TripDetailPage() {
                       <AppButton variant="outlined" onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}>Отмена</AppButton>
                       <AppButton
                         variant="contained"
-                        disabled={pickerSelectedIds.length === 0}
                         onClick={async () => {
                           if (!window.confirm(`Привязать выбранные фото (${pickerSelectedIds.length}) к маркеру альбома?`)) return;
                           try {
+                            setMarkerBusy(true);
                             setActionError(null);
                             await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, { method: "POST", body: JSON.stringify({ media_ids: pickerSelectedIds }) });
                             await loadMapMarkers();
@@ -1197,10 +1202,13 @@ export default function TripDetailPage() {
                             await loadData();
                           } catch (err) {
                             setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
+                          } finally {
+                            setMarkerBusy(false);
                           }
                         }}
+                        disabled={pickerSelectedIds.length === 0 || markerBusy}
                       >
-                        Привязать
+                        {markerBusy ? "Привязка..." : "Привязать"}
                       </AppButton>
                     </Box>
                   )}

@@ -16,6 +16,18 @@ def _normalize_type(marker_type: str) -> str:
     return t
 
 
+def _ensure_finite_number(value: float | None, field: str) -> float | None:
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except Exception:
+        raise ValidationError(f"Некорректное значение {field}", field=field)
+    if not (v == v and abs(v) != float("inf")):
+        raise ValidationError(f"Некорректное значение {field}", field=field)
+    return v
+
+
 def _marker_to_dict(row: TripMapMarkerModel, media_rows: list[dict] | None = None) -> dict:
     return {
         "id": row.id,
@@ -76,6 +88,7 @@ def create_trip_map_marker(*, trip_id: str, marker_type: str, lat: float, lng: f
             text = (text or "").strip() or None
         else:
             text = None
+        sort_order = _ensure_finite_number(sort_order, "sort_order")
         if sort_order is None:
             # put new markers at end (max+1)
             max_row = session.query(TripMapMarkerModel.sort_order).filter_by(trip_id=trip_id).order_by(TripMapMarkerModel.sort_order.desc()).first()
@@ -114,6 +127,7 @@ def update_trip_map_marker(*, trip_id: str, marker_id: str, lat: float | None = 
             if row.type != "note":
                 raise ValidationError("Текст поддерживается только для заметок", field="text")
             row.text = (text or "").strip() or None
+        sort_order = _ensure_finite_number(sort_order, "sort_order")
         if sort_order is not None:
             row.sort_order = float(sort_order)
         row.updated_at = _utcnow()
@@ -284,7 +298,7 @@ def reorder_trip_map_markers(*, trip_id: str, ordered_ids: list[str], db=None) -
                 continue
             row = by_id.get(mid)
             if row is None:
-                continue
+                raise ValidationError("Маркер для сортировки не найден", field="ordered_ids")
             row.sort_order = order
             row.updated_at = _utcnow()
             seen.add(mid)

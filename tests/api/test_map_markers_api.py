@@ -171,3 +171,58 @@ def test_map_markers_permissions(client, register_user, upload_dir):
     assert r.status_code == 200
     r = client.get(f"/trips/{trip_id}/map-markers", headers=h2)
     assert r.status_code == 200
+
+
+def test_map_markers_negative_cases(client, register_user, upload_dir):
+    _, h1 = register_user()
+    _, h2 = register_user()
+    trip_id = _create_trip(client, h1, name="Neg")
+    other_trip = _create_trip(client, h2, name="Other")
+
+    # invalid type
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=h1, json={"type": "bad", "lat": 1, "lng": 2})
+    assert r.status_code == 422
+
+    # create note
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=h1, json={"type": "note", "lat": 1, "lng": 2, "text": "ok"})
+    assert r.status_code == 200
+    note_id = r.json()["marker"]["id"]
+
+    # cannot update text on non-note marker
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=h1, json={"type": "photo", "lat": 1, "lng": 2})
+    photo_id = r.json()["marker"]["id"]
+    r = client.patch(f"/trips/{trip_id}/map-markers/{photo_id}", headers=h1, json={"text": "nope"})
+    assert r.status_code == 400
+
+    # attach to note marker forbidden
+    m1 = _upload_media(client, h1, trip_id, "n1.jpg")
+    r = client.post(f"/trips/{trip_id}/map-markers/{note_id}/media", headers=h1, json={"media_ids": [m1]})
+    assert r.status_code == 400
+
+    # media from another trip cannot be attached
+    foreign_media = _upload_media(client, h2, other_trip, "foreign.jpg")
+    r = client.post(f"/trips/{trip_id}/map-markers/{photo_id}/media", headers=h1, json={"media_ids": [foreign_media]})
+    assert r.status_code == 400
+
+    # non-existent marker
+    r = client.patch(f"/trips/{trip_id}/map-markers/missing", headers=h1, json={"lat": 2})
+    assert r.status_code == 404
+    r = client.delete(f"/trips/{trip_id}/map-markers/missing", headers=h1)
+    assert r.status_code == 404
+
+    # detach missing link
+    r = client.delete(f"/trips/{trip_id}/map-markers/{photo_id}/media/{m1}", headers=h1)
+    assert r.status_code == 404
+
+    # reorder unknown id
+    r = client.post(f"/trips/{trip_id}/map-markers/reorder", headers=h1, json={"ordered_ids": [note_id, "missing"]})
+    assert r.status_code == 400
+
+    # non-owner cannot mutate
+    r = client.post(f"/trips/{trip_id}/map-markers/reorder", headers=h2, json={"ordered_ids": [note_id]})
+    assert r.status_code == 403
+    r = client.post(f"/trips/{trip_id}/map-markers/{photo_id}/media", headers=h2, json={"media_ids": [m1]})
+    assert r.status_code == 403
+    r = client.delete(f"/trips/{trip_id}/map-markers/{note_id}", headers=h2)
+    assert r.status_code == 403
+
