@@ -552,22 +552,25 @@ export default function TripDetailPage() {
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
       />
-      <TripRouteSettingsPanel
-        trip={trip}
-        isOwner={isOwner}
-        uploadingRoute={uploadingRoute}
-        routeError={routeError}
-        routeInfoDisplay={routeInfoDisplay}
-        routePoints={routePoints}
-        showRoutePoints={showRoutePoints}
-        downsampledRoutePoints={downsampledRoutePoints}
-        onUploadRoute={onUploadRoute}
-        setShowRoutePoints={setShowRoutePoints}
-        actionError={actionError}
-        isDrawingRoute={isDrawingRoute}
-      />
+      <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", flexWrap: "wrap", mt: 1 }}>
+        <Box sx={{ flex: "1 1 420px", minWidth: 280 }}>
+          <TripRouteSettingsPanel
+            trip={trip}
+            isOwner={isOwner}
+            uploadingRoute={uploadingRoute}
+            routeError={routeError}
+            routeInfoDisplay={routeInfoDisplay}
+            routePoints={routePoints}
+            showRoutePoints={showRoutePoints}
+            downsampledRoutePoints={downsampledRoutePoints}
+            onUploadRoute={onUploadRoute}
+            setShowRoutePoints={setShowRoutePoints}
+            actionError={actionError}
+            isDrawingRoute={isDrawingRoute}
+          />
+        </Box>
 
-      <Box id="trip-info-tabs" sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
+        <Box id="trip-info-tabs" sx={{ flex: "1 1 420px", minWidth: 280, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
         <Tabs
           value={infoTab}
           onChange={(_, v) => setInfoTab(v)}
@@ -621,6 +624,7 @@ export default function TripDetailPage() {
           {infoTab === "stickers" && (
             <Typography color="text.secondary">Стикеры скоро появятся.</Typography>
           )}
+        </Box>
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
