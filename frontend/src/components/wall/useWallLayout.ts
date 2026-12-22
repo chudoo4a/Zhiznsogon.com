@@ -62,6 +62,8 @@ export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: nu
   return next;
 }
 
+const WALL_LAYOUT_PENDING_KEY = "wall_layout_pending_v1";
+
 export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId: string) => string | null | undefined) {
   const [layout, setLayout] = useState<Record<string, WallRect>>({});
   const layoutRef = useRef<Record<string, WallRect>>({});
@@ -72,6 +74,36 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
   useEffect(() => { getExpectedUpdatedAtRef.current = getExpectedUpdatedAt; }, [getExpectedUpdatedAt]);
+
+  useEffect(() => {
+    const flushPending = async () => {
+      const raw = localStorage.getItem(WALL_LAYOUT_PENDING_KEY);
+      if (!raw) return;
+      try {
+        const payload = JSON.parse(raw);
+        if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) {
+          localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
+          return;
+        }
+        setSaveStatus('saving');
+        await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(payload) });
+        localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
+        setSaveStatus('saved');
+        window.setTimeout(() => setSaveStatus((s) => s === 'saved' ? 'idle' : s), 1200);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
+        if (conflict) {
+          localStorage.removeItem(WALL_LAYOUT_PENDING_KEY);
+          setSaveStatus('conflict');
+        }
+        // keep pending for next attempt on transient/network errors
+      }
+    };
+    void flushPending();
+    window.addEventListener('online', flushPending);
+    return () => window.removeEventListener('online', flushPending);
+  }, []);
 
   useEffect(() => {
     const m = Math.max(10, ...trips.map(t => typeof t.wall_order === 'number' ? t.wall_order : 0));
@@ -154,7 +186,15 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
       if (lastErr) {
         appLog.warn('wall.layout.save_failed', { message: lastErr instanceof Error ? lastErr.message : String(lastErr) });
         const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
-        setSaveStatus(msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена') ? 'conflict' : 'error');
+        const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
+        if (!conflict) {
+          try { localStorage.setItem(WALL_LAYOUT_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+        } else {
+          try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
+        }
+        setSaveStatus(conflict ? 'conflict' : 'error');
+      } else {
+        try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
       }
     }
     window.addEventListener('mousemove', onMove);
