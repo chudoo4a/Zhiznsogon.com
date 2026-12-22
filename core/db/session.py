@@ -6,7 +6,11 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session, sessionmaker
 
+import logging
+
 from core.error_handling import ErrorCodes, TravelError
+
+logger = logging.getLogger(__name__)
 
 _engine = None
 _session_factory: sessionmaker | None = None
@@ -55,7 +59,7 @@ def _run_after_commit_callbacks(db: Session) -> None:
             fn(*args, **kwargs)
         except Exception:
             # Best-effort side effects; DB transaction already committed.
-            pass
+            logger.warning("after_commit callback failed: %s", getattr(fn, "__name__", repr(fn)), exc_info=True)
 
 
 def commit_db(db: Session) -> None:

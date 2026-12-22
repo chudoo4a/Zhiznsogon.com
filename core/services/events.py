@@ -1,10 +1,10 @@
-from core.database import get_trip_by_id, get_user_by_id, list_trip_events
+from core.database import get_user_by_id, list_trip_events
 
 
 def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: str | None, db=None) -> list[dict]:
     """List trip events collapsed by same user+trip+type within a 15-minute window."""
     safe_limit = max(1, min(int(limit), 200))
-    # Filter visibility in SQL before limit to avoid private-event starvation (#36).
+    # Visibility is filtered in SQL before limit to avoid private-event starvation (#36).
     raw = list_trip_events(limit=max(safe_limit * 3, 50), q=q, db=db, current_user_id=current_user_id)
     window_sec = 15 * 60
     collapsed = []
@@ -25,18 +25,8 @@ def list_collapsed_trip_events(*, q: str | None, limit: int, current_user_id: st
         collapsed.append((e, 1))
 
     user_cache: dict[str, str] = {}
-    trip_cache: dict[str, object] = {}
     items = []
     for e, count in collapsed[:safe_limit]:
-        trip = trip_cache.get(e.trip_id)
-        if e.trip_id not in trip_cache:
-            trip = get_trip_by_id(e.trip_id, db=db)
-            trip_cache[e.trip_id] = trip
-        if trip is None:
-            continue
-        visibility = getattr(trip, "visibility", "private") or "private"
-        if not (current_user_id and trip.user_id == current_user_id) and visibility != "public":
-            continue
         uid = e.user_id
         if uid not in user_cache:
             u = get_user_by_id(uid, db=db)

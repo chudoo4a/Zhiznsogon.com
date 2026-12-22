@@ -31,13 +31,14 @@ def set_auth_cookie(response, token: str, remember: bool = False) -> None:
 def resolve_user_from_token(*, token: str | None, db):
     if not token:
         raise UnauthorizedError("Требуется авторизация")
+    payload = decode_access_token(token)
     try:
-        payload = decode_access_token(token)
         user = get_user_by_id(payload["sub"], db=db)
-        token_ph = payload.get("ph")
-        if user is not None and (not token_ph or token_ph != password_fingerprint(user.password_hash)):
-            user = None
     except Exception:
+        logger.exception("auth.resolve_user.db_error")
+        raise
+    token_ph = payload.get("ph")
+    if user is not None and (not token_ph or token_ph != password_fingerprint(user.password_hash)):
         user = None
     if user is None:
         raise UnauthorizedError("Требуется авторизация")
