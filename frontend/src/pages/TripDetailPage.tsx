@@ -87,6 +87,8 @@ export default function TripDetailPage() {
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string; kind?: string }>>([]);
+  const notesRef = useRef(notes);
+  useEffect(() => { notesRef.current = notes; }, [notes]);
   const [savingNote, setSavingNote] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
@@ -145,8 +147,7 @@ export default function TripDetailPage() {
   useEffect(() => { void loadCalculatorPoints(); }, [id]);
 
   async function bindMediaToCoords(mediaId: string, lat: number, lng: number) {
-    if (!id) return;
-    await apiFetch(`/trips/${id}/media/${mediaId}/bind`, { method: "POST", body: JSON.stringify({ lat, lng }) });
+    await apiFetch(`/media/${mediaId}`, { method: "PATCH", body: JSON.stringify({ lat, lng }) });
   }
 
   async function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
@@ -170,7 +171,7 @@ export default function TripDetailPage() {
     }
     if (tool === "photo") {
       const marker = { id: `photo-${Date.now()}`, lat, lng, kind: "photo", mediaId: null, created_at: new Date().toISOString() } as any;
-      persistNotes([marker, ...notes]);
+      persistNotes([marker, ...(notesRef.current || [])]);
       return;
     }
     // album
@@ -948,7 +949,7 @@ export default function TripDetailPage() {
                 if (!droppedTool) return;
                 setSavingNote(true);
                 try {
-                  const next = [{ id: `note-${Date.now()}`, lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim(), created_at: new Date().toISOString(), kind: "note" } as any, ...notes];
+                  const next = [{ id: `note-${Date.now()}`, lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim(), created_at: new Date().toISOString(), kind: "note" } as any, ...(notesRef.current || [])];
                   persistNotes(next);
                   setDroppedTool(null);
                   setNoteDraft("");
@@ -1030,7 +1031,7 @@ export default function TripDetailPage() {
                           try {
                             setActionError(null);
                             await bindMediaToCoords(m.id, marker.lat, marker.lng);
-                            persistNotes(notes.map((n: any) => n.id === marker.id ? { ...n, mediaId: m.id } : n));
+                            persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaId: m.id } : n));
                             setPhotoMarkerPickId(null);
                             await loadData();
                           } catch (err) {
