@@ -89,7 +89,7 @@ export function TripRouteMapView(props: MapViewProps) {
     <>
       <MapController center={center} zoom={propZoom} fitKey={fitKey} />
       <MapClickHandler bindMediaId={canEdit ? bindMediaId : null} onPick={onPickMap} isDrawingRoute={canEdit && !!isDrawingRoute} onAddDrawPoint={onAddDrawPoint} />
-      {drawnPoints.length > 1 && (
+      {drawnPoints.length > 1 && !focusedSegmentId && (
         <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
       )}
       {routeSegments.filter((seg) => !focusedSegmentId || seg.id === focusedSegmentId).map((seg) => {
@@ -105,7 +105,7 @@ export function TripRouteMapView(props: MapViewProps) {
           <Polyline key={`seg-${seg.id}`} positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: seg.color, weight: 7, opacity: 0.95 }} eventHandlers={{ click: () => { if (!bindMediaId && !isDrawingRoute) onSegmentClick?.(seg.id); } }} />,
         ];
       })}
-      {(() => {
+      {!focusedSegmentId && (() => {
         const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
         const valid = selectedMainIdxs.filter((i) => i >= 0 && i < src.length).sort((a,b)=>a-b);
         if (valid.length < 2) return null;
@@ -113,7 +113,7 @@ export function TripRouteMapView(props: MapViewProps) {
         if (pts.length < 2) return null;
         return <Polyline positions={pts.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#ff00ff", weight: 7, opacity: 0.9, dashArray: "10 6" }} />;
       })()}
-      {drawnPoints.map((p, idx) => {
+      {!focusedSegmentId && drawnPoints.map((p, idx) => {
         // Show only main/manual points (and endpoints when no manual points exist) to avoid clutter.
         const manualOnly = drawnPoints.filter((x) => x.manual);
         const showMarker = manualOnly.length > 0 ? !!p.manual : (idx === 0 || idx === drawnPoints.length - 1);

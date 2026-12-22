@@ -8,6 +8,7 @@ import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 import { haversineKm } from "../../utils/geo";
 import { AppButton } from "../ui";
+import { RouteInfoMenu, type SegmentInfo } from "./RouteInfoMenu";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
 type MediaItem = any;
@@ -51,6 +52,9 @@ type Props = {
   onDeleteRouteSegment?: (id: string) => void;
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
+  onFocusSegment?: (id: string | null) => void;
+  routeDistanceKm?: number;
+  segmentInfos?: SegmentInfo[];
 };
 
 export function TripRoutePanel(p: Props) {
@@ -153,6 +157,12 @@ export function TripRoutePanel(p: Props) {
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />
+        <RouteInfoMenu
+          distanceKm={p.routeDistanceKm ?? 0}
+          segments={p.segmentInfos ?? []}
+          focusedSegmentId={p.focusedSegmentId ?? null}
+          onFocusSegment={(id) => p.onFocusSegment?.(id)}
+        />
         <div
           style={{ position: "absolute", right: 4, bottom: 4, width: 16, height: 16, cursor: "nwse-resize", background: "linear-gradient(135deg, transparent 50%, #666 50%)", borderRadius: 2, zIndex: 1000 }}
           onMouseDown={p.startResize}

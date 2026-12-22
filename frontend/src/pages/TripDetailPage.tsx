@@ -76,7 +76,6 @@ export default function TripDetailPage() {
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
-  const [routeInfoOpen, setRouteInfoOpen] = useState(false);
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
   useEffect(() => {
@@ -442,6 +441,10 @@ export default function TripDetailPage() {
         onCreateRouteSegment={createRouteSegment}
         onDeleteRouteSegment={deleteRouteSegment}
         onSegmentClick={setActiveSegmentId}
+        focusedSegmentId={focusedSegmentId}
+        onFocusSegment={setFocusedSegmentId}
+        routeDistanceKm={routeInfoDisplay?.distanceKm ?? 0}
+        segmentInfos={segmentInfos}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -508,49 +511,11 @@ export default function TripDetailPage() {
           selectedMainIdxs={selectedMainIdxs}
           onSegmentClick={setActiveSegmentId}
           focusedSegmentId={focusedSegmentId}
+          onFocusSegment={setFocusedSegmentId}
+          routeDistanceKm={routeInfoDisplay?.distanceKm ?? 0}
+          segmentInfos={segmentInfos}
         />
       )}
-      <Box sx={{ position: "fixed", top: 76, right: 16, zIndex: 1300, "@media print": { display: "none" } }}>
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 0.5 }}>
-          <AppButton size="small" variant="contained" onClick={() => setRouteInfoOpen((v) => !v)}>
-            {routeInfoOpen ? "Скрыть инфо" : "Инфо маршрута"}
-          </AppButton>
-        </Box>
-        {routeInfoOpen && (
-          <Box sx={{ width: { xs: "min(320px, calc(100vw - 32px))", sm: 340 }, maxHeight: "60vh", overflowY: "auto", p: 1.25, borderRadius: 2, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid #9bbad1", boxShadow: "0 8px 24px rgba(0,0,0,0.18)", backdropFilter: "blur(6px)" }}>
-            <Typography sx={{ fontWeight: 700, mb: 0.5, color: "#1a2b3c" }}>Маршрут</Typography>
-            <Typography variant="body2" sx={{ color: "#1a2b3c" }}>Общая дистанция: <strong>{(routeInfoDisplay?.distanceKm ?? 0).toFixed(2)} км</strong></Typography>
-            {segmentInfos.length > 0 && (
-              <Box sx={{ mt: 1 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5, color: "#1a2b3c" }}>Отрезки</Typography>
-                {segmentInfos.map((seg) => (
-                  <Box key={seg.id}>
-                    {seg.gapBeforeKm != null && seg.gapBeforeKm > 0.01 && (
-                      <Typography variant="caption" sx={{ display: "block", pl: 1, py: 0.25, color: "#5b6a75" }}>↕ между отрезками: {seg.gapBeforeKm.toFixed(2)} км</Typography>
-                    )}
-                    <Box
-                      onClick={() => setFocusedSegmentId((cur) => cur === seg.id ? null : seg.id)}
-                      sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.75, py: 0.5, borderRadius: 1, cursor: "pointer", bgcolor: focusedSegmentId === seg.id ? "rgba(120,170,220,0.35)" : "transparent", "&:hover": { bgcolor: "rgba(120,170,220,0.2)" } }}
-                    >
-                      <Box sx={{ width: 12, height: 12, borderRadius: 0.5, bgcolor: seg.color, border: "1px solid rgba(0,0,0,0.15)", flexShrink: 0 }} />
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" sx={{ color: "#1a2b3c", lineHeight: 1.2 }}>Отрезок {seg.idx + 1}: {seg.distanceKm.toFixed(2)} км</Typography>
-                        <Typography variant="caption" sx={{ color: "#5b6a75" }}>{seg.pointCount} точек{focusedSegmentId === seg.id ? " • показан на карте" : ""}</Typography>
-                      </Box>
-                    </Box>
-                  </Box>
-                ))}
-                {focusedSegmentId && (
-                  <AppButton size="small" variant="text" sx={{ mt: 0.5 }} onClick={() => setFocusedSegmentId(null)}>Показать весь маршрут</AppButton>
-                )}
-              </Box>
-            )}
-            {segmentInfos.length === 0 && (
-              <Typography variant="caption" sx={{ display: "block", mt: 0.75, color: "#5b6a75" }}>Отрезков нет</Typography>
-            )}
-          </Box>
-        )}
-      </Box>
       {activeSegmentId && (() => {
         const seg = routeSegments.find(s => s.id === activeSegmentId);
         if (!seg) return null;

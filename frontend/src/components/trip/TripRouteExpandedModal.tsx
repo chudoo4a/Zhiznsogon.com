@@ -2,6 +2,7 @@ import { MapContainer } from "react-leaflet";
 import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
 import { TripRouteMapView } from "./TripRouteMapView";
+import { RouteInfoMenu, type SegmentInfo } from "./RouteInfoMenu";
 import { AppButton } from "../ui";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
@@ -35,6 +36,9 @@ type Props = {
   selectedMainIdxs?: number[];
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
+  onFocusSegment?: (id: string | null) => void;
+  routeDistanceKm?: number;
+  segmentInfos?: SegmentInfo[];
 };
 
 export function TripRouteExpandedModal(p: Props) {
@@ -73,6 +77,12 @@ export function TripRouteExpandedModal(p: Props) {
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />
+        <RouteInfoMenu
+          distanceKm={p.routeDistanceKm ?? 0}
+          segments={p.segmentInfos ?? []}
+          focusedSegmentId={p.focusedSegmentId ?? null}
+          onFocusSegment={(id) => p.onFocusSegment?.(id)}
+        />
         {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0) && (
           <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: 8, fontSize: 13, zIndex: 2001 }}>
             <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
