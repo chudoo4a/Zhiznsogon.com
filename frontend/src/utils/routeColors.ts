@@ -43,20 +43,30 @@ function segmentsIntersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) {
 function routesIntersectOrClose(ptsA: Pt[], ptsB: Pt[]) {
   if (ptsA.length === 0 || ptsB.length === 0) return false;
   const ba = bbox(ptsA), bb = bbox(ptsB);
-  if (!boxesClose(ba, bb, 0.9)) return false;
+  if (!boxesClose(ba, bb, 1.2)) return false;
+  // start/end points are often visually important (same city / nearby starts)
+  const anchorsA = [ptsA[0], ptsA[ptsA.length - 1]];
+  const anchorsB = [ptsB[0], ptsB[ptsB.length - 1]];
+  for (const a of anchorsA) {
+    for (const b of anchorsB) {
+      const dlat = a.lat - b.lat;
+      const dlng = a.lng - b.lng;
+      if (dlat * dlat + dlng * dlng < 0.2 * 0.2) return true; // ~22km for start/end proximity
+    }
+  }
   // sample points for cheap proximity check
-  const stepA = Math.max(1, Math.floor(ptsA.length / 60));
-  const stepB = Math.max(1, Math.floor(ptsB.length / 60));
+  const stepA = Math.max(1, Math.floor(ptsA.length / 80));
+  const stepB = Math.max(1, Math.floor(ptsB.length / 80));
   for (let i = 0; i < ptsA.length; i += stepA) {
     for (let j = 0; j < ptsB.length; j += stepB) {
       const dlat = ptsA[i].lat - ptsB[j].lat;
       const dlng = ptsA[i].lng - ptsB[j].lng;
-      if (dlat * dlat + dlng * dlng < 0.07 * 0.07) return true; // ~7-8km proximity
+      if (dlat * dlat + dlng * dlng < 0.15 * 0.15) return true; // ~16km proximity
     }
   }
   // sparse segment intersection check
-  const sa = Math.max(1, Math.floor(ptsA.length / 35));
-  const sb = Math.max(1, Math.floor(ptsB.length / 35));
+  const sa = Math.max(1, Math.floor(ptsA.length / 40));
+  const sb = Math.max(1, Math.floor(ptsB.length / 40));
   for (let i = 0; i < ptsA.length - 1; i += sa) {
     for (let j = 0; j < ptsB.length - 1; j += sb) {
       if (segmentsIntersect(ptsA[i], ptsA[Math.min(i + sa, ptsA.length - 1)], ptsB[j], ptsB[Math.min(j + sb, ptsB.length - 1)])) return true;
@@ -90,9 +100,14 @@ export function assignRouteColors<T extends { id: string; route_points?: Pt[] | 
     // pick first unused palette color; if all used, pick least-used among neighbors
     let chosen = PALETTE.find(c => !used.has(c));
     if (!chosen) {
-      // fallback by hash
-      let h = 0; for (let i = 0; i < t.id.length; i++) h = (h * 31 + t.id.charCodeAt(i)) >>> 0;
-      chosen = PALETTE[h % PALETTE.length];
+      // fallback: least used among neighbors to minimize collisions
+      const counts = new Map<string, number>();
+      for (const c of PALETTE) counts.set(c, 0);
+      for (const nid of neighbors.get(t.id) || []) {
+        const c = colorById[nid];
+        if (c) counts.set(c, (counts.get(c) || 0) + 1);
+      }
+      chosen = [...counts.entries()].sort((a, b) => a[1] - b[1])[0]?.[0] || PALETTE[0];
     }
     colorById[t.id] = chosen;
   }
@@ -115,12 +130,3 @@ export function offsetRoutePoints<T extends Pt>(pts: T[], routeId: string): T[] 
   return pts.map((p) => ({ ...p, lat: p.lat + d, lng: p.lng + d * 0.55 }));
 }
 
-// Different dash patterns make same-road routes distinguishable at far zoom levels.
-export function getRouteDash(routeId: string): string | undefined {
-  let h = 0;
-  for (let i = 0; i < routeId.length; i++) h = (h * 31 + routeId.charCodeAt(i)) | 0;
-  const bucket = ((h % 3) + 3) % 3;
-  if (bucket === 0) return undefined; // solid
-  if (bucket === 1) return "12 10";
-  return "4 10";
-}
