@@ -78,7 +78,7 @@ export default function TripDetailPage() {
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
-  const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers" | "notes" | "calculator">("album");
+  const [infoTab, setInfoTab] = useState<"description" | "album" | "notes" | "calculator">("album");
   const [expensesOpen, setExpensesOpen] = useState(false);
   const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
   const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
@@ -98,7 +98,7 @@ export default function TripDetailPage() {
   const [photoZoom, setPhotoZoom] = useState(1);
   const [albumPreviewMarkerId, setAlbumPreviewMarkerId] = useState<string | null>(null);
 
-  function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
+  function openInfoTab(tab: "description" | "album" | "notes" | "calculator") {
     setInfoTab(tab);
     requestAnimationFrame(() => {
       document.getElementById("trip-info-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -752,7 +752,6 @@ export default function TripDetailPage() {
         >
           <Tab value="description" label="Описание" />
           <Tab value="album" label={`Альбом (${media.length})`} />
-          <Tab value="stickers" label="Стикеры" />
           <Tab value="notes" label="Заметки" />
           <Tab value="calculator" label="Калькулятор" />
         </Tabs>
@@ -785,10 +784,6 @@ export default function TripDetailPage() {
               onOpenDelete={setPendingDeleteId}
               onDelete={(mid) => void onDeleteMedia(mid)}
             />
-          )}
-
-          {infoTab === "stickers" && (
-            <Typography color="text.secondary">Стикеры скоро появятся.</Typography>
           )}
 
           {infoTab === "notes" && (
