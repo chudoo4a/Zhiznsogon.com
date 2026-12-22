@@ -88,7 +88,7 @@ function FitBounds({ points, fitKey, defaultCenter, defaultZoom }: { points: Arr
       return;
     }
     if (points.length === 0) {
-      map.setView(defaultCenter, defaultZoom);
+      // Selected trip but points not loaded yet — wait for points.
       return;
     }
     if (points.length === 1) {
@@ -96,7 +96,7 @@ function FitBounds({ points, fitKey, defaultCenter, defaultZoom }: { points: Arr
       return;
     }
     const bounds = L.latLngBounds(points.map((p) => L.latLng(p[0], p[1])));
-    map.fitBounds(bounds, { padding: [40, 40] });
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
   }, [fitKey, points, map, defaultCenter, defaultZoom]);
   return null;
 }
