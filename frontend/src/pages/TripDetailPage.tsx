@@ -7,6 +7,7 @@ import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
 import { snapToRoute, haversineKm } from "../utils/geo";
+import { routeByRoads } from "../utils/geoSearch";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
@@ -74,6 +75,7 @@ export default function TripDetailPage() {
   const [selectedMainIdxs, setSelectedMainIdxs] = useState<number[]>([]);
   type RouteSegment = {id:string;color:string;pointIdxs:number[];comment?:string};
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
+  const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const segmentsBaselineRef = useRef<RouteSegment[]>([]);
@@ -87,7 +89,7 @@ export default function TripDetailPage() {
   }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
-  const { drawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, updateDrawPoint, deleteDrawPoint, moveDrawPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
+  const { drawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, updateDrawPoint, deleteDrawPoint, moveDrawPoint, replaceDrawnPoints, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
@@ -117,6 +119,91 @@ export default function TripDetailPage() {
     startDrawingRouteHook(basePoints);
     setBindMediaId(null);
   }
+  function simplifyRouteByDistance(points: {lat:number;lng:number}[], minKm = 1) {
+    if (points.length <= 2) return points;
+    const result = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+      const prev = result[result.length - 1];
+      const d = haversineKm(prev as any, points[i] as any);
+      if (d >= minKm) result.push(points[i]);
+    }
+    const last = points[points.length - 1];
+    const lastKept = result[result.length - 1];
+    if (lastKept.lat !== last.lat || lastKept.lng !== last.lng) result.push(last);
+    return result;
+  }
+
+  async function handleUpdateDrawPoint(idx: number, lat: number, lng: number) {
+    const prev = drawnPointsRef.current;
+    if (idx < 0 || idx >= prev.length) return;
+    const isManual = !!prev[idx]?.manual;
+    if (!useRoadRouting || !isDrawingRoute || !isManual) {
+      updateDrawPoint(idx, lat, lng);
+      return;
+    }
+
+    // Road-routing drag for manual point: rebuild neighboring segments.
+    const moved = { ...prev[idx], lat, lng, manual: true };
+    let prevManual = -1;
+    for (let i = idx - 1; i >= 0; i--) { if (prev[i].manual) { prevManual = i; break; } }
+    let nextManual = -1;
+    for (let i = idx + 1; i < prev.length; i++) { if (prev[i].manual) { nextManual = i; break; } }
+
+    try {
+      const leftPtsRaw = prevManual >= 0 ? await routeByRoads(prev[prevManual], moved) : [moved];
+      const rightPtsRaw = nextManual >= 0 ? await routeByRoads(moved, prev[nextManual]) : [moved];
+      const leftSimplified = (prevManual >= 0 && leftPtsRaw.length > 2) ? simplifyRouteByDistance(leftPtsRaw as any, 1) : leftPtsRaw;
+      const rightSimplified = (nextManual >= 0 && rightPtsRaw.length > 2) ? simplifyRouteByDistance(rightPtsRaw as any, 1) : rightPtsRaw;
+
+      const leftSeg = prevManual >= 0
+        ? leftSimplified.slice(1).map((p: any, i: number, arr: any[]) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null, manual: i === arr.length - 1, label: i === arr.length - 1 ? (prev[idx].label ?? null) : null }))
+        : [{ ...moved, label: prev[idx].label ?? null }];
+      // ensure moved point is manual
+      if (leftSeg.length > 0) { leftSeg[leftSeg.length - 1].manual = true; leftSeg[leftSeg.length - 1].label = prev[idx].label ?? null; leftSeg[leftSeg.length - 1].lat = lat; leftSeg[leftSeg.length - 1].lng = lng; }
+
+      const rightSeg = nextManual >= 0
+        ? rightSimplified.slice(1).map((p: any, i: number, arr: any[]) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null, manual: i === arr.length - 1, label: i === arr.length - 1 ? (prev[nextManual].label ?? null) : null }))
+        : [];
+
+      let rebuilt: any[];
+      if (prevManual >= 0 && nextManual >= 0) {
+        rebuilt = [...prev.slice(0, prevManual + 1), ...leftSeg, ...rightSeg, ...prev.slice(nextManual + 1)];
+      } else if (prevManual >= 0) {
+        rebuilt = [...prev.slice(0, prevManual + 1), ...leftSeg];
+      } else if (nextManual >= 0) {
+        rebuilt = [ { ...moved, label: prev[idx].label ?? null, manual: true }, ...rightSeg, ...prev.slice(nextManual + 1) ];
+      } else {
+        rebuilt = prev.map((p, i) => i === idx ? ({ ...p, lat, lng }) : p);
+      }
+      if (rebuilt.length < 1) rebuilt = prev.map((p, i) => i === idx ? ({ ...p, lat, lng }) : p);
+
+      // Remap segment indices by nearest coordinate in rebuilt route.
+      const remapIndex = (oldIdx: number) => {
+        const src = prev[oldIdx];
+        if (!src) return oldIdx;
+        let best = 0;
+        let bestD = Infinity;
+        for (let i = 0; i < rebuilt.length; i++) {
+          const d = (rebuilt[i].lat - src.lat) ** 2 + (rebuilt[i].lng - src.lng) ** 2;
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        // for the dragged point itself, force to its new position
+        if (oldIdx === idx) return best;
+        return best;
+      };
+
+      replaceDrawnPoints(rebuilt);
+      setRouteSegments((segs) => segs.map((seg) => ({
+        ...seg,
+        pointIdxs: Array.from(new Set(seg.pointIdxs.map(remapIndex))).sort((a,b)=>a-b),
+      })));
+    } catch {
+      // Fallback: simple move
+      updateDrawPoint(idx, lat, lng);
+      setActionError("Не удалось проложить по дорогам, точка перенесена по прямой.");
+    }
+  }
+
   async function finishDrawingRoute() {
     if (savingRoute) return;
     if (hasUnsavedChanges()) {
@@ -276,6 +363,8 @@ export default function TripDetailPage() {
   }, [routePoints, isDrawingRoute, showRoutePoints]);
 
 
+  useEffect(() => { drawnPointsRef.current = drawnPoints; }, [drawnPoints]);
+
   const routeInfoDisplay = useMemo(() => {
     if (lastRouteInfo) return lastRouteInfo;
     if (routePoints.length === 0) return null;
@@ -427,7 +516,7 @@ export default function TripDetailPage() {
         routingBusy={routingBusy}
         onPickMap={onPickMap}
         onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
-        onUpdateDrawPoint={(i, lat, lng) => updateDrawPoint(i, lat, lng)}
+        onUpdateDrawPoint={(i, lat, lng) => { void handleUpdateDrawPoint(i, lat, lng); }}
         onDeleteDrawPoint={(idx) => deleteDrawPoint(idx)}
         onMoveDrawPoint={(idx, dir) => moveDrawPoint(idx, dir)}
         onUnbind={onUnbind}
@@ -503,7 +592,7 @@ export default function TripDetailPage() {
           drawnDistanceKm={drawnDistanceKm}
           onPickMap={onPickMap}
           onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
-          onUpdateDrawPoint={(i, lat, lng) => updateDrawPoint(i, lat, lng)}
+          onUpdateDrawPoint={(i, lat, lng) => { void handleUpdateDrawPoint(i, lat, lng); }}
           onUnbind={onUnbind}
           setActionError={setActionError}
           loadData={loadData}

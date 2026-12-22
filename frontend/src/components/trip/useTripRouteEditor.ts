@@ -153,6 +153,12 @@ export function useTripRouteEditor(opts: {
     setDrawnPoints(next);
   }
 
+  function replaceDrawnPoints(next: RoutePoint[]) {
+    const prev = pointsRef.current;
+    historyRef.current.push([...prev]);
+    setDrawnPoints(next);
+  }
+
   async function saveDrawnRoute(): Promise<boolean> {
     if (!id) return false;
     // allow saving empty route (clear route)
@@ -194,7 +200,7 @@ export function useTripRouteEditor(opts: {
     useRoadRouting, setUseRoadRouting,
     routingBusy,
     addPoint,
-    updateDrawPoint, deleteDrawPoint, moveDrawPoint,
+    updateDrawPoint, deleteDrawPoint, moveDrawPoint, replaceDrawnPoints,
     startDrawingRoute, finishDrawingRoute, clearDrawnRoute, undoLastPoint,
     hasUnsavedChanges, rollbackToBaseline,
     saveDrawnRoute,
