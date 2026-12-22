@@ -302,22 +302,51 @@ export function TripRouteMapView(props: MapViewProps) {
             </Marker>
           );
         }
+        const isFocused = focusedToolMarkerId === m.id;
+        const noteIcon = L.divIcon({
+          className: "",
+          html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:${isFocused ? 'rgba(183,215,239,0.85)' : 'rgba(255,255,255,0.35)'};border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};border-radius:8px;backdrop-filter:blur(2px);box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};color:#1a2b3c;transform:${isFocused ? 'scale(1.08)' : 'scale(1)'};">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+          </div>`,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        });
         return (
-          <CircleMarker
+          <Marker
             key={m.id}
-            center={[m.lat, m.lng]}
-            radius={12}
-            pathOptions={{ color: "#7a5a1f", fillColor: "#ffe7a8", fillOpacity: 0.95, weight: 2 }}
-            eventHandlers={{ click: () => onToolMarkerClick?.({ id: m.id, kind: m.kind }) }}
+            position={[m.lat, m.lng]}
+            icon={noteIcon}
+            eventHandlers={{
+              click: () => {
+                if (selectedToolMarkerId === m.id) {
+                  onToolMarkerClick?.({ id: m.id, kind: m.kind });
+                } else {
+                  setSelectedToolMarkerId(m.id);
+                }
+              },
+            }}
           >
-            <Popup>
-              <div style={{ fontSize: 12, maxWidth: 240, whiteSpace: "pre-wrap" }}>
-                <b>Заметка</b>
-                {m.text ? <div style={{ marginTop: 4 }}>{m.text}</div> : null}
-                <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
+            <Popup closeButton={false} eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
+              <div style={{ fontSize: 12, minWidth: 180, maxWidth: 260 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                  <b style={{ color: "#1a2b3c", lineHeight: 1.2 }}>Заметка</b>
+                  <button
+                    type="button"
+                    title="Удалить заметку"
+                    aria-label="Удалить заметку"
+                    onClick={() => onDeleteToolMarker?.({ id: m.id, kind: m.kind })}
+                    style={{ border: "none", background: "transparent", color: "#c62828", cursor: "pointer", fontSize: 18, lineHeight: 1, padding: 0, marginTop: -2 }}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div style={{ marginTop: 6, color: "#1a2b3c", whiteSpace: "pre-wrap" }}>
+                  {m.text ? (m.text.length > 140 ? `${m.text.slice(0, 140)}…` : m.text) : <span style={{ color: "#5b6a75" }}>Пустая заметка</span>}
+                </div>
+                <div style={{ marginTop: 8, color: "#5b6a75" }}>Повторный клик по маркеру — открыть заметку.</div>
               </div>
             </Popup>
-          </CircleMarker>
+          </Marker>
         );
       })}
     </>

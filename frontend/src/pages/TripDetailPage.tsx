@@ -86,8 +86,10 @@ export default function TripDetailPage() {
   const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
-  const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>>([]);
+  const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string; kind?: string }>>([]);
   const [savingNote, setSavingNote] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
 
   function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
@@ -634,10 +636,22 @@ export default function TripDetailPage() {
           if (m.kind === "calculator") {
             setActiveCalculatorPointId(m.id);
             setExpensesOpen(true);
+          } else if (m.kind === "note") {
+            const note = notes.find((n: any) => n.id === m.id);
+            if (note) {
+              setEditingNoteId(note.id);
+              setNoteDraft(note.text || "");
+            }
           }
         }}
         onDeleteToolMarker={(m) => {
-          if (m.kind === "calculator") void deleteCalculatorPoint(m.id);
+          if (m.kind === "calculator") {
+            void deleteCalculatorPoint(m.id);
+          } else if (m.kind === "note") {
+            if (!window.confirm("Удалить заметку?")) return;
+            persistNotes(notes.filter((n: any) => n.id !== m.id));
+            if (editingNoteId === m.id) { setEditingNoteId(null); setNoteDraft(""); }
+          }
         }}
         focusedToolMarkerId={focusedCalculatorPointId}
       />
@@ -725,15 +739,45 @@ export default function TripDetailPage() {
 
           {infoTab === "notes" && (
             notes.filter((n: any) => n.kind !== "calculator").length === 0 ? (
-              <Typography color="text.secondary">Заметок пока нет. Перетащите иконку «Заметка» с карты на нужную точку.</Typography>
+              <Typography color="text.secondary">Заметок пока нет. Перетащите иконку «Заметка» с бокового меню на карту.</Typography>
             ) : (
               <Box sx={{ display: "grid", gap: 1 }}>
                 {notes.filter((n: any) => n.kind !== "calculator").map((n: any) => (
-                  <Box key={n.id} sx={{ p: 1.25, border: "1px solid #9bbad1", borderRadius: 1.5, bgcolor: "#fff" }}>
+                  <Box
+                    key={n.id}
+                    draggable
+                    onDragStart={() => setDragNoteId(n.id)}
+                    onDragOver={(e) => { e.preventDefault(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (!dragNoteId || dragNoteId === n.id) return;
+                      const list = notes.filter((x: any) => x.kind !== "calculator");
+                      const from = list.findIndex((x: any) => x.id === dragNoteId);
+                      const to = list.findIndex((x: any) => x.id === n.id);
+                      if (from < 0 || to < 0) return;
+                      const reordered = [...list];
+                      const [moved] = reordered.splice(from, 1);
+                      reordered.splice(to, 0, moved);
+                      // preserve calculator markers (if any) at end
+                      const calcs = notes.filter((x: any) => x.kind === "calculator");
+                      persistNotes([...reordered, ...calcs]);
+                      setDragNoteId(null);
+                    }}
+                    onDragEnd={() => setDragNoteId(null)}
+                    onClick={() => {
+                      setFocusedCalculatorPointId(n.id);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    sx={{ p: 1.25, border: dragNoteId === n.id ? "1px dashed #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, bgcolor: dragNoteId === n.id ? "rgba(183,215,239,0.25)" : "#fff", cursor: "grab" }}
+                    title="Клик — показать на карте. Перетащите для изменения порядка."
+                  >
                     <Typography sx={{ whiteSpace: "pre-wrap", color: "#1a2b3c", fontSize: 14 }}>{n.text}</Typography>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 0.75, flexWrap: "wrap" }}>
-                      <Typography sx={{ fontSize: 12, color: "#5b6a75" }}>{Number(n.lat).toFixed(5)}, {Number(n.lng).toFixed(5)}</Typography>
-                      <AppButton size="small" variant="text" color="error" onClick={() => persistNotes(notes.filter((x: any) => x.id !== n.id))}>Удалить</AppButton>
+                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 0.75, flexWrap: "wrap", alignItems: "center" }}>
+                      <Typography sx={{ fontSize: 12, color: "#5b6a75" }}>Заметка на карте</Typography>
+                      <Box sx={{ display: "flex", gap: 0.5 }}>
+                        <AppButton size="small" variant="text" onClick={(e) => { e.stopPropagation(); setEditingNoteId(n.id); setNoteDraft(n.text || ""); }}>Открыть</AppButton>
+                        <AppButton size="small" variant="text" color="error" onClick={(e) => { e.stopPropagation(); if (!window.confirm("Удалить заметку?")) return; persistNotes(notes.filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); }}>Удалить</AppButton>
+                      </Box>
                     </Box>
                   </Box>
                 ))}
@@ -899,6 +943,42 @@ export default function TripDetailPage() {
           </Box>
         </AppModal>
       )}
+
+      {editingNoteId && (() => {
+        const note = notes.find((n: any) => n.id === editingNoteId);
+        if (!note) return null;
+        return (
+          <AppModal
+            open
+            onClose={() => { setEditingNoteId(null); setNoteDraft(""); }}
+            title="Заметка"
+            ariaLabel="Заметка"
+            maxWidth={640}
+          >
+            <Box component="textarea"
+              value={noteDraft}
+              onChange={(e: any) => setNoteDraft(e.target.value)}
+              placeholder="Текст заметки..."
+              style={{ width: "100%", minHeight: 140, padding: 10, borderRadius: 8, border: "1px solid #9bbad1", font: "inherit", color: "#1a2b3c", background: "#F7FBFF", boxSizing: "border-box" }}
+            />
+            <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
+              <AppButton variant="outlined" onClick={() => { setEditingNoteId(null); setNoteDraft(""); }}>Закрыть</AppButton>
+              <AppButton
+                variant="contained"
+                disabled={!noteDraft.trim()}
+                onClick={() => {
+                  persistNotes(notes.map((n: any) => n.id === editingNoteId ? { ...n, text: noteDraft.trim() } : n));
+                  setEditingNoteId(null);
+                  setNoteDraft("");
+                  openInfoTab("notes");
+                }}
+              >
+                Сохранить
+              </AppButton>
+            </Box>
+          </AppModal>
+        );
+      })()}
 
       {activeSegmentId && (() => {
         const seg = routeSegments.find(s => s.id === activeSegmentId);
