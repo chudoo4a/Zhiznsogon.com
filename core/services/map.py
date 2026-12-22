@@ -4,12 +4,10 @@ from core.database import TripModel, UserModel, list_users_with_home_location
 
 
 def get_user_locations(current_user_id: str, db=None) -> list[dict]:
-    # Privacy (P1 #11): expose only current user's location by default.
+    # Show all users with home location; avatar is always visible on map marker.
     users = list_users_with_home_location(db=db)
     items = []
     for u in users:
-        if u.id != current_user_id:
-            continue
         items.append({
             "id": u.id,
             "display_name": u.display_name,
@@ -17,7 +15,7 @@ def get_user_locations(current_user_id: str, db=None) -> list[dict]:
             "avatar_url": f"/auth/avatar?uid={u.id}" if getattr(u, "avatar_path", None) else None,
             "home_lat": u.home_lat,
             "home_lng": u.home_lng,
-            "is_me": True,
+            "is_me": u.id == current_user_id,
         })
     return items
 
@@ -52,11 +50,10 @@ def _trip_map_item(t, current_user_id: str, owner_name: str) -> dict:
 def get_map_trips(*, limit: int = 100, current_user_id: str, db) -> list[dict]:
     safe_limit = max(1, min(int(limit), 200))
     session = db
-    # Visibility policy: own trips + public trips from others.
-    from sqlalchemy import or_
+    # Visibility policy: only public trips on shared map.
     rows = (
         session.query(TripModel)
-        .filter(or_(TripModel.user_id == current_user_id, TripModel.visibility == "public"))
+        .filter(TripModel.visibility == "public")
         .order_by(TripModel.created_at.desc())
         .limit(safe_limit)
         .all()

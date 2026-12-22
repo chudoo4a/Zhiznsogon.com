@@ -191,13 +191,23 @@ def test_top_trips_endpoint(client, register_user):
 
 def test_map_trips_endpoint(client, register_user):
     _, headers = register_user("mapu")
-    client.post("/trips", headers=headers, json={"name": "Map trip", "route_points": [{"lat": 55.75, "lng": 37.61}]})
+    cr = client.post("/trips", headers=headers, json={"name": "Map trip", "route_points": [{"lat": 55.75, "lng": 37.61}]})
+    trip_id = cr.json()["trip"]["id"]
+    # private trip should not be shown on shared map
     r = client.get("/map/trips?limit=10", headers=headers)
     assert r.status_code == 200
     data = r.json()
     assert data["success"] is True
-    assert any(t["name"] == "Map trip" for t in data["trips"])
-    trip = next(t for t in data["trips"] if t["name"] == "Map trip")
+    assert not any(t["name"] == "Map trip" for t in data["trips"])
+
+    # public trip should be shown
+    pub = client.put(f"/trips/{trip_id}", headers=headers, json={"visibility": "public"})
+    assert pub.status_code == 200
+    r2 = client.get("/map/trips?limit=10", headers=headers)
+    assert r2.status_code == 200
+    data2 = r2.json()
+    assert any(t["name"] == "Map trip" for t in data2["trips"])
+    trip = next(t for t in data2["trips"] if t["name"] == "Map trip")
     assert "route_points" in trip
     assert trip["is_owner"] is True
 

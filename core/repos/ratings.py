@@ -73,10 +73,8 @@ def list_top_trips(limit: int = 20, db=None, current_user_id: str | None = None)
             )
             .join(TripRatingModel, TripRatingModel.trip_id == TripModel.id)
         )
-        if current_user_id:
-            q = q.filter(or_(TripModel.user_id == current_user_id, TripModel.visibility == "public"))
-        else:
-            q = q.filter(TripModel.visibility == "public")
+        # Shared "best trips" list shows only public trips.
+        q = q.filter(TripModel.visibility == "public")
         rows = (
             q.group_by(TripModel.id)
             .order_by(func.avg(TripRatingModel.rating).desc(), func.count(TripRatingModel.id).desc(), TripModel.created_at.desc())
