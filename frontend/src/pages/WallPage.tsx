@@ -115,7 +115,17 @@ export default function WallPage() {
   useEffect(() => {
     try { localStorage.setItem("wall_view_mode_v1", viewMode); } catch { /* ignore */ }
   }, [viewMode]);
-  const [showWallBackground, setShowWallBackground] = useState(true);
+  const [showWallBackground, setShowWallBackground] = useState(() => {
+    try {
+      const saved = localStorage.getItem("wall_show_bg_v1");
+      if (saved === "0") return false;
+      if (saved === "1") return true;
+    } catch { /* ignore */ }
+    return true;
+  });
+  useEffect(() => {
+    try { localStorage.setItem("wall_show_bg_v1", showWallBackground ? "1" : "0"); } catch { /* ignore */ }
+  }, [showWallBackground]);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
   const lastConflictReloadRef = useRef(0);
