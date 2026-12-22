@@ -47,19 +47,19 @@ export function TripRouteExpandedModal(p: Props) {
       <div style={{ position: "relative", width: "95vw", height: "90vh", background: "#E5F0FA", borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2001, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
-            <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute}>
+            <AppButton size="small" variant="contained" onClick={p.startDrawingRoute}>
               {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
             </AppButton>
           ) : (
             <>
               <AppButton size="small" variant="contained" onClick={p.finishDrawingRoute}>Закончить</AppButton>
               {p.drawnPoints.length > 0 && (
-                <AppButton size="small" variant="contained" onClick={p.undoLastDrawnPoint}>Отменить точку</AppButton>
+                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint}>Отменить шаг</AppButton>
               )}
-              <AppButton size="small" variant="contained" onClick={p.clearDrawnRoute}>Очистить</AppButton>
+              <AppButton size="small" variant="outlined" color="error" onClick={p.clearDrawnRoute}>Очистить</AppButton>
             </>
           ))}
-          <AppButton size="small" variant="contained" onClick={p.onClose}>Свернуть</AppButton>
+          <AppButton size="small" variant="outlined" onClick={p.onClose}>Свернуть</AppButton>
         </div>
         <MapContainer className="trip-map" center={p.center} zoom={p.mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
