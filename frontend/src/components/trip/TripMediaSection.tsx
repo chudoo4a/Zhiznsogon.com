@@ -24,6 +24,7 @@ export function TripMediaSection(props: {
   bindBusy: boolean;
   selectedMediaId: string | null;
   pendingDeleteId: string | null;
+  title?: string | null;
   onUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   onSelect: (id: string | null) => void;
   onBind: (id: string) => void;
@@ -33,9 +34,11 @@ export function TripMediaSection(props: {
 }) {
   const { media, base, token, isOwner, uploading, uploadError, bindBusy, selectedMediaId, pendingDeleteId } = props;
 
+  const title = props.title === undefined ? `Фото (${media.length})` : props.title;
+
   return (
     <>
-      <Typography variant="h6" component="h3" sx={{ mb: 1 }}>Фото ({media.length})</Typography>
+      {title ? <Typography variant="h6" component="h3" sx={{ mb: 1 }}>{title}</Typography> : null}
       {isOwner && (
         <Box sx={{ mb: 1.5 }}>
           <Box component="label" sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>

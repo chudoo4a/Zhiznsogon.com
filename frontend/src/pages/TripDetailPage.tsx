@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { Box, Typography } from "@mui/material";
+import { Box, Tab, Tabs, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../components/ui";
 import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import L from "leaflet";
@@ -77,6 +77,7 @@ export default function TripDetailPage() {
   const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
+  const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers">("album");
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
@@ -488,7 +489,6 @@ export default function TripDetailPage() {
           </AppButton>
         )}
       </Typography>
-      {trip.description && <Typography sx={{ mt: 1 }}>{trip.description}</Typography>}
       {bindMediaId && (
         <Typography sx={{ color: "#6a1b9a", fontWeight: 600, mt: 1 }}>
           Режим привязки: кликните по карте, чтобы поставить точку для выбранного фото.{" "}
@@ -555,23 +555,62 @@ export default function TripDetailPage() {
         isDrawingRoute={isDrawingRoute}
       />
 
-      <TripMediaSection
-        media={media}
-        base={base}
-        token={null}
-        isOwner={isOwner}
-        uploading={uploading}
-        uploadError={uploadError}
-        bindBusy={bindBusy}
-        selectedMediaId={selectedMediaId}
-        pendingDeleteId={pendingDeleteId}
-        onUpload={onUpload}
-        onSelect={setSelectedMediaId}
-        onBind={(mid) => setBindMediaId(mid)}
-        onUnbind={(mid) => void onUnbind(mid)}
-        onOpenDelete={setPendingDeleteId}
-        onDelete={(mid) => void onDeleteMedia(mid)}
-      />
+      <Box sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
+        <Tabs
+          value={infoTab}
+          onChange={(_, v) => setInfoTab(v)}
+          variant="scrollable"
+          scrollButtons="auto"
+          sx={{
+            minHeight: 42,
+            px: 1,
+            borderBottom: "1px solid #9bbad1",
+            bgcolor: "#d7eaf7",
+            "& .MuiTab-root": { minHeight: 42, textTransform: "none", color: "#1a2b3c", fontWeight: 500 },
+            "& .Mui-selected": { color: "#1a2b3c !important", fontWeight: 700 },
+            "& .MuiTabs-indicator": { backgroundColor: "#1a2b3c" },
+          }}
+        >
+          <Tab value="description" label="Описание" />
+          <Tab value="album" label={`Альбом (${media.length})`} />
+          <Tab value="stickers" label="Стикеры" />
+        </Tabs>
+
+        <Box sx={{ p: 2, bgcolor: "#F7FBFF" }}>
+          {infoTab === "description" && (
+            trip.description?.trim() ? (
+              <Typography sx={{ whiteSpace: "pre-wrap", color: "#1a2b3c" }}>{trip.description}</Typography>
+            ) : (
+              <Typography color="text.secondary">Описание пока не добавлено.</Typography>
+            )
+          )}
+
+          {infoTab === "album" && (
+            <TripMediaSection
+              media={media}
+              base={base}
+              token={null}
+              isOwner={isOwner}
+              uploading={uploading}
+              uploadError={uploadError}
+              bindBusy={bindBusy}
+              selectedMediaId={selectedMediaId}
+              pendingDeleteId={pendingDeleteId}
+              title={null}
+              onUpload={onUpload}
+              onSelect={setSelectedMediaId}
+              onBind={(mid) => setBindMediaId(mid)}
+              onUnbind={(mid) => void onUnbind(mid)}
+              onOpenDelete={setPendingDeleteId}
+              onDelete={(mid) => void onDeleteMedia(mid)}
+            />
+          )}
+
+          {infoTab === "stickers" && (
+            <Typography color="text.secondary">Стикеры скоро появятся.</Typography>
+          )}
+        </Box>
+      </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
 
       {id && <TripExpensesLauncher tripId={id} canEdit={isOwner} />}
