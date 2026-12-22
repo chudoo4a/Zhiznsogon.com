@@ -124,10 +124,10 @@ def test_map_marker_media_attach_uniqueness_and_coords(client, register_user, up
     album = r.json()["marker"]
     assert sorted([x["id"] for x in album["media_items"]]) == sorted([m1, m2])
 
-    # photo marker now has no media
+    # photo marker became empty after move and is auto-removed (policy A)
     r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
     markers = {m["id"]: m for m in r.json()["markers"]}
-    assert markers[photo_marker["id"]]["media_items"] == []
+    assert photo_marker["id"] not in markers
     assert sorted([x["id"] for x in markers[album_marker["id"]]["media_items"]]) == sorted([m1, m2])
 
     # m1 coords updated to album marker coords

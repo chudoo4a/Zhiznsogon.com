@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base(metadata=MetaData())
@@ -221,6 +221,10 @@ class TripMapMarkerModel(Base):
 class TripMapMarkerMediaModel(Base):
     """Photo attached to a map marker (album/photo marker)."""
     __tablename__ = "trip_map_marker_media"
+    __table_args__ = (
+        UniqueConstraint("media_id", name="uq_trip_map_marker_media_media_id"),
+        UniqueConstraint("marker_id", "media_id", name="uq_trip_map_marker_media_marker_media"),
+    )
     id = Column(String, primary_key=True)
     marker_id = Column(String, ForeignKey("trip_map_markers.id", ondelete="CASCADE"), nullable=False, index=True)
     media_id = Column(String, ForeignKey("media.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -247,5 +251,3 @@ Index("ix_trip_map_markers_trip_id", TripMapMarkerModel.trip_id)
 Index("ix_trip_map_markers_trip_type", TripMapMarkerModel.trip_id, TripMapMarkerModel.type)
 Index("ix_trip_map_markers_trip_order", TripMapMarkerModel.trip_id, TripMapMarkerModel.sort_order)
 Index("ix_trip_map_marker_media_marker_id", TripMapMarkerMediaModel.marker_id)
-Index("ix_trip_map_marker_media_media_id", TripMapMarkerMediaModel.media_id, unique=True)
-Index("ix_trip_map_marker_media_marker_media", TripMapMarkerMediaModel.marker_id, TripMapMarkerMediaModel.media_id, unique=True)

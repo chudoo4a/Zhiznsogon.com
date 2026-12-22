@@ -49,7 +49,6 @@ def upgrade() -> None:
             sa.UniqueConstraint("marker_id", "media_id", name="uq_trip_map_marker_media_marker_media"),
         )
         op.create_index("ix_trip_map_marker_media_marker_id", "trip_map_marker_media", ["marker_id"])
-        op.create_index("ix_trip_map_marker_media_media_id", "trip_map_marker_media", ["media_id"], unique=True)
 
 
 def downgrade() -> None:

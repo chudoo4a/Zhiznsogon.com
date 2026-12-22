@@ -150,44 +150,78 @@ export default function TripDetailPage() {
     }
   }
 
-  async function migrateLocalNotesIfNeeded(serverMarkers: MapMarkerItem[]) {
+  const markersMigrationRef = useRef<string | null>(null);
+
+  async function migrateLocalNotesIfNeeded(_serverMarkers: MapMarkerItem[]) {
     if (!id || !notesStorageKey || !isOwner) return;
-    if (serverMarkers.length > 0) return;
+    const doneKey = `trip-notes-migrated:${id}`;
+    const mapKey = `trip-notes-migration-map:${id}`;
+    if (localStorage.getItem(doneKey) === "1") return;
+    if (markersMigrationRef.current === id) return;
+    markersMigrationRef.current = id;
+
     let local: any[] = [];
     try {
       const raw = localStorage.getItem(notesStorageKey);
       local = raw ? JSON.parse(raw) : [];
     } catch { local = []; }
-    if (!Array.isArray(local) || local.length === 0) return;
+    if (!Array.isArray(local) || local.length === 0) {
+      localStorage.setItem(doneKey, "1");
+      return;
+    }
 
-    try {
-      for (const n of local) {
+    let idMap: Record<string, string> = {};
+    try { idMap = JSON.parse(localStorage.getItem(mapKey) || "{}") || {}; } catch { idMap = {}; }
+
+    const remaining: any[] = [];
+    let hadError = false;
+    for (const n of local) {
+      const localId = String(n?.id || "");
+      try {
+        let markerId = localId && idMap[localId] ? idMap[localId] : null;
         const kind = (n?.kind === "photo" || n?.kind === "album") ? n.kind : "note";
-        const created = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
-          method: "POST",
-          body: JSON.stringify({ type: kind, lat: Number(n.lat), lng: Number(n.lng), text: kind === "note" ? (n.text || "") : null }),
-        });
-        const marker = created.marker;
+        if (!markerId) {
+          const created = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
+            method: "POST",
+            body: JSON.stringify({ type: kind, lat: Number(n.lat), lng: Number(n.lng), text: kind === "note" ? (n.text || "") : null }),
+          });
+          markerId = String(created.marker.id);
+          if (localId) {
+            idMap[localId] = markerId;
+            try { localStorage.setItem(mapKey, JSON.stringify(idMap)); } catch {}
+          }
+        }
+
         if (kind === "photo" && n.mediaId) {
-          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, {
+          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(markerId)}/media`, {
             method: "POST",
             body: JSON.stringify({ media_ids: [n.mediaId] }),
-          }).catch(() => null);
+          });
         }
         if (kind === "album" && Array.isArray(n.mediaIds) && n.mediaIds.length > 0) {
-          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, {
+          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(markerId)}/media`, {
             method: "POST",
             body: JSON.stringify({ media_ids: n.mediaIds.filter((x: any) => typeof x === "string") }),
-          }).catch(() => null);
+          });
         }
+      } catch (e) {
+        hadError = true;
+        remaining.push(n);
+        appLog.warn("map_markers.migration_item_failed", { message: e instanceof Error ? e.message : String(e), localId });
       }
-      localStorage.removeItem(notesStorageKey);
-      await loadMapMarkers();
-      await loadData();
-    } catch (e) {
-      // keep local data intact if migration fails
-      appLog.warn("map_markers.migration_failed", { message: e instanceof Error ? e.message : String(e) });
     }
+
+    if (hadError) {
+      try { localStorage.setItem(notesStorageKey, JSON.stringify(remaining)); } catch {}
+      setActionError("Часть локальных заметок/маркеров не удалось перенести в БД. Остальные сохранены локально и будут повторно перенесены при следующей загрузке.");
+    } else {
+      try { localStorage.removeItem(notesStorageKey); } catch {}
+      try { localStorage.removeItem(mapKey); } catch {}
+      try { localStorage.setItem(doneKey, "1"); } catch {}
+    }
+
+    await loadMapMarkers();
+    await loadData();
   }
 
   function persistNotes(next: MapMarkerItem[]) {

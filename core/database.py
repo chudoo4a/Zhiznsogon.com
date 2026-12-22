@@ -483,7 +483,6 @@ def _create_tables_raw(db_path: str) -> None:
         "UNIQUE(marker_id, media_id))"
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_marker_media_marker_id ON trip_map_marker_media (marker_id)")
-    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_trip_map_marker_media_media_id ON trip_map_marker_media (media_id)")
 
     conn.commit()
     conn.close()

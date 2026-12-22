@@ -200,12 +200,28 @@ def attach_media_to_marker(*, trip_id: str, marker_id: str, media_ids: list[str]
         if missing:
             raise ValidationError("Некоторые фото не найдены в этой поездке", field="media_ids")
 
-        # enforce uniqueness of media across markers: detach from any other marker first
-        session.query(TripMapMarkerMediaModel).filter(
+        # Policy (Option A): media coordinates follow marker coords on attach/move.
+        # A media item can belong to only one map marker entity. Rebind moves it.
+        previous_links = session.query(TripMapMarkerMediaModel).filter(
             TripMapMarkerMediaModel.media_id.in_(clean_ids),
             TripMapMarkerMediaModel.marker_id != marker.id,
-        ).delete(synchronize_session=False)
-        session.flush()
+        ).all()
+        displaced_marker_ids = {l.marker_id for l in previous_links}
+        if previous_links:
+            session.query(TripMapMarkerMediaModel).filter(
+                TripMapMarkerMediaModel.media_id.in_(clean_ids),
+                TripMapMarkerMediaModel.marker_id != marker.id,
+            ).delete(synchronize_session=False)
+            session.flush()
+            # Clean up empty photo markers left after move (avoid orphan markers).
+            if displaced_marker_ids:
+                for dm_id in displaced_marker_ids:
+                    dm = session.query(TripMapMarkerModel).filter_by(trip_id=trip_id, id=dm_id).first()
+                    if dm is None:
+                        continue
+                    remaining = session.query(TripMapMarkerMediaModel.id).filter_by(marker_id=dm_id).first()
+                    if remaining is None and dm.type == "photo":
+                        session.delete(dm)
 
         # determine next sort order
         max_row = (
