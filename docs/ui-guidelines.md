@@ -106,7 +106,15 @@ Don't:
 - `BaseMapLayers` и `CompassOverlay` использовать как есть.
 - Для кнопок поверх карты важна читаемость (допустим полупрозрачный фон).
 - Не ломать fullscreen/resize/drag поведения.
-- Цвета маршрутов/сегментов (данные, не UI-тема): `frontend/src/utils/routeColors.ts` (`SEGMENT_COLORS`, `DEFAULT_SEGMENT_COLOR`, `assignRouteColors`). 
+- Цвета маршрутов/сегментов (данные, не UI-тема): `frontend/src/utils/routeColors.ts` (`SEGMENT_COLORS`, `DEFAULT_SEGMENT_COLOR`, `assignRouteColors`).
+
+### Кнопки поверх карты (обязательно)
+Все кнопки, наложенные **на саму карту** (overlay controls поверх `MapContainer`/карты), использовать в едином стиле:
+- компонент: `AppButton` + `variant="outlined"` + `sx={MAP_OVERLAY_BUTTON_SX}` (или `sx={{ ...MAP_OVERLAY_BUTTON_SX, ... }}` для точечных переопределений);
+- константа: `frontend/src/components/ui/mapOverlaySx.ts` (экспорт через `frontend/src/components/ui/index.ts`);
+- стиль: полупрозрачный светлый фон, чёткий контур, читаемый тёмный текст (`#1a2b3c`), blur, без тяжёлой тени — в одном визуальном ряду с кнопками `+/-` и слоями карты.
+
+Не применять этот стиль к кнопкам вне карты (панели, модалки, формы) — там обычные варианты `AppButton`. 
 
 ## 10. Исключения (не унифицировать вслепую)
 - `TripRating.tsx` — кастомные звёзды (half-star логика).

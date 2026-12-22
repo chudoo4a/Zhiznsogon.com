@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Box, Typography } from "@mui/material";
-import { AppButton } from "../ui";
+import { AppButton, MAP_OVERLAY_BUTTON_SX } from "../ui";
 
 export type SegmentInfo = {
   id: string;
@@ -66,7 +66,7 @@ export function RouteInfoMenu({ distanceKm, segments, focusedSegmentId, onFocusS
         </Box>
       )}
       <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-        <AppButton size="small" variant="contained" onClick={() => setOpen((v) => !v)} sx={{ minWidth: 132 }}>
+        <AppButton size="small" variant="outlined" onClick={() => setOpen((v) => !v)} sx={{ ...MAP_OVERLAY_BUTTON_SX, minWidth: 132 }}>
           {open ? "Скрыть инфо" : "Инфо маршрута"}
         </AppButton>
       </Box>

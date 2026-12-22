@@ -7,7 +7,7 @@ import { InvalidateSizeOnChange } from "./TripMapHelpers";
 import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 import { haversineKm } from "../../utils/geo";
-import { AppButton } from "../ui";
+import { AppButton, MAP_OVERLAY_BUTTON_SX } from "../ui";
 import { RouteInfoMenu, type SegmentInfo } from "./RouteInfoMenu";
 
 type RoutePoint = { lat: number; lng: number; elevation?: number | null; time?: string | null; label?: string | null; manual?: boolean };
@@ -104,25 +104,25 @@ export function TripRoutePanel(p: Props) {
       <div style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 320, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}>
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
-            <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute} sx={{ bgcolor: "rgba(255,255,255,0.30)", color: "#1a2b3c", border: "1px solid rgba(26,43,60,0.35)", boxShadow: "none", backdropFilter: "blur(2px)", "&:hover": { bgcolor: "rgba(255,255,255,0.55)", borderColor: "rgba(26,43,60,0.5)" } }}>
+            <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute} sx={MAP_OVERLAY_BUTTON_SX}>
               {p.routePoints.length > 0 ? "Изменить маршрут" : "Нарисовать маршрут"}
             </AppButton>
           ) : (
             <>
-              <AppButton size="small" variant="contained" onClick={p.finishDrawingRoute}>
+              <AppButton size="small" variant="outlined" onClick={p.finishDrawingRoute} sx={MAP_OVERLAY_BUTTON_SX}>
                 Закончить
               </AppButton>
               {p.drawnPoints.length > 0 && (
-                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint}>
+                <AppButton size="small" variant="outlined" onClick={p.undoLastDrawnPoint} sx={MAP_OVERLAY_BUTTON_SX}>
                   Отменить шаг
                 </AppButton>
               )}
-              <AppButton size="small" variant="outlined" color="error" onClick={p.clearDrawnRoute}>
+              <AppButton size="small" variant="outlined" onClick={p.clearDrawnRoute} sx={{ ...MAP_OVERLAY_BUTTON_SX, color: "#8b1e1e", borderColor: "rgba(139,30,30,0.35)" }}>
                 Очистить
               </AppButton>
             </>
           ))}
-          <AppButton size="small" variant="outlined" onClick={() => p.setMapExpanded(true)} sx={{ bgcolor: "rgba(255,255,255,0.30)", color: "#1a2b3c", border: "1px solid rgba(26,43,60,0.35)", boxShadow: "none", backdropFilter: "blur(2px)", "&:hover": { bgcolor: "rgba(255,255,255,0.55)", borderColor: "rgba(26,43,60,0.5)" } }}>
+          <AppButton size="small" variant="outlined" onClick={() => p.setMapExpanded(true)} sx={MAP_OVERLAY_BUTTON_SX}>
             Развернуть
           </AppButton>
         </div>

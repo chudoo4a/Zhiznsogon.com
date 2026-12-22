@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Box, Typography, CircularProgress, TextField, List, ListItemButton, ListItemText, Divider } from "@mui/material";
-import { AppButton, AppCard } from "../components/ui";
+import { AppButton, AppCard, MAP_OVERLAY_BUTTON_SX } from "../components/ui";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import { MapContainer, Marker, Popup, Polyline, CircleMarker, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -315,9 +315,9 @@ export default function StartPage() {
             <Box sx={{ position: "relative", flex: 1, minHeight: { xs: 420, md: 0 }, borderRadius: 1, overflow: "hidden" }}>
               <AppButton
                 size="small"
-                variant="contained"
+                variant="outlined"
                 onClick={() => setMapExpanded(true)}
-                sx={{ position: "absolute", top: 8, right: 8, zIndex: 1000 }}
+                sx={{ position: "absolute", top: 8, right: 8, zIndex: 1000, ...MAP_OVERLAY_BUTTON_SX }}
               >
                 Развернуть
               </AppButton>
