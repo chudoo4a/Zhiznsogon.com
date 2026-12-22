@@ -23,7 +23,7 @@ function getFocusable(root: HTMLElement | null): HTMLElement[] {
   )).filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
 }
 
-export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIndex = 1400, showCloseButton = true, closeOnBackdrop = true, closeOnEsc = true, children }: Props) {
+export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIndex = 1300, showCloseButton = true, closeOnBackdrop = true, closeOnEsc = true, children }: Props) {
   const titleId = useId();
   const paperRef = useRef<HTMLDivElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -47,6 +47,10 @@ export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIn
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement as HTMLElement | null;
+      const inMuiPortal = !!active?.closest?.('.MuiPopover-root, .MuiMenu-root, .MuiPopper-root, .MuiAutocomplete-popper');
+      if (inMuiPortal) return;
+
       if (e.key === "Escape" && closeOnEsc) {
         e.preventDefault();
         onClose();
@@ -61,7 +65,6 @@ export function AppModal({ open, onClose, title, ariaLabel, maxWidth = 1100, zIn
         }
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        const active = document.activeElement as HTMLElement | null;
         if (e.shiftKey) {
           if (active === first || !paperRef.current?.contains(active)) {
             e.preventDefault();
