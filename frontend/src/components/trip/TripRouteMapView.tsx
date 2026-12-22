@@ -312,12 +312,12 @@ export function TripRouteMapView(props: MapViewProps) {
           const photoIcon = L.divIcon({
             className: "",
             html: thumb
-              ? `<div style="width:44px;height:44px;border-radius:8px;overflow:hidden;border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};background:#fff;"><img src="${thumb}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+              ? `<div style="width:34px;height:34px;border-radius:7px;overflow:hidden;border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};background:#fff;"><img src="${thumb}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
               : `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:${isFocused ? 'rgba(183,215,239,0.85)' : 'rgba(255,255,255,0.35)'};border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};border-radius:8px;backdrop-filter:blur(2px);box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};color:#1a2b3c;">
                   <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h4.05l1.83-2h4.24l1.83 2H20v12zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg>
                 </div>`,
-            iconSize: thumb ? [44, 44] : [36, 36],
-            iconAnchor: thumb ? [22, 22] : [18, 18],
+            iconSize: thumb ? [34, 34] : [36, 36],
+            iconAnchor: thumb ? [17, 17] : [18, 18],
           });
           return (
             <Marker
