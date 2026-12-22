@@ -1133,17 +1133,13 @@ export default function TripDetailPage() {
         if (!marker) return null;
         const isAlbum = marker.kind === "album";
         return (
-          <Box
-            role="dialog"
-            aria-modal="true"
-            onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}
-            sx={{ position: "fixed", inset: 0, zIndex: 1500, bgcolor: "rgba(20,30,40,0.45)", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}
+          <AppModal
+            open
+            onClose={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}
+            title={isAlbum ? "Выберите фото для альбома" : "Выберите фото для маркера"}
+            ariaLabel={isAlbum ? "Выбор фото для альбома" : "Выбор фото для маркера"}
+            maxWidth={980}
           >
-            <Box onClick={(e) => e.stopPropagation()} sx={{ width: "min(980px, 96vw)", maxHeight: "88vh", overflowY: "auto", p: 2, bgcolor: "rgba(245,250,255,0.94)", backdropFilter: "blur(8px)", border: "1px solid #9bbad1", borderRadius: 2, boxShadow: "0 16px 40px rgba(0,0,0,0.25)" }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1.5 }}>
-                <Typography variant="h6" sx={{ color: "#1a2b3c" }}>{isAlbum ? "Выберите фото для альбома" : "Выберите фото для маркера"}</Typography>
-                <AppButton size="small" variant="text" onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }} aria-label="Закрыть">×</AppButton>
-              </Box>
               {media.length === 0 ? (
                 <Typography color="text.secondary">В альбоме пока нет фото.</Typography>
               ) : (
@@ -1214,8 +1210,7 @@ export default function TripDetailPage() {
                   )}
                 </>
               )}
-            </Box>
-          </Box>
+          </AppModal>
         );
       })()}
 
@@ -1229,12 +1224,13 @@ export default function TripDetailPage() {
           return { id: mid, full, thumb, name: mm?.file_name || null };
         }).filter((x: any) => x.full || x.thumb);
         return (
-          <Box role="dialog" aria-modal="true" onClick={() => setAlbumPreviewMarkerId(null)} sx={{ position: "fixed", inset: 0, zIndex: 1550, bgcolor: "rgba(20,30,40,0.55)", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}>
-            <Box onClick={(e) => e.stopPropagation()} sx={{ width: "min(1100px, 96vw)", maxHeight: "90vh", overflowY: "auto", p: 2, bgcolor: "rgba(245,250,255,0.94)", backdropFilter: "blur(8px)", border: "1px solid #9bbad1", borderRadius: 2, boxShadow: "0 16px 40px rgba(0,0,0,0.25)" }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1.5 }}>
-                <Typography variant="h6" sx={{ color: "#1a2b3c" }}>Альбом точки</Typography>
-                <AppButton size="small" variant="contained" onClick={() => setAlbumPreviewMarkerId(null)}>Закрыть</AppButton>
-              </Box>
+          <AppModal
+            open
+            onClose={() => setAlbumPreviewMarkerId(null)}
+            title="Альбом точки"
+            ariaLabel="Альбом точки"
+            maxWidth={1100}
+          >
               {items.length === 0 ? (
                 <Typography color="text.secondary">В этом альбоме пока нет фото.</Typography>
               ) : (
@@ -1246,8 +1242,7 @@ export default function TripDetailPage() {
                   ))}
                 </Box>
               )}
-            </Box>
-          </Box>
+          </AppModal>
         );
       })()}
 
