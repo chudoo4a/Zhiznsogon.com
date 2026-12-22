@@ -69,7 +69,7 @@ type Props = {
   onOpenPhoto?: () => void;
   onOpenNotes?: () => void;
   onToolDrop?: (tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) => void;
-  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
   onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
 };

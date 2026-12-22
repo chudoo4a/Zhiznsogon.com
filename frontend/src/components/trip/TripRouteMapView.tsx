@@ -41,7 +41,7 @@ type MapViewProps = {
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
   onMapReady?: (map: L.Map) => void;
-  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
   onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
 };
@@ -257,22 +257,37 @@ export function TripRouteMapView(props: MapViewProps) {
                 },
               }}
             >
-              <Popup eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
-                <div style={{ fontSize: 12, maxWidth: 240 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <b>Калькулятор точки</b>
+              <Popup closeButton={false} eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
+                <div style={{ fontSize: 12, minWidth: 180, maxWidth: 260 }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                    <b style={{ color: "#1a2b3c", lineHeight: 1.2 }}>Калькулятор точки</b>
                     <button
                       type="button"
-                      title="Удалить"
+                      title="Удалить калькулятор точки"
                       aria-label="Удалить калькулятор точки"
                       onClick={() => onDeleteToolMarker?.({ id: m.id, kind: m.kind })}
-                      style={{ border: "none", background: "transparent", color: "#8b1e1e", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}
+                      style={{ border: "none", background: "transparent", color: "#c62828", cursor: "pointer", fontSize: 18, lineHeight: 1, padding: 0, marginTop: -2 }}
                     >
                       ×
                     </button>
                   </div>
-                  <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
-                  <div style={{ marginTop: 6, color: "#1a2b3c" }}>Повторный клик по маркеру откроет калькулятор.</div>
+                  <div style={{ marginTop: 6, color: "#1a2b3c" }}>
+                    {(!m.expensesPreview || m.expensesPreview.length === 0) ? (
+                      <div style={{ color: "#5b6a75" }}>Расходов пока нет.</div>
+                    ) : (
+                      <div style={{ display: "grid", gap: 4 }}>
+                        {m.expensesPreview.slice(0, 5).map((e) => (
+                          <div key={e.id} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title}</span>
+                            <span style={{ whiteSpace: "nowrap", color: "#5b6a75" }}>{Number(e.amount).toFixed(2)} {e.currency}</span>
+                          </div>
+                        ))}
+                        {(m.expensesCount || 0) > 5 && <div style={{ color: "#5b6a75" }}>…и ещё {(m.expensesCount || 0) - 5}</div>}
+                        <div style={{ marginTop: 2, fontWeight: 600 }}>Итого: {Number(m.totalAmount || 0).toFixed(2)} {m.currency || "RUB"}</div>
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ marginTop: 8, color: "#5b6a75" }}>Повторный клик по маркеру — открыть калькулятор.</div>
                 </div>
               </Popup>
             </Marker>

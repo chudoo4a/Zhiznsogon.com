@@ -16,7 +16,31 @@ from core.error_handling import NotFoundError, ValidationError
 def list_trip_calculator_points(trip_id: str, db=None) -> list[dict]:
     with _managed_session(db) as session:
         rows = session.query(TripCalculatorPointModel).filter_by(trip_id=trip_id).order_by(TripCalculatorPointModel.created_at.desc()).all()
-        return [{"id": r.id, "trip_id": r.trip_id, "lat": float(r.lat), "lng": float(r.lng), "name": r.name, "created_by": r.created_by, "created_at": r.created_at} for r in rows]
+        point_ids = [r.id for r in rows]
+        expenses_by_point: dict[str, list[dict]] = {pid: [] for pid in point_ids}
+        if point_ids:
+            exps = (
+                session.query(TripExpenseModel)
+                .filter(TripExpenseModel.trip_id == trip_id, TripExpenseModel.calculator_point_id.in_(point_ids))
+                .order_by(TripExpenseModel.created_at.desc())
+                .all()
+            )
+            for e in exps:
+                pid = e.calculator_point_id
+                if pid:
+                    expenses_by_point.setdefault(pid, []).append({"id": e.id, "title": e.title, "amount": float(e.amount), "currency": e.currency or "RUB"})
+        result = []
+        for r in rows:
+            items = expenses_by_point.get(r.id, [])
+            result.append({
+                "id": r.id, "trip_id": r.trip_id, "lat": float(r.lat), "lng": float(r.lng), "name": r.name,
+                "created_by": r.created_by, "created_at": r.created_at,
+                "expenses_count": len(items),
+                "total_amount": round(sum(float(x["amount"]) for x in items), 2),
+                "currency": (items[0]["currency"] if items else "RUB"),
+                "expenses_preview": items[:5],
+            })
+        return result
 
 
 def create_trip_calculator_point(*, trip_id: str, lat: float, lng: float, name: str | None = None, created_by: str | None = None, db=None) -> dict:

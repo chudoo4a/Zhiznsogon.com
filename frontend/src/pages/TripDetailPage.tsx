@@ -82,7 +82,7 @@ export default function TripDetailPage() {
   const [expensesOpen, setExpensesOpen] = useState(false);
   const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
   const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
-  const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null }>>([]);
+  const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>>([]);
@@ -109,10 +109,10 @@ export default function TripDetailPage() {
     if (notesStorageKey) try { localStorage.setItem(notesStorageKey, JSON.stringify(next)); } catch {}
   }
 
-  async function loadCalculatorPoints(): Promise<Array<{ id: string; lat: number; lng: number; name?: string | null }>> {
+  async function loadCalculatorPoints(): Promise<Array<any>> {
     if (!id) return [];
     try {
-      const r = await apiFetch<{ points: Array<{ id: string; lat: number; lng: number; name?: string | null }> }>(`/trips/${id}/expenses/calculator-points`);
+      const r = await apiFetch<{ points: Array<any> }>(`/trips/${id}/expenses/calculator-points`);
       const pts = r.points || [];
       setCalculatorPoints(pts);
       return pts;
@@ -626,7 +626,7 @@ export default function TripDetailPage() {
         onOpenNotes={() => openInfoTab("notes")}
         onToolDrop={(tool, lat, lng) => { void handleToolDrop(tool, lat, lng); }}
         toolMarkers={[
-          ...calculatorPoints.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, kind: "calculator" as const, text: p.name || "Калькулятор точки" })),
+          ...calculatorPoints.map((p: any) => ({ id: p.id, lat: p.lat, lng: p.lng, kind: "calculator" as const, text: p.name || "Калькулятор точки", expensesPreview: p.expenses_preview || [], expensesCount: p.expenses_count || 0, totalAmount: p.total_amount || 0, currency: p.currency || "RUB" })),
           ...notes.map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: "note" as const, text: n.text })),
         ]}
         onToolMarkerClick={(m) => {
