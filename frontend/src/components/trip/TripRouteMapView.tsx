@@ -41,14 +41,16 @@ type MapViewProps = {
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
   onMapReady?: (map: L.Map) => void;
-  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
-  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
-  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator" | "photo"; text?: string; mediaId?: string | null; mediaUrl?: string | null; mediaThumbUrl?: string | null; mediaName?: string | null; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
+  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
+  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
+  onAddPhotoToMarker?: (markerId: string) => void;
+  onOpenPhotoMarker?: (marker: { id: string; mediaUrl?: string | null; mediaName?: string | null }) => void;
   focusedToolMarkerId?: string | null;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, focusedToolMarkerId = null } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, focusedToolMarkerId = null } = props;
   const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
@@ -297,6 +299,56 @@ export function TripRouteMapView(props: MapViewProps) {
                     )}
                   </div>
                   <div style={{ marginTop: 8, color: "#5b6a75" }}>Повторный клик по маркеру — открыть калькулятор.</div>
+                </div>
+              </Popup>
+            </Marker>
+          );
+        }
+        if (m.kind === "photo") {
+          const isFocused = focusedToolMarkerId === m.id;
+          const thumb = safeMediaUrl(base, m.mediaThumbUrl, { token: null });
+          const full = safeMediaUrl(base, m.mediaUrl, { token: null });
+          const photoIcon = L.divIcon({
+            className: "",
+            html: thumb
+              ? `<div style="width:44px;height:44px;border-radius:8px;overflow:hidden;border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};background:#fff;"><img src="${thumb}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+              : `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:${isFocused ? 'rgba(183,215,239,0.85)' : 'rgba(255,255,255,0.35)'};border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};border-radius:8px;backdrop-filter:blur(2px);box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};color:#1a2b3c;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h4.05l1.83-2h4.24l1.83 2H20v12zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0 8c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg>
+                </div>`,
+            iconSize: thumb ? [44, 44] : [36, 36],
+            iconAnchor: thumb ? [22, 22] : [18, 18],
+          });
+          return (
+            <Marker
+              key={m.id}
+              position={[m.lat, m.lng]}
+              icon={photoIcon}
+              eventHandlers={{
+                click: () => {
+                  if (selectedToolMarkerId === m.id && full) {
+                    onOpenPhotoMarker?.({ id: m.id, mediaUrl: full, mediaName: m.mediaName || null });
+                  } else {
+                    setSelectedToolMarkerId(m.id);
+                  }
+                },
+              }}
+            >
+              <Popup closeButton={false} eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
+                <div style={{ fontSize: 12, minWidth: 180, maxWidth: 260 }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                    <b style={{ color: "#1a2b3c", lineHeight: 1.2 }}>Фото</b>
+                    <button type="button" title="Удалить метку" aria-label="Удалить метку" onClick={() => onDeleteToolMarker?.({ id: m.id, kind: m.kind })} style={{ border: "none", background: "transparent", color: "#c62828", cursor: "pointer", fontSize: 18, lineHeight: 1, padding: 0, marginTop: -2 }}>×</button>
+                  </div>
+                  {full ? (
+                    <div style={{ marginTop: 8 }}>
+                      <img src={full} alt={m.mediaName || "Фото"} style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: 6, display: "block", cursor: "pointer" }} onClick={() => onOpenPhotoMarker?.({ id: m.id, mediaUrl: full, mediaName: m.mediaName || null })} />
+                      <div style={{ marginTop: 6, color: "#5b6a75" }}>Повторный клик — открыть фото в полном размере.</div>
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 8 }}>
+                      <button type="button" onClick={() => onAddPhotoToMarker?.(m.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid #9bbad1", background: "#F7FBFF", color: "#1a2b3c", cursor: "pointer" }}>+ Добавить фото</button>
+                    </div>
+                  )}
                 </div>
               </Popup>
             </Marker>
