@@ -6,13 +6,37 @@ type ChatMessage = { id: string; user_id: string; text: string; created_at?: str
 
 const TRAVEL_EMOJIS = ["✈️","🌍","🗺️","🧳","🏔️","🏕️","⛺","🚗","🚲","🛶","🚀","📸","🌴","🔥","🤪","😂","🎉","🦄","🍻","🥾","🧭","🌊","🏖️","🌋","🛸","💀","🤡"];
 
+const CHAT_BOX_KEY = "trip_chat_box_v1";
+const CHAT_BOX_DEFAULT = () => ({ x: Math.max(16, window.innerWidth - 360), y: 120, w: 320, h: 400 });
+
+function loadChatBox() {
+  try {
+    const raw = localStorage.getItem(CHAT_BOX_KEY);
+    if (!raw) return CHAT_BOX_DEFAULT();
+    const p = JSON.parse(raw);
+    const w = Number.isFinite(p?.w) ? Math.max(260, Number(p.w)) : 320;
+    const h = Number.isFinite(p?.h) ? Math.max(220, Number(p.h)) : 400;
+    const maxX = Math.max(0, window.innerWidth - 80);
+    const maxY = Math.max(0, window.innerHeight - 80);
+    const x = Number.isFinite(p?.x) ? Math.min(maxX, Math.max(0, Number(p.x))) : Math.max(16, window.innerWidth - 360);
+    const y = Number.isFinite(p?.y) ? Math.min(maxY, Math.max(0, Number(p.y))) : 120;
+    return { x, y, w, h };
+  } catch {
+    return CHAT_BOX_DEFAULT();
+  }
+}
+
+function saveChatBox(box: { x: number; y: number; w: number; h: number }) {
+  try { localStorage.setItem(CHAT_BOX_KEY, JSON.stringify(box)); } catch { /* ignore */ }
+}
+
 export function TripChatPanel({ tripId, canPost, embedded = false }: { tripId: string; canPost: boolean; embedded?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
-  const [box, setBox] = useState({ x: Math.max(16, window.innerWidth - 360), y: 120, w: 320, h: 400 });
+  const [box, setBox] = useState(loadChatBox);
   const dragRef = useRef<{ mode: "move" | "resize"; sx: number; sy: number; start: { x: number; y: number; w: number; h: number } } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,7 +67,12 @@ export function TripChatPanel({ tripId, canPost, embedded = false }: { tripId: s
         ? { ...b, x: Math.max(0, d.start.x + dx), y: Math.max(0, d.start.y + dy) }
         : { ...b, w: Math.max(260, d.start.w + dx), h: Math.max(220, d.start.h + dy) });
     }
-    function onUp() { dragRef.current = null; }
+    function onUp() {
+      if (dragRef.current) {
+        dragRef.current = null;
+        setBox((b) => { saveChatBox(b); return b; });
+      }
+    }
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
