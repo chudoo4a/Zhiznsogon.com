@@ -76,6 +76,7 @@ type Props = {
   onOpenPhotoMarker?: (marker: { id: string; mediaUrl?: string | null; mediaName?: string | null }) => void;
   onOpenAlbumMarker?: (markerId: string) => void;
   focusedToolMarkerId?: string | null;
+  focusedToolMarkerNonce?: number;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -274,6 +275,7 @@ export function TripRoutePanel(p: Props) {
             onOpenPhotoMarker={p.onOpenPhotoMarker}
             onOpenAlbumMarker={p.onOpenAlbumMarker}
             focusedToolMarkerId={p.focusedToolMarkerId}
+            focusedToolMarkerNonce={p.focusedToolMarkerNonce}
             center={p.center}
             zoom={p.mapZoom}
             fitKey={String(p.id ?? "")}

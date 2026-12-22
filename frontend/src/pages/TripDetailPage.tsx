@@ -83,6 +83,7 @@ export default function TripDetailPage() {
   const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
   const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
   const [focusedCalculatorPointId, setFocusedCalculatorPointId] = useState<string | null>(null);
+  const [focusedToolMarkerNonce, setFocusedToolMarkerNonce] = useState(0);
   const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -708,6 +709,7 @@ export default function TripDetailPage() {
         onOpenPhotoMarker={(marker) => { if (marker.mediaUrl) { setPhotoZoom(1); setPhotoViewer({ url: marker.mediaUrl, name: marker.mediaName || null }); } }}
         onOpenAlbumMarker={(markerId) => setAlbumPreviewMarkerId(markerId)}
         focusedToolMarkerId={focusedCalculatorPointId}
+        focusedToolMarkerNonce={focusedToolMarkerNonce}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -821,6 +823,7 @@ export default function TripDetailPage() {
                     onDragEnd={() => setDragNoteId(null)}
                     onClick={() => {
                       setFocusedCalculatorPointId(n.id);
+                      setFocusedToolMarkerNonce((v) => v + 1);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     sx={{ p: 1.25, border: dragNoteId === n.id ? "1px dashed #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, bgcolor: dragNoteId === n.id ? "rgba(183,215,239,0.25)" : "#fff", cursor: "grab" }}
@@ -874,6 +877,7 @@ export default function TripDetailPage() {
               calculatorPoints={calculatorPoints}
               onFocusCalculatorPoint={(pointId) => {
                 setFocusedCalculatorPointId(pointId);
+                setFocusedToolMarkerNonce((v) => v + 1);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               onChanged={() => { void loadCalculatorPoints(); }}

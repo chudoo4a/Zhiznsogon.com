@@ -48,11 +48,13 @@ type MapViewProps = {
   onOpenPhotoMarker?: (marker: { id: string; mediaUrl?: string | null; mediaName?: string | null }) => void;
   onOpenAlbumMarker?: (markerId: string) => void;
   focusedToolMarkerId?: string | null;
+  focusedToolMarkerNonce?: number;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, onOpenAlbumMarker, focusedToolMarkerId = null } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, onOpenAlbumMarker, focusedToolMarkerId = null, focusedToolMarkerNonce = 0 } = props;
   const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
+  const markerRefs = useRef<Record<string, L.Marker | L.CircleMarker | null>>({});
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
   useEffect(() => {
@@ -61,7 +63,12 @@ export function TripRouteMapView(props: MapViewProps) {
     if (!m) return;
     setSelectedToolMarkerId(m.id);
     map.panTo([m.lat, m.lng], { animate: true });
-  }, [focusedToolMarkerId, toolMarkers, map]);
+    // open popup after pan/render
+    setTimeout(() => {
+      const ref = markerRefs.current[m.id] as any;
+      if (ref && typeof ref.openPopup === "function") ref.openPopup();
+    }, 60);
+  }, [focusedToolMarkerId, focusedToolMarkerNonce, toolMarkers, map]);
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
   useEffect(() => {
@@ -322,6 +329,7 @@ export function TripRouteMapView(props: MapViewProps) {
           return (
             <Marker
               key={m.id}
+              ref={(r: any) => { markerRefs.current[m.id] = r; }}
               position={[m.lat, m.lng]}
               icon={photoIcon}
               eventHandlers={{
@@ -369,6 +377,7 @@ export function TripRouteMapView(props: MapViewProps) {
           return (
             <Marker
               key={m.id}
+              ref={(r: any) => { markerRefs.current[m.id] = r; }}
               position={[m.lat, m.lng]}
               icon={albumIcon}
               eventHandlers={{
@@ -420,6 +429,7 @@ export function TripRouteMapView(props: MapViewProps) {
         return (
           <Marker
             key={m.id}
+            ref={(r: any) => { markerRefs.current[m.id] = r; }}
             position={[m.lat, m.lng]}
             icon={noteIcon}
             eventHandlers={{
