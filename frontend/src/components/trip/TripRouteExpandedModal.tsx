@@ -59,7 +59,7 @@ export function TripRouteExpandedModal(p: Props) {
               <AppButton size="small" variant="outlined" color="error" onClick={p.clearDrawnRoute}>Очистить</AppButton>
             </>
           ))}
-          <AppButton size="small" variant="outlined" onClick={p.onClose}>Свернуть</AppButton>
+          <AppButton size="small" variant="contained" onClick={p.onClose}>Свернуть</AppButton>
         </div>
         <MapContainer className="trip-map" center={p.center} zoom={p.mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />

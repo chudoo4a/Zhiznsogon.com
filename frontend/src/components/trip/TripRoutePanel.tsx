@@ -122,7 +122,7 @@ export function TripRoutePanel(p: Props) {
               </AppButton>
             </>
           ))}
-          <AppButton size="small" variant="outlined" onClick={() => p.setMapExpanded(true)}>
+          <AppButton size="small" variant="contained" onClick={() => p.setMapExpanded(true)}>
             Развернуть
           </AppButton>
         </div>
