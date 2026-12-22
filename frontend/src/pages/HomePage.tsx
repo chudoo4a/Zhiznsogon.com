@@ -371,43 +371,38 @@ export default function HomePage() {
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
           <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
-          {(showTripsLayer || !!selectedTripId) && (selectedTripId ? mapTrips.filter((t) => t.id !== selectedTripId) : mapTrips).map((t) => {
+          {(showTripsLayer || !!selectedTripId) && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
-            if (!showTripsLayer && t.id !== selectedTripId) return null;
             const basePts = t.route_points.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }));
-            const drawBase = offsetRoutePoints(basePts, t.id);
+            const drawBase = selectedTripId ? basePts : offsetRoutePoints(basePts, t.id);
             const pts = drawBase.map((p) => [p.lat, p.lng] as [number, number]);
-            const color = getRouteColor(routeColors, t.id);
+            const color = selectedTripId ? "#1565c0" : getRouteColor(routeColors, t.id);
             return (
               <Fragment key={`all-${t.id}`}>
                 {pts.length > 1 && (
                   <Polyline
                     positions={pts}
-                    pathOptions={{ color, weight: 5, opacity: 0.9 }}
+                    pathOptions={{ color, weight: 5, opacity: selectedTripId ? 1 : 0.9 }}
                     eventHandlers={{ click: () => void onSelectTrip({ id: t.id, name: t.name } as TripSummary) }}
                   />
                 )}
                 <CircleMarker
                   center={pts[0]}
-                  radius={4}
-                  pathOptions={{ color, fillColor: color, fillOpacity: 0.85 }}
+                  radius={selectedTripId ? 5 : 4}
+                  pathOptions={{ color, fillColor: color, fillOpacity: selectedTripId ? 0.95 : 0.85 }}
                   eventHandlers={{ click: () => void onSelectTrip({ id: t.id, name: t.name } as TripSummary) }}
                 >
-                  <Popup>{t.name} — {t.owner_name}</Popup>
+                  <Popup>{t.name}{t.owner_name ? ` — ${t.owner_name}` : ""}</Popup>
                 </CircleMarker>
               </Fragment>
             );
           })}
-          {selectedRoutePoints.length > 0 && (
+          {selectedTripId && !mapTrips.some((t) => t.id === selectedTripId) && selectedRoutePoints.length > 0 && (
             <>
               {selectedRoutePoints.length > 1 && (
                 <Polyline positions={selectedRoutePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#1565c0", weight: 5, opacity: 1 }} />
               )}
-              <CircleMarker
-                center={[selectedRoutePoints[0].lat, selectedRoutePoints[0].lng]}
-                radius={5}
-                pathOptions={{ color: "#1565c0", fillColor: "#1565c0", fillOpacity: 0.95 }}
-              />
+              <CircleMarker center={[selectedRoutePoints[0].lat, selectedRoutePoints[0].lng]} radius={5} pathOptions={{ color: "#1565c0", fillColor: "#1565c0", fillOpacity: 0.95 }} />
             </>
           )}
           {selectedTripMedia.map((m) => {
