@@ -96,6 +96,7 @@ export default function TripDetailPage() {
   const [photoMarkerPickId, setPhotoMarkerPickId] = useState<string | null>(null);
   const [photoViewer, setPhotoViewer] = useState<{ url: string; name?: string | null } | null>(null);
   const [photoZoom, setPhotoZoom] = useState(1);
+  const [albumPreviewMarkerId, setAlbumPreviewMarkerId] = useState<string | null>(null);
 
   function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
     setInfoTab(tab);
@@ -174,9 +175,9 @@ export default function TripDetailPage() {
       persistNotes([marker, ...(notesRef.current || [])]);
       return;
     }
-    // album
-    setPickerSelectedIds([]);
-    setDroppedTool({ tool, lat, lng });
+    // album marker
+    const marker = { id: `album-${Date.now()}`, lat, lng, kind: "album", mediaIds: [], created_at: new Date().toISOString() } as any;
+    persistNotes([marker, ...(notesRef.current || [])]);
   }
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const segmentColors = SEGMENT_COLORS;
@@ -505,7 +506,14 @@ export default function TripDetailPage() {
     });
   }, [routeSegments, drawnPoints, routePoints]);
 
-  const photoMarkerMediaIds = useMemo(() => new Set(notes.filter((n: any) => n.kind === "photo" && n.mediaId).map((n: any) => n.mediaId)), [notes]);
+  const photoMarkerMediaIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of notes as any[]) {
+      if (n.kind === "photo" && n.mediaId) ids.add(n.mediaId);
+      if (n.kind === "album" && Array.isArray(n.mediaIds)) n.mediaIds.forEach((id: string) => ids.add(id));
+    }
+    return ids;
+  }, [notes]);
   const mediaWithCoords = useMemo(
     () =>
       media.filter(
@@ -646,6 +654,13 @@ export default function TripDetailPage() {
             const m = media.find((mm: any) => mm.id === n.mediaId);
             return { id: n.id, lat: n.lat, lng: n.lng, kind: "photo" as const, mediaId: n.mediaId || null, mediaUrl: m?.file_url || null, mediaThumbUrl: m?.thumb_url || null, mediaName: m?.file_name || null };
           }),
+          ...notes.filter((n: any) => n.kind === "album").map((n: any) => {
+            const items = (Array.isArray(n.mediaIds) ? n.mediaIds : []).map((mid: string) => {
+              const mm = media.find((x: any) => x.id === mid);
+              return { id: mid, url: mm?.file_url || null, thumbUrl: mm?.thumb_url || null, name: mm?.file_name || null };
+            }).filter((x: any) => !!x.url || !!x.thumbUrl || !!x.id);
+            return { id: n.id, lat: n.lat, lng: n.lng, kind: "album" as const, mediaItems: items };
+          }),
         ]}
         onToolMarkerClick={(m) => {
           if (m.kind === "calculator") {
@@ -666,14 +681,16 @@ export default function TripDetailPage() {
             if (!window.confirm("Удалить заметку?")) return;
             persistNotes(notes.filter((n: any) => n.id !== m.id));
             if (editingNoteId === m.id) { setEditingNoteId(null); setNoteDraft(""); }
-          } else if (m.kind === "photo") {
-            if (!window.confirm("Удалить метку фото?")) return;
+          } else if (m.kind === "photo" || m.kind === "album") {
+            if (!window.confirm("Удалить метку?")) return;
             persistNotes(notes.filter((n: any) => n.id !== m.id));
             if (photoMarkerPickId === m.id) setPhotoMarkerPickId(null);
+            if (albumPreviewMarkerId === m.id) setAlbumPreviewMarkerId(null);
           }
         }}
-        onAddPhotoToMarker={(markerId) => setPhotoMarkerPickId(markerId)}
+        onAddPhotoToMarker={(markerId) => { setPickerSelectedIds([]); setPhotoMarkerPickId(markerId); }}
         onOpenPhotoMarker={(marker) => { if (marker.mediaUrl) { setPhotoZoom(1); setPhotoViewer({ url: marker.mediaUrl, name: marker.mediaName || null }); } }}
+        onOpenAlbumMarker={(markerId) => setAlbumPreviewMarkerId(markerId)}
         focusedToolMarkerId={focusedCalculatorPointId}
       />
       <TripRouteSettingsPanel
@@ -1001,50 +1018,116 @@ export default function TripDetailPage() {
       })()}
 
       {photoMarkerPickId && (() => {
-        const marker = notes.find((n: any) => n.id === photoMarkerPickId && n.kind === "photo");
+        const marker = (notes as any[]).find((n) => n.id === photoMarkerPickId && (n.kind === "photo" || n.kind === "album"));
         if (!marker) return null;
+        const isAlbum = marker.kind === "album";
         return (
           <Box
             role="dialog"
             aria-modal="true"
-            onClick={() => setPhotoMarkerPickId(null)}
+            onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}
             sx={{ position: "fixed", inset: 0, zIndex: 1500, bgcolor: "rgba(20,30,40,0.45)", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}
           >
             <Box onClick={(e) => e.stopPropagation()} sx={{ width: "min(980px, 96vw)", maxHeight: "88vh", overflowY: "auto", p: 2, bgcolor: "rgba(245,250,255,0.94)", backdropFilter: "blur(8px)", border: "1px solid #9bbad1", borderRadius: 2, boxShadow: "0 16px 40px rgba(0,0,0,0.25)" }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1.5 }}>
-                <Typography variant="h6" sx={{ color: "#1a2b3c" }}>Выберите фото для маркера</Typography>
-                <AppButton size="small" variant="text" onClick={() => setPhotoMarkerPickId(null)} aria-label="Закрыть">×</AppButton>
+                <Typography variant="h6" sx={{ color: "#1a2b3c" }}>{isAlbum ? "Выберите фото для альбома" : "Выберите фото для маркера"}</Typography>
+                <AppButton size="small" variant="text" onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }} aria-label="Закрыть">×</AppButton>
               </Box>
               {media.length === 0 ? (
                 <Typography color="text.secondary">В альбоме пока нет фото.</Typography>
               ) : (
-                <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1 }}>
-                  {media.map((m) => {
-                    const thumb = m.thumb_url ? (m.thumb_url.startsWith("http") ? m.thumb_url : `${base}${m.thumb_url.startsWith("/") ? "" : "/"}${m.thumb_url}`) : null;
-                    return (
-                      <Box
-                        key={m.id}
-                        role="button"
-                        tabIndex={0}
+                <>
+                  <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1 }}>
+                    {media.map((m) => {
+                      const thumb = m.thumb_url ? (m.thumb_url.startsWith("http") ? m.thumb_url : `${base}${m.thumb_url.startsWith("/") ? "" : "/"}${m.thumb_url}`) : null;
+                      const selected = pickerSelectedIds.includes(m.id);
+                      return (
+                        <Box
+                          key={m.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={async () => {
+                            if (isAlbum) {
+                              setPickerSelectedIds((prev) => prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]);
+                              return;
+                            }
+                            if (!window.confirm("Привязать это фото к маркеру?")) return;
+                            try {
+                              setActionError(null);
+                              await bindMediaToCoords(m.id, marker.lat, marker.lng);
+                              persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaId: m.id } : n));
+                              setPhotoMarkerPickId(null);
+                              await loadData();
+                            } catch (err) {
+                              setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
+                            }
+                          }}
+                          sx={{ border: selected ? "2px solid #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: "pointer", bgcolor: "#fff" }}
+                          title={isAlbum ? "Выбрать фото" : "Привязать фото к маркеру"}
+                        >
+                          {thumb ? <Box component="img" src={thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                  {isAlbum && (
+                    <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
+                      <AppButton variant="outlined" onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}>Отмена</AppButton>
+                      <AppButton
+                        variant="contained"
+                        disabled={pickerSelectedIds.length === 0}
                         onClick={async () => {
-                          if (!window.confirm("Привязать это фото к маркеру?")) return;
+                          if (!window.confirm(`Привязать выбранные фото (${pickerSelectedIds.length}) к маркеру альбома?`)) return;
                           try {
                             setActionError(null);
-                            await bindMediaToCoords(m.id, marker.lat, marker.lng);
-                            persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaId: m.id } : n));
+                            for (const mediaId of pickerSelectedIds) await bindMediaToCoords(mediaId, marker.lat, marker.lng);
+                            const prevIds = Array.isArray(marker.mediaIds) ? marker.mediaIds : [];
+                            const merged = Array.from(new Set([...prevIds, ...pickerSelectedIds]));
+                            persistNotes((notesRef.current || []).map((n: any) => n.id === marker.id ? { ...n, mediaIds: merged } : n));
                             setPhotoMarkerPickId(null);
+                            setPickerSelectedIds([]);
                             await loadData();
                           } catch (err) {
                             setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
                           }
                         }}
-                        sx={{ border: "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: "pointer", bgcolor: "#fff" }}
-                        title="Привязать фото к маркеру"
                       >
-                        {thumb ? <Box component="img" src={thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
-                      </Box>
-                    );
-                  })}
+                        Привязать
+                      </AppButton>
+                    </Box>
+                  )}
+                </>
+              )}
+            </Box>
+          </Box>
+        );
+      })()}
+
+      {albumPreviewMarkerId && (() => {
+        const marker = (notes as any[]).find((n) => n.id === albumPreviewMarkerId && n.kind === "album");
+        if (!marker) return null;
+        const items = (Array.isArray(marker.mediaIds) ? marker.mediaIds : []).map((mid: string) => {
+          const mm = media.find((x: any) => x.id === mid);
+          const full = mm?.file_url ? (mm.file_url.startsWith("http") ? mm.file_url : `${base}${mm.file_url.startsWith("/") ? "" : "/"}${mm.file_url}`) : null;
+          const thumb = mm?.thumb_url ? (mm.thumb_url.startsWith("http") ? mm.thumb_url : `${base}${mm.thumb_url.startsWith("/") ? "" : "/"}${mm.thumb_url}`) : full;
+          return { id: mid, full, thumb, name: mm?.file_name || null };
+        }).filter((x: any) => x.full || x.thumb);
+        return (
+          <Box role="dialog" aria-modal="true" onClick={() => setAlbumPreviewMarkerId(null)} sx={{ position: "fixed", inset: 0, zIndex: 1550, bgcolor: "rgba(20,30,40,0.55)", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}>
+            <Box onClick={(e) => e.stopPropagation()} sx={{ width: "min(1100px, 96vw)", maxHeight: "90vh", overflowY: "auto", p: 2, bgcolor: "rgba(245,250,255,0.94)", backdropFilter: "blur(8px)", border: "1px solid #9bbad1", borderRadius: 2, boxShadow: "0 16px 40px rgba(0,0,0,0.25)" }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1.5 }}>
+                <Typography variant="h6" sx={{ color: "#1a2b3c" }}>Альбом точки</Typography>
+                <AppButton size="small" variant="contained" onClick={() => setAlbumPreviewMarkerId(null)}>Закрыть</AppButton>
+              </Box>
+              {items.length === 0 ? (
+                <Typography color="text.secondary">В этом альбоме пока нет фото.</Typography>
+              ) : (
+                <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 1 }}>
+                  {items.map((it: any) => (
+                    <Box key={it.id} role="button" tabIndex={0} onClick={() => { if (it.full) { setPhotoZoom(1); setPhotoViewer({ url: it.full, name: it.name }); } }} sx={{ border: "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: "pointer", bgcolor: "#fff" }} title="Открыть фото">
+                      {it.thumb ? <Box component="img" src={it.thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
+                    </Box>
+                  ))}
                 </Box>
               )}
             </Box>

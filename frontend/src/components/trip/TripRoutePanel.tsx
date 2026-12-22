@@ -69,11 +69,12 @@ type Props = {
   onOpenPhoto?: () => void;
   onOpenNotes?: () => void;
   onToolDrop?: (tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) => void;
-  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator" | "photo"; text?: string; mediaId?: string | null; mediaUrl?: string | null; mediaThumbUrl?: string | null; mediaName?: string | null; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
-  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
-  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator" | "photo" | "album"; text?: string; mediaId?: string | null; mediaUrl?: string | null; mediaThumbUrl?: string | null; mediaName?: string | null; mediaItems?: Array<{ id: string; url: string | null; thumbUrl: string | null; name: string | null }>; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
+  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" | "photo" | "album" }) => void;
+  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" | "photo" | "album" }) => void;
   onAddPhotoToMarker?: (markerId: string) => void;
   onOpenPhotoMarker?: (marker: { id: string; mediaUrl?: string | null; mediaName?: string | null }) => void;
+  onOpenAlbumMarker?: (markerId: string) => void;
   focusedToolMarkerId?: string | null;
 };
 
@@ -271,6 +272,7 @@ export function TripRoutePanel(p: Props) {
             onDeleteToolMarker={p.onDeleteToolMarker}
             onAddPhotoToMarker={p.onAddPhotoToMarker}
             onOpenPhotoMarker={p.onOpenPhotoMarker}
+            onOpenAlbumMarker={p.onOpenAlbumMarker}
             focusedToolMarkerId={p.focusedToolMarkerId}
             center={p.center}
             zoom={p.mapZoom}

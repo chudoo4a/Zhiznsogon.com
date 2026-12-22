@@ -41,16 +41,17 @@ type MapViewProps = {
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
   onMapReady?: (map: L.Map) => void;
-  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator" | "photo"; text?: string; mediaId?: string | null; mediaUrl?: string | null; mediaThumbUrl?: string | null; mediaName?: string | null; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
-  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
-  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" | "photo" }) => void;
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator" | "photo" | "album"; text?: string; mediaId?: string | null; mediaUrl?: string | null; mediaThumbUrl?: string | null; mediaName?: string | null; mediaItems?: Array<{ id: string; url: string | null; thumbUrl: string | null; name: string | null }>; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
+  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" | "photo" | "album" }) => void;
+  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" | "photo" | "album" }) => void;
   onAddPhotoToMarker?: (markerId: string) => void;
   onOpenPhotoMarker?: (marker: { id: string; mediaUrl?: string | null; mediaName?: string | null }) => void;
+  onOpenAlbumMarker?: (markerId: string) => void;
   focusedToolMarkerId?: string | null;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, focusedToolMarkerId = null } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, onOpenAlbumMarker, focusedToolMarkerId = null } = props;
   const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
@@ -349,6 +350,59 @@ export function TripRouteMapView(props: MapViewProps) {
                       <button type="button" onClick={() => onAddPhotoToMarker?.(m.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid #9bbad1", background: "#F7FBFF", color: "#1a2b3c", cursor: "pointer" }}>+ Добавить фото</button>
                     </div>
                   )}
+                </div>
+              </Popup>
+            </Marker>
+          );
+        }
+        if (m.kind === "album") {
+          const isFocused = focusedToolMarkerId === m.id;
+          const items = m.mediaItems || [];
+          const albumIcon = L.divIcon({
+            className: "",
+            html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:${isFocused ? 'rgba(183,215,239,0.85)' : 'rgba(255,255,255,0.35)'};border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};border-radius:8px;backdrop-filter:blur(2px);box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};color:#1a2b3c;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4v12H8V4h12m0-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 9.67 1.69 2.26 2.48-3.1L19 15H9zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>
+            </div>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 18],
+          });
+          return (
+            <Marker
+              key={m.id}
+              position={[m.lat, m.lng]}
+              icon={albumIcon}
+              eventHandlers={{
+                click: () => {
+                  if (selectedToolMarkerId === m.id && items.length > 0) {
+                    onOpenAlbumMarker?.(m.id);
+                  } else {
+                    setSelectedToolMarkerId(m.id);
+                  }
+                },
+              }}
+            >
+              <Popup closeButton={false} eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
+                <div style={{ fontSize: 12, minWidth: 200, maxWidth: 280 }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                    <b style={{ color: "#1a2b3c", lineHeight: 1.2 }}>Альбом</b>
+                    <button type="button" title="Удалить метку" aria-label="Удалить метку" onClick={() => onDeleteToolMarker?.({ id: m.id, kind: m.kind })} style={{ border: "none", background: "transparent", color: "#c62828", cursor: "pointer", fontSize: 18, lineHeight: 1, padding: 0, marginTop: -2 }}>×</button>
+                  </div>
+                  {items.length > 0 ? (
+                    <div style={{ marginTop: 8 }}>
+                      <div onClick={() => onOpenAlbumMarker?.(m.id)} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4, cursor: "pointer" }} title="Открыть альбом">
+                        {items.slice(0, 6).map((it) => {
+                          const src = safeMediaUrl(base, it.thumbUrl || it.url, { token: null });
+                          return src ? <img key={it.id} src={src} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 4, display: "block" }} /> : <div key={it.id} style={{ width: "100%", aspectRatio: "1", background: "#eee", borderRadius: 4 }} />;
+                        })}
+                      </div>
+                      <div style={{ marginTop: 6, color: "#5b6a75" }}>Повторный клик — открыть альбом.</div>
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 8, color: "#5b6a75" }}>Фото пока не добавлены.</div>
+                  )}
+                  <div style={{ marginTop: 8 }}>
+                    <button type="button" onClick={() => onAddPhotoToMarker?.(m.id)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid #9bbad1", background: "#F7FBFF", color: "#1a2b3c", cursor: "pointer" }}>+ Добавить фото</button>
+                  </div>
                 </div>
               </Popup>
             </Marker>
