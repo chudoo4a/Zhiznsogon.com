@@ -130,6 +130,8 @@ cd frontend && npm test -- --run
 - Ролевая модель: [`docs/wiki/Role-Model.md`](docs/wiki/Role-Model.md)
 - E2E чек-лист: [`docs/e2e_checklist_new_features.md`](docs/e2e_checklist_new_features.md)
 - UI-гайд (стандарты компонентов): [`docs/ui-guidelines.md`](docs/ui-guidelines.md)
+- Миграции БД (Alembic, канон): [`docs/migrations.md`](docs/migrations.md)
+- RFC: геопозиция с мобильного (периодический ping, будущее): [`docs/rfc-location-sharing.md`](docs/rfc-location-sharing.md)
 
 ## Основные проектные решения
 
