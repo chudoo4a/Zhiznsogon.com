@@ -962,7 +962,6 @@ export default function TripDetailPage() {
               style={{ width: "100%", minHeight: 140, padding: 10, borderRadius: 8, border: "1px solid #9bbad1", font: "inherit", color: "#1a2b3c", background: "#F7FBFF", boxSizing: "border-box" }}
             />
             <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
-              <AppButton variant="outlined" onClick={() => { setEditingNoteId(null); setNoteDraft(""); }}>Закрыть</AppButton>
               <AppButton
                 variant="contained"
                 disabled={!noteDraft.trim()}
