@@ -39,10 +39,11 @@ type MapViewProps = {
   routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   selectedMainIdxs?: number[];
   onSegmentClick?: (id: string) => void;
+  focusedSegmentId?: string | null;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null } = props;
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
@@ -66,6 +67,23 @@ export function TripRouteMapView(props: MapViewProps) {
     map.on("zoomend", onZoom);
     return () => { map.off("zoomend", onZoom); };
   }, [map]);
+
+  useEffect(() => {
+    const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
+    if (focusedSegmentId) {
+      const seg = routeSegments.find((s) => s.id === focusedSegmentId);
+      if (!seg) return;
+      const valid = seg.pointIdxs.filter((i) => i >= 0 && i < src.length).sort((a,b)=>a-b);
+      if (valid.length < 1) return;
+      const pts = src.slice(valid[0], valid[valid.length - 1] + 1);
+      if (pts.length === 1) { map.setView([pts[0].lat, pts[0].lng], 14); return; }
+      if (pts.length > 1) { map.fitBounds(L.latLngBounds(pts.map((p) => L.latLng(p.lat, p.lng))), { padding: [40, 40], maxZoom: 16 }); }
+      return;
+    }
+    // when focus cleared, fit whole route
+    if (src.length === 1) { map.setView([src[0].lat, src[0].lng], 14); return; }
+    if (src.length > 1) { map.fitBounds(L.latLngBounds(src.map((p) => L.latLng(p.lat, p.lng))), { padding: [30, 30] }); }
+  }, [focusedSegmentId, routeSegments, drawnPoints, routePoints, map]);
   const iconSize = Math.max(18, Math.min(48, zoom * 4));
   return (
     <>
@@ -74,7 +92,7 @@ export function TripRouteMapView(props: MapViewProps) {
       {drawnPoints.length > 1 && (
         <Polyline positions={drawnPoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "red", weight: 4 }} />
       )}
-      {routeSegments.map((seg) => {
+      {routeSegments.filter((seg) => !focusedSegmentId || seg.id === focusedSegmentId).map((seg) => {
         const src = drawnPoints.length > 0 ? drawnPoints : routePoints;
         const valid = seg.pointIdxs.filter((i) => i >= 0 && i < src.length).sort((a,b)=>a-b);
         if (valid.length < 2) return null;
@@ -116,7 +134,7 @@ export function TripRouteMapView(props: MapViewProps) {
         </Marker>
         );
       })}
-      {!isDrawingRoute && routePoints.length > 1 && (
+      {!isDrawingRoute && routePoints.length > 1 && !focusedSegmentId && (
         <Polyline positions={routePoints.map((p) => [p.lat, p.lng])} pathOptions={{ color: "blue" }} />
       )}
       {!isDrawingRoute && routePoints.length >= 1 && (

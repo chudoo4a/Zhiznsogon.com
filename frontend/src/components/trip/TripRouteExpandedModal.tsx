@@ -34,6 +34,7 @@ type Props = {
   routeSegments?: {id:string;color:string;pointIdxs:number[];comment?:string}[];
   selectedMainIdxs?: number[];
   onSegmentClick?: (id: string) => void;
+  focusedSegmentId?: string | null;
 };
 
 export function TripRouteExpandedModal(p: Props) {
@@ -68,6 +69,7 @@ export function TripRouteExpandedModal(p: Props) {
             routeSegments={p.routeSegments}
             selectedMainIdxs={p.selectedMainIdxs}
             onSegmentClick={p.onSegmentClick}
+            focusedSegmentId={p.focusedSegmentId}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />

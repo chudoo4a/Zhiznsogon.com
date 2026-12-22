@@ -50,6 +50,7 @@ type Props = {
   onCreateRouteSegment?: () => void;
   onDeleteRouteSegment?: (id: string) => void;
   onSegmentClick?: (id: string) => void;
+  focusedSegmentId?: string | null;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -148,6 +149,7 @@ export function TripRoutePanel(p: Props) {
             routeSegments={p.routeSegments}
             selectedMainIdxs={p.selectedMainIdxs}
             onSegmentClick={p.onSegmentClick}
+            focusedSegmentId={p.focusedSegmentId}
           />
         </MapContainer>
         <CompassOverlay position="bottom-left" />
