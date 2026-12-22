@@ -11,7 +11,7 @@ import {
   FormControlLabel,
 } from "@mui/material";
 import { AppButton, AppCard } from "../components/ui";
-import { MapContainer, TileLayer, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
@@ -53,7 +53,7 @@ export default function ProfilePage() {
       setDisplayName(user.display_name || "");
       setHomeLat(typeof user.home_lat === "number" ? user.home_lat : null);
       setHomeLng(typeof user.home_lng === "number" ? user.home_lng : null);
-      setLocationHidden(Boolean((user as any).location_hidden));
+      setLocationHidden(Boolean(user.location_hidden));
     }
   }, [user]);
 
@@ -109,7 +109,11 @@ export default function ProfilePage() {
   function onPickOnMap(lat: number, lng: number) {
     setHomeLat(Number(lat.toFixed(6)));
     setHomeLng(Number(lng.toFixed(6)));
-    setShowMap(false);
+  }
+
+  function clearHomePoint() {
+    setHomeLat(null);
+    setHomeLng(null);
   }
 
   const mapCenter: [number, number] =
@@ -152,9 +156,16 @@ export default function ProfilePage() {
                     Не задано
                   </Typography>
                 )}
-                <AppButton variant="outlined" onClick={() => setShowMap((v) => !v)}>
-                  {showMap ? "Закрыть карту" : "Указать на карте"}
-                </AppButton>
+                <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                  <AppButton variant="outlined" onClick={() => setShowMap((v) => !v)}>
+                    {showMap ? "Закрыть карту" : "Указать на карте"}
+                  </AppButton>
+                  {(homeLat != null || homeLng != null) && (
+                    <AppButton variant="outlined" color="error" onClick={clearHomePoint}>
+                      Очистить точку
+                    </AppButton>
+                  )}
+                </Box>
               </Box>
               <FormControlLabel
                 control={<Checkbox checked={locationHidden} onChange={(e) => setLocationHidden(e.target.checked)} />}
@@ -168,6 +179,7 @@ export default function ProfilePage() {
                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
                     <ClickPicker onPick={onPickOnMap} />
+                    {homeLat != null && homeLng != null && <Marker position={[homeLat, homeLng]} />}
                   </MapContainer>
                 </Box>
               )}

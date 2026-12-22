@@ -193,13 +193,22 @@ export default function StartPage() {
   }, [chatMessages.length]);
 
   const base = getApiBase();
-  const center: [number, number] = user?.home_lat && user?.home_lng ? [user.home_lat, user.home_lng] : [55.751244, 37.618423];
+  const userLat = typeof user?.home_lat === "number" ? user.home_lat : null;
+  const userLng = typeof user?.home_lng === "number" ? user.home_lng : null;
+  const hasUserPos = userLat != null && userLng != null;
+  const center: [number, number] = hasUserPos ? [userLat, userLng] : [55.751244, 37.618423];
   const eventsBoxRef = useRef<HTMLDivElement | null>(null);
   const shownEvents = [...events].reverse(); // newest at bottom
   useEffect(() => {
     const el = eventsBoxRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [shownEvents.length, eventQuery]);
+
+  useEffect(() => {
+    if (selectedTopTripId && !topTrips.some((t) => t.id === selectedTopTripId)) {
+      setSelectedTopTripId(null);
+    }
+  }, [selectedTopTripId, topTrips]);
 
   const visibleTrips = selectedTopTripId ? mapTrips.filter((t) => t.id === selectedTopTripId) : mapTrips;
   const selectedTripPoints = selectedTopTripId

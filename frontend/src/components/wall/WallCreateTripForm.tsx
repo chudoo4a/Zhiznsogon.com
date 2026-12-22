@@ -25,7 +25,7 @@ type Props = {
 
 export function WallCreateTripForm(p: Props) {
   return (
-    <AppModal open onClose={p.onClose} maxWidth={980} zIndex={2500} showCloseButton={false} ariaLabel="Новая страница поездки">
+    <AppModal open onClose={p.onClose} maxWidth={980} zIndex={2500} showCloseButton={true} closeOnBackdrop={false} ariaLabel="Новая страница поездки">
         <Typography sx={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 34, fontWeight: 700, mb: 1, color: "#1f2a33" }}>Новая страница поездки</Typography>
         <Typography sx={{ color: "text.secondary", mb: 3 }}>Заполните карточку — после сохранения она упадёт на страницу журнала.</Typography>
         <TextField label="Название" fullWidth value={p.newName} onChange={(e) => p.setNewName(e.target.value)} sx={{ mb: 2 }} />
