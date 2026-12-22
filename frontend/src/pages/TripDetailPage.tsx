@@ -136,18 +136,21 @@ export default function TripDetailPage() {
   async function handleUpdateDrawPoint(idx: number, lat: number, lng: number) {
     const prev = drawnPointsRef.current;
     if (idx < 0 || idx >= prev.length) return;
-    const isManual = !!prev[idx]?.manual;
-    if (!useRoadRouting || !isDrawingRoute || !isManual) {
+    if (!useRoadRouting || !isDrawingRoute) {
       updateDrawPoint(idx, lat, lng);
       return;
     }
 
-    // Road-routing drag for manual point: rebuild neighboring segments.
-    const moved = { ...prev[idx], lat, lng, manual: true };
-    let prevManual = -1;
-    for (let i = idx - 1; i >= 0; i--) { if (prev[i].manual) { prevManual = i; break; } }
-    let nextManual = -1;
-    for (let i = idx + 1; i < prev.length; i++) { if (prev[i].manual) { nextManual = i; break; } }
+    // Road-routing drag: rebuild neighboring segments.
+    const moved = { ...prev[idx], lat, lng };
+    let prevAnchor = -1;
+    for (let i = idx - 1; i >= 0; i--) { if (prev[i].manual) { prevAnchor = i; break; } }
+    if (prevAnchor < 0 && idx > 0) prevAnchor = idx - 1;
+    let nextAnchor = -1;
+    for (let i = idx + 1; i < prev.length; i++) { if (prev[i].manual) { nextAnchor = i; break; } }
+    if (nextAnchor < 0 && idx < prev.length - 1) nextAnchor = idx + 1;
+    const prevManual = prevAnchor;
+    const nextManual = nextAnchor;
 
     try {
       const leftPtsRaw = prevManual >= 0 ? await routeByRoads(prev[prevManual], moved) : [moved];
@@ -158,8 +161,8 @@ export default function TripDetailPage() {
       const leftSeg = prevManual >= 0
         ? leftSimplified.slice(1).map((p: any, i: number, arr: any[]) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null, manual: i === arr.length - 1, label: i === arr.length - 1 ? (prev[idx].label ?? null) : null }))
         : [{ ...moved, label: prev[idx].label ?? null }];
-      // ensure moved point is manual
-      if (leftSeg.length > 0) { leftSeg[leftSeg.length - 1].manual = true; leftSeg[leftSeg.length - 1].label = prev[idx].label ?? null; leftSeg[leftSeg.length - 1].lat = lat; leftSeg[leftSeg.length - 1].lng = lng; }
+      // ensure moved point keeps its identity
+      if (leftSeg.length > 0) { leftSeg[leftSeg.length - 1].manual = !!prev[idx].manual; leftSeg[leftSeg.length - 1].label = prev[idx].label ?? null; leftSeg[leftSeg.length - 1].lat = lat; leftSeg[leftSeg.length - 1].lng = lng; }
 
       const rightSeg = nextManual >= 0
         ? rightSimplified.slice(1).map((p: any, i: number, arr: any[]) => ({ lat: Number(p.lat), lng: Number(p.lng), elevation: p.elevation ?? null, time: p.time ?? null, manual: i === arr.length - 1, label: i === arr.length - 1 ? (prev[nextManual].label ?? null) : null }))
@@ -171,7 +174,7 @@ export default function TripDetailPage() {
       } else if (prevManual >= 0) {
         rebuilt = [...prev.slice(0, prevManual + 1), ...leftSeg];
       } else if (nextManual >= 0) {
-        rebuilt = [ { ...moved, label: prev[idx].label ?? null, manual: true }, ...rightSeg, ...prev.slice(nextManual + 1) ];
+        rebuilt = [ { ...moved, label: prev[idx].label ?? null, manual: !!prev[idx].manual }, ...rightSeg, ...prev.slice(nextManual + 1) ];
       } else {
         rebuilt = prev.map((p, i) => i === idx ? ({ ...p, lat, lng }) : p);
       }
