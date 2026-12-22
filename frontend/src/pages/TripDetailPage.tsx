@@ -453,10 +453,8 @@ export default function TripDetailPage() {
 
   return (
     <Box>
-      <Box sx={{ mb: 1 }}>
-        <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small">{backLabel}</AppButton>
-      </Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 0.5 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.75 }}>
+        <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small" sx={{ flexShrink: 0 }}>{backLabel}</AppButton>
         {editingName && isOwner ? (
           <input
             autoFocus
