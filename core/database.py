@@ -672,7 +672,10 @@ def upsert_trip_wall_item(trip_id: str, *, commit: bool = True, db: Session | No
             if hasattr(item, k):
                 setattr(item, k, v)
         item.updated_at = _utcnow()
-        if commit:
+        if db is not None:
+            # Borrowed (request-scoped) session: caller/atomic() owns transaction boundary.
+            session.flush()
+        elif commit:
             session.commit()
             session.refresh(item)
         else:
