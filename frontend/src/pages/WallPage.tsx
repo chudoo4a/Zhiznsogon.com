@@ -228,13 +228,11 @@ export default function WallPage() {
                 {unlocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <LockIcon sx={{ fontSize: 18 }} />}
               </IconButton>
             </Box>
-            {(viewMode === "list" || viewMode === "grid") && (
-              <FormControlLabel
-                control={<Checkbox size="small" checked={showWallBackground} onChange={(e) => setShowWallBackground(e.target.checked)} />}
-                label={<Typography sx={{ fontSize: 12, color: "text.secondary" }}>Отображение фона</Typography>}
-                sx={{ mr: 0, ml: 0, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid #9bbad1", borderRadius: 2, pr: 1 }}
-              />
-            )}
+            <FormControlLabel
+              control={<Checkbox size="small" checked={showWallBackground} onChange={(e) => setShowWallBackground(e.target.checked)} />}
+              label={<Typography sx={{ fontSize: 12, color: "text.secondary" }}>Отображение фона</Typography>}
+              sx={{ mr: 0, ml: 0, bgcolor: "rgba(229,240,250,0.92)", border: "1px solid #9bbad1", borderRadius: 2, pr: 1 }}
+            />
           </Box>
 
           {error && <Alert severity="error" sx={{ mb: 2, maxWidth: 1200, mr: 16 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -416,7 +414,7 @@ export default function WallPage() {
                   <Box sx={{ position: "absolute", top: 0, right: 0, width: 0, height: 0, borderStyle: "solid", borderWidth: "0 48px 48px 0", borderColor: "transparent #f9fcff transparent transparent" }} />
                 </Box>
                 <Box sx={{ position: "absolute", inset: 8, border: "1px solid #b7c8d6", borderRadius: "4px", pointerEvents: "none", zIndex: 1 }} />
-                <Box ref={canvasRef} sx={{ position: "relative", minHeight: `max(${canvasHeight}px, calc(100vh - 40px))`, maxWidth: "100%", mx: "auto", pb: 10, pt: 3, px: 2.5, backgroundImage: `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})`, backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
+                <Box ref={canvasRef} sx={{ position: "relative", minHeight: `max(${canvasHeight}px, calc(100vh - 40px))`, maxWidth: "100%", mx: "auto", pb: 10, pt: 3, px: 2.5, backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
                   <Box component="img" src={compassUrl} alt="" aria-hidden
                     sx={{ position: "fixed", right: 28, bottom: 28, width: { xs: 110, md: 160 }, height: "auto", zIndex: 0, pointerEvents: "none", userSelect: "none", filter: "drop-shadow(0 6px 10px rgba(0,0,0,0.22))", opacity: 0.9 }} />
                   {saveStatus !== 'idle' && (
