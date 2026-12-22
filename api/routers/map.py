@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
-from core.database import get_db_tx, UserModel, get_db
+from core.database import UserModel, get_db
 from core.database import get_trip_by_id
 from core.policy import require_trip_view
 from core.services.map import get_map_trip, get_map_trips, get_user_locations

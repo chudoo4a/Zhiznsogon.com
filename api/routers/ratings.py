@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import get_current_user
 from api.schemas import StrictModel
-from core.database import UserModel, get_db, get_db_tx, get_trip_by_id, get_user_by_id
+from core.database import UserModel, get_db, get_db_tx
 from core.services.ratings import get_rating_summary, get_ratings_batch, get_visible_top_trips, set_trip_rating
 from core.error_handling import ForbiddenError, NotFoundError
 from core.observability import log_event

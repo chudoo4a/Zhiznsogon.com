@@ -7,21 +7,16 @@ from api.deps import get_current_user, get_optional_current_user
 from core.config import public_read_enabled
 from core.error_handling import UnauthorizedError
 from api.schemas import TripCreateRequest, TripListResponse, TripResponse, TripUpdateRequest
-from api.trip_utils import trip_detail_dict, trip_summary_dict, require_trip_read_access
 from core.database import (
     UserModel,
-    create_trip as db_create_trip,
     create_trip_event,
-    get_media_by_id,
     get_trip_by_id,
     get_trip_wall_item,
-    get_trip_wall_items,
-    get_trips_by_user,
-    get_db, get_db_tx,
-    get_user_by_id,
+    get_db,
+    get_db_tx,
     update_trip as db_update_trip,
 )
-from core.error_handling import ErrorCodes, ForbiddenError, NotFoundError, TravelError, ValidationError
+from core.error_handling import ErrorCodes, NotFoundError, TravelError, ValidationError
 from core.policy import require_trip_edit, require_trip_view
 from core.services.trips_service import create_trip_with_event, enrich_trip_detail, list_route_versions, list_trips_for_user, record_route_version
 from core.observability import log_event
@@ -34,23 +29,6 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-def _trip_summary_dict(trip, wall=None) -> dict:
-    return trip_summary_dict(trip, wall=wall)
-
-
-def _trip_detail_dict(trip, wall=None) -> dict:
-    return trip_detail_dict(trip, wall=wall)
-
-
-def _enrich_trip_detail(trip, current_user, wall=None, db: Session | None = None) -> dict:
-    data = _trip_detail_dict(trip, wall=wall)
-    is_owner = trip.user_id == current_user.id
-    data["is_owner"] = is_owner
-    owner = get_user_by_id(trip.user_id, db=db)
-    data["owner_name"] = (owner.display_name or owner.username) if owner else None
-    if not is_owner:
-        data["original_route_json"] = None
-    return data
 
 
 @router.post("/trips", response_model=TripResponse)

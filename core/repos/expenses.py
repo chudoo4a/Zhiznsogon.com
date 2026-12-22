@@ -57,9 +57,15 @@ def delete_trip_expense_participant(trip_id: str, participant_id: str, db=None) 
 def list_trip_expenses(trip_id: str, db=None) -> list[dict]:
     with _managed_session(db) as session:
         expenses = session.query(TripExpenseModel).filter_by(trip_id=trip_id).order_by(TripExpenseModel.created_at.desc()).all()
+        expense_ids = [e.id for e in expenses]
+        shares_by_expense: dict[str, list[TripExpenseShareModel]] = {eid: [] for eid in expense_ids}
+        if expense_ids:
+            shares = session.query(TripExpenseShareModel).filter(TripExpenseShareModel.expense_id.in_(expense_ids)).all()
+            for s in shares:
+                shares_by_expense.setdefault(s.expense_id, []).append(s)
         result = []
         for e in expenses:
-            shares = session.query(TripExpenseShareModel).filter_by(expense_id=e.id).all()
+            shares = shares_by_expense.get(e.id, [])
             result.append({
                 "id": e.id,
                 "trip_id": e.trip_id,
