@@ -4,7 +4,7 @@ import { apiFetch } from "../../api/client";
 
 type RatingSummary = { avg_rating: number | null; ratings_count: number; my_rating: number | null };
 
-export function TripRating({ tripId, onError }: { tripId: string; onError?: (msg: string) => void }) {
+export function TripRating({ tripId, onError, sx }: { tripId: string; onError?: (msg: string) => void; sx?: Record<string, unknown> }) {
   const [summary, setSummary] = useState<RatingSummary>({ avg_rating: null, ratings_count: 0, my_rating: null });
   const [hover, setHover] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function TripRating({ tripId, onError }: { tripId: string; onError?: (msg
   }
 
   return (
-    <Box sx={{ mb: 1, display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+    <Box sx={{ mb: 1, display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", ...sx }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }} onMouseLeave={() => setHover(null)} aria-label="Рейтинг поездки">
         {[1, 2, 3, 4, 5].map((star) => {
           const shown = hover ?? summary.my_rating ?? summary.avg_rating ?? 0;

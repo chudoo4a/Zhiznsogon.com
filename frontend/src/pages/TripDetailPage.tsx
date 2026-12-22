@@ -456,30 +456,32 @@ export default function TripDetailPage() {
       <Box sx={{ mb: 1 }}>
         <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small">{backLabel}</AppButton>
       </Box>
-      {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} />}
-      {editingName && isOwner ? (
-        <input
-          autoFocus
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
-          onBlur={() => void saveTripName()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void saveTripName();
-            if (e.key === "Escape") { setEditingName(false); setNameDraft(trip.name); }
-          }}
-          style={{ fontSize: "1.5em", fontWeight: 600, padding: 4, width: "100%", maxWidth: 500 }}
-        />
-      ) : (
-        <Typography
-          variant="h4"
-          component="h2"
-          onDoubleClick={() => { if (isOwner) { setNameDraft(trip.name); setEditingName(true); } }}
-          sx={{ cursor: isOwner ? "text" : "default", mb: 0.5 }}
-          title={isOwner ? "Двойной клик для редактирования" : undefined}
-        >
-          {trip.name}
-        </Typography>
-      )}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 0.5 }}>
+        {editingName && isOwner ? (
+          <input
+            autoFocus
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={() => void saveTripName()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void saveTripName();
+              if (e.key === "Escape") { setEditingName(false); setNameDraft(trip.name); }
+            }}
+            style={{ fontSize: "1.5em", fontWeight: 600, padding: 4, width: "100%", maxWidth: 500 }}
+          />
+        ) : (
+          <Typography
+            variant="h4"
+            component="h2"
+            onDoubleClick={() => { if (isOwner) { setNameDraft(trip.name); setEditingName(true); } }}
+            sx={{ cursor: isOwner ? "text" : "default", mb: 0 }}
+            title={isOwner ? "Двойной клик для редактирования" : undefined}
+          >
+            {trip.name}
+          </Typography>
+        )}
+        {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} sx={{ mb: 0 }} />}
+      </Box>
       {!isOwner && trip.owner_name && <Typography color="text.secondary">Автор: {trip.owner_name}</Typography>}
       <Typography color="text.secondary" sx={{ mt: 0.5 }}>
         Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
