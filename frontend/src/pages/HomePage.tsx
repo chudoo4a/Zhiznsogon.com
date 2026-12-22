@@ -428,13 +428,9 @@ export default function HomePage() {
           )}
         </MapContainer>
         <CompassOverlay position="bottom-left" />
-        {selectedTripId && (
-          <Box sx={{ position: "absolute", top: 8, right: 8, bottom: 8, width: "min(340px, calc(100% - 16px))", zIndex: 1200 }}>
-            <TripChatPanel tripId={selectedTripId} canPost={true} embedded />
-          </Box>
-        )}
       </Box>
     </Box>
+    {selectedTripId && <TripChatPanel tripId={selectedTripId} canPost={true} />}
     {createOpen && (
       <WallCreateTripForm
         newName={newName} setNewName={setNewName}
