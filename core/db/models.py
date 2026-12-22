@@ -168,11 +168,24 @@ class TripExpenseParticipantModel(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
 
+class TripCalculatorPointModel(Base):
+    """Map-bound calculator point for a trip."""
+    __tablename__ = "trip_calculator_points"
+    id = Column(String, primary_key=True)
+    trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    name = Column(String, nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
 class TripExpenseModel(Base):
     """A shared expense in a trip."""
     __tablename__ = "trip_expenses"
     id = Column(String, primary_key=True)
     trip_id = Column(String, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculator_point_id = Column(String, ForeignKey("trip_calculator_points.id", ondelete="SET NULL"), nullable=True, index=True)
     title = Column(String, nullable=False)
     amount = Column(Float, nullable=False)
     currency = Column(String, nullable=False, default="RUB")

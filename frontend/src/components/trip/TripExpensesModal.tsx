@@ -1,10 +1,10 @@
 import { AppModal } from "../ui";
 import { TripExpensesSection } from "./TripExpensesSection";
 
-export function TripExpensesModal({ tripId, canEdit, open, onClose }: { tripId: string; canEdit: boolean; open: boolean; onClose: () => void }) {
+export function TripExpensesModal({ tripId, canEdit, open, onClose, calculatorPointId = null, title }: { tripId: string; canEdit: boolean; open: boolean; onClose: () => void; calculatorPointId?: string | null; title?: string }) {
   return (
-    <AppModal open={open} onClose={onClose} title="Калькулятор расходов" ariaLabel="Калькулятор расходов" maxWidth={1100}>
-      <TripExpensesSection tripId={tripId} canEdit={canEdit} />
+    <AppModal open={open} onClose={onClose} title={title || (calculatorPointId ? "Калькулятор точки" : "Калькулятор расходов")} ariaLabel="Калькулятор расходов" maxWidth={1100}>
+      <TripExpensesSection tripId={tripId} canEdit={canEdit} calculatorPointId={calculatorPointId} />
     </AppModal>
   );
 }

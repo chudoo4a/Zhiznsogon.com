@@ -42,10 +42,11 @@ type MapViewProps = {
   focusedSegmentId?: string | null;
   onMapReady?: (map: L.Map) => void;
   toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
+  onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [] } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick } = props;
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
   const [zoom, setZoom] = useState(map.getZoom());
@@ -229,17 +230,46 @@ export function TripRouteMapView(props: MapViewProps) {
           </Marker>
         );
       })}
-      {toolMarkers.map((m) => (
-        <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={10} pathOptions={{ color: m.kind === "calculator" ? "#1f4f7a" : "#7a5a1f", fillColor: m.kind === "calculator" ? "#b7d7ef" : "#ffe7a8", fillOpacity: 0.95, weight: 2 }}>
-          <Popup>
-            <div style={{ fontSize: 12, maxWidth: 220, whiteSpace: "pre-wrap" }}>
-              <b>{m.kind === "calculator" ? "Калькулятор точки" : "Заметка"}</b>
-              {m.text ? <div style={{ marginTop: 4 }}>{m.text}</div> : null}
-              <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
-            </div>
-          </Popup>
-        </CircleMarker>
-      ))}
+      {toolMarkers.map((m) => {
+        if (m.kind === "calculator") {
+          const icon = L.divIcon({
+            className: "",
+            html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.35);border:1px solid rgba(26,43,60,0.45);border-radius:8px;backdrop-filter:blur(2px);box-shadow:0 2px 6px rgba(0,0,0,0.2);color:#1a2b3c;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v4h10V4H7zm0 6v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 13v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 16v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2z"/></svg>
+            </div>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 18],
+          });
+          return (
+            <Marker key={m.id} position={[m.lat, m.lng]} icon={icon} eventHandlers={{ click: () => onToolMarkerClick?.({ id: m.id, kind: m.kind }) }}>
+              <Popup>
+                <div style={{ fontSize: 12, maxWidth: 240, whiteSpace: "pre-wrap" }}>
+                  <b>Калькулятор точки</b>
+                  <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
+                  <div style={{ marginTop: 6, color: "#1a2b3c" }}>Нажмите на маркер, чтобы открыть калькулятор.</div>
+                </div>
+              </Popup>
+            </Marker>
+          );
+        }
+        return (
+          <CircleMarker
+            key={m.id}
+            center={[m.lat, m.lng]}
+            radius={12}
+            pathOptions={{ color: "#7a5a1f", fillColor: "#ffe7a8", fillOpacity: 0.95, weight: 2 }}
+            eventHandlers={{ click: () => onToolMarkerClick?.({ id: m.id, kind: m.kind }) }}
+          >
+            <Popup>
+              <div style={{ fontSize: 12, maxWidth: 240, whiteSpace: "pre-wrap" }}>
+                <b>Заметка</b>
+                {m.text ? <div style={{ marginTop: 4 }}>{m.text}</div> : null}
+                <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
+              </div>
+            </Popup>
+          </CircleMarker>
+        );
+      })}
     </>
   );
 }

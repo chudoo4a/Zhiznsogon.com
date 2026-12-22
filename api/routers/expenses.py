@@ -13,11 +13,14 @@ from api.schemas import StrictModel
 from core.database import UserModel, get_db, get_db_tx
 from core.observability import log_event
 from core.services.expenses_usecases import (
+    add_calculator_point,
     add_participant,
     create_expense,
+    delete_calculator_point,
     delete_expense as svc_delete_expense,
     delete_participant as svc_delete_participant,
     get_summary,
+    list_calculator_points,
     list_expenses as svc_list_expenses,
     list_participants as svc_list_participants,
     update_expense as svc_update_expense,
@@ -38,6 +41,30 @@ class ExpenseCreateRequest(StrictModel):
     currency: str = Field(default="RUB", min_length=1, max_length=8)
     paid_by_participant_id: str = Field(min_length=1)
     participant_ids: List[str] = Field(min_length=1, max_length=200)
+    calculator_point_id: Optional[str] = None
+
+
+class CalculatorPointCreateRequest(StrictModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+@router.get("/trips/{trip_id}/expenses/calculator-points")
+def get_calculator_points(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    return {"success": True, "points": list_calculator_points(db=db, current_user_id=current_user.id, trip_id=trip_id)}
+
+
+@router.post("/trips/{trip_id}/expenses/calculator-points")
+def post_calculator_point(trip_id: str, payload: CalculatorPointCreateRequest, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+    point = add_calculator_point(db=db, current_user=current_user, trip_id=trip_id, lat=payload.lat, lng=payload.lng, name=payload.name)
+    return {"success": True, "point": point}
+
+
+@router.delete("/trips/{trip_id}/expenses/calculator-points/{point_id}")
+def remove_calculator_point(trip_id: str, point_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
+    delete_calculator_point(db=db, current_user=current_user, trip_id=trip_id, point_id=point_id)
+    return {"success": True}
 
 
 @router.get("/trips/{trip_id}/expenses/participants")
@@ -62,8 +89,8 @@ def delete_expense_participant(trip_id: str, participant_id: str, current_user: 
 
 
 @router.get("/trips/{trip_id}/expenses")
-def get_expenses(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    return {"success": True, "expenses": svc_list_expenses(db=db, current_user_id=current_user.id, trip_id=trip_id)}
+def get_expenses(trip_id: str, calculator_point_id: str | None = None, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    return {"success": True, "expenses": svc_list_expenses(db=db, current_user_id=current_user.id, trip_id=trip_id, calculator_point_id=calculator_point_id)}
 
 
 @router.post("/trips/{trip_id}/expenses")
@@ -91,6 +118,6 @@ def delete_expense(trip_id: str, expense_id: str, current_user: UserModel = Depe
 
 
 @router.get("/trips/{trip_id}/expenses/summary")
-def get_expenses_summary(trip_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    summary = get_summary(db=db, current_user_id=current_user.id, trip_id=trip_id)
+def get_expenses_summary(trip_id: str, calculator_point_id: str | None = None, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    summary = get_summary(db=db, current_user_id=current_user.id, trip_id=trip_id, calculator_point_id=calculator_point_id)
     return {"success": True, **summary}

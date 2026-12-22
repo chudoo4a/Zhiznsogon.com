@@ -80,6 +80,9 @@ export default function TripDetailPage() {
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers" | "notes" | "calculator">("album");
   const [expensesOpen, setExpensesOpen] = useState(false);
+  const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
+  const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
+  const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>>([]);
@@ -106,15 +109,34 @@ export default function TripDetailPage() {
     if (notesStorageKey) try { localStorage.setItem(notesStorageKey, JSON.stringify(next)); } catch {}
   }
 
+  async function loadCalculatorPoints() {
+    if (!id) return;
+    try {
+      const r = await apiFetch<{ points: Array<{ id: string; lat: number; lng: number; name?: string | null }> }>(`/trips/${id}/expenses/calculator-points`);
+      setCalculatorPoints(r.points || []);
+    } catch {
+      // ignore for now
+    }
+  }
+  useEffect(() => { void loadCalculatorPoints(); }, [id]);
+
   async function bindMediaToCoords(mediaId: string, lat: number, lng: number) {
     if (!id) return;
     await apiFetch(`/trips/${id}/media/${mediaId}/bind`, { method: "POST", body: JSON.stringify({ lat, lng }) });
   }
 
-  function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
+  async function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
     if (tool === "calculator") {
-      persistNotes([{ id: `calc-${Date.now()}`, lat, lng, text: "Калькулятор точки", created_at: new Date().toISOString(), kind: "calculator" } as any, ...notes]);
-      setExpensesOpen(true);
+      if (!id) return;
+      try {
+        const r = await apiFetch<{ point: { id: string; lat: number; lng: number; name?: string | null } }>(`/trips/${id}/expenses/calculator-points`, {
+          method: "POST",
+          body: JSON.stringify({ lat, lng, name: "Калькулятор точки" }),
+        });
+        setCalculatorPoints((prev) => [r.point, ...prev.filter((p) => p.id !== r.point.id)]);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : "Не удалось создать калькулятор точки");
+      }
       return;
     }
     if (tool === "note") {
@@ -579,13 +601,22 @@ export default function TripDetailPage() {
         onFocusSegment={setFocusedSegmentId}
         routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
         segmentInfos={segmentInfos}
-        onOpenExpenses={() => setExpensesOpen(true)}
+        onOpenExpenses={() => { setActiveCalculatorPointId(null); setExpensesOpen(true); }}
         onOpenAlbum={() => openInfoTab("album")}
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
         onOpenNotes={() => openInfoTab("notes")}
-        onToolDrop={handleToolDrop}
-        toolMarkers={notes.map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: (n.kind === "calculator" ? "calculator" : "note") as "note" | "calculator", text: n.text }))}
+        onToolDrop={(tool, lat, lng) => { void handleToolDrop(tool, lat, lng); }}
+        toolMarkers={[
+          ...calculatorPoints.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, kind: "calculator" as const, text: p.name || "Калькулятор точки" })),
+          ...notes.map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: "note" as const, text: n.text })),
+        ]}
+        onToolMarkerClick={(m) => {
+          if (m.kind === "calculator") {
+            setActiveCalculatorPointId(m.id);
+            setExpensesOpen(true);
+          }
+        }}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -688,13 +719,13 @@ export default function TripDetailPage() {
           )}
 
           {infoTab === "calculator" && id && (
-            <TripExpensesSection tripId={id} canEdit={isOwner} embedded />
+            <TripExpensesSection key={`exp-tab-${expensesRefreshKey}`} tripId={id} canEdit={isOwner} embedded />
           )}
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
 
-      {id && <TripExpensesModal tripId={id} canEdit={isOwner} open={expensesOpen} onClose={() => setExpensesOpen(false)} />}
+      {id && <TripExpensesModal key={`exp-modal-${expensesRefreshKey}-${activeCalculatorPointId || "all"}`} tripId={id} canEdit={isOwner} open={expensesOpen} calculatorPointId={activeCalculatorPointId} onClose={() => { setExpensesOpen(false); setActiveCalculatorPointId(null); setExpensesRefreshKey((k) => k + 1); }} />}
 
       {mapExpanded && (
         <TripRouteExpandedModal

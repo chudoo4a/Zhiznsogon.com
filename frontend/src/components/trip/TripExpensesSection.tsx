@@ -12,7 +12,7 @@ type Expense = { id: string; title: string; amount: number; currency: string; pa
 type Balance = { participant_id: string; name: string; paid: number; owed: number; balance: number };
 type Settlement = { from_participant_id: string; from_name: string; to_participant_id: string; to_name: string; amount: number };
 
-export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tripId: string; canEdit: boolean; embedded?: boolean }) {
+export function TripExpensesSection({ tripId, canEdit, embedded = false, calculatorPointId = null }: { tripId: string; canEdit: boolean; embedded?: boolean; calculatorPointId?: string | null }) {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
@@ -37,10 +37,11 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
     setLoading(true);
     setError(null);
     try {
+      const pointQ = calculatorPointId ? `?calculator_point_id=${encodeURIComponent(calculatorPointId)}` : "";
       const [pRes, eRes, sRes] = await Promise.all([
         apiFetch<{ participants: Participant[] }>(`/trips/${tripId}/expenses/participants`),
-        apiFetch<{ expenses: Expense[] }>(`/trips/${tripId}/expenses`),
-        apiFetch<{ total: number; currency: string; balances: Balance[]; settlements: Settlement[] }>(`/trips/${tripId}/expenses/summary`),
+        apiFetch<{ expenses: Expense[] }>(`/trips/${tripId}/expenses${pointQ}`),
+        apiFetch<{ total: number; currency: string; balances: Balance[]; settlements: Settlement[] }>(`/trips/${tripId}/expenses/summary${pointQ}`),
       ]);
       setParticipants(pRes.participants || []);
       setExpenses(eRes.expenses || []);
@@ -67,7 +68,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
     }
   };
 
-  useEffect(() => { void load(); }, [tripId]);
+  useEffect(() => { void load(); }, [tripId, calculatorPointId]);
 
   const addParticipant = async () => {
     const name = newParticipant.trim();
@@ -106,7 +107,7 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false }: { tri
       return;
     }
     try {
-      const body = JSON.stringify({ title: title.trim(), amount: amt, currency, paid_by_participant_id: paidBy, participant_ids: splitIds });
+      const body = JSON.stringify({ title: title.trim(), amount: amt, currency, paid_by_participant_id: paidBy, participant_ids: splitIds, calculator_point_id: calculatorPointId || null });
       if (editingExpenseId) {
         await apiFetch(`/trips/${tripId}/expenses/${editingExpenseId}`, { method: "PUT", body });
       } else {

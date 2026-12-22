@@ -404,9 +404,23 @@ def _create_tables_raw(db_path: str) -> None:
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_participants_trip_id ON trip_expense_participants (trip_id)")
     cursor.execute(
+        "CREATE TABLE IF NOT EXISTS trip_calculator_points ("
+        "id VARCHAR NOT NULL PRIMARY KEY, "
+        "trip_id VARCHAR NOT NULL, "
+        "lat FLOAT NOT NULL, "
+        "lng FLOAT NOT NULL, "
+        "name VARCHAR, "
+        "created_by VARCHAR, "
+        "created_at DATETIME NOT NULL, "
+        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_calculator_points_trip_id ON trip_calculator_points (trip_id)")
+    cursor.execute(
         "CREATE TABLE IF NOT EXISTS trip_expenses ("
         "id VARCHAR NOT NULL PRIMARY KEY, "
         "trip_id VARCHAR NOT NULL, "
+        "calculator_point_id VARCHAR, "
         "title VARCHAR NOT NULL, "
         "amount FLOAT NOT NULL, "
         "currency VARCHAR NOT NULL DEFAULT 'RUB', "
@@ -414,10 +428,16 @@ def _create_tables_raw(db_path: str) -> None:
         "created_by VARCHAR, "
         "created_at DATETIME NOT NULL, "
         "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
+        "FOREIGN KEY (calculator_point_id) REFERENCES trip_calculator_points(id) ON DELETE SET NULL, "
         "FOREIGN KEY (paid_by_participant_id) REFERENCES trip_expense_participants(id) ON DELETE SET NULL, "
         "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
     )
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expenses_trip_id ON trip_expenses (trip_id)")
+    try:
+        cursor.execute("ALTER TABLE trip_expenses ADD COLUMN calculator_point_id VARCHAR")
+    except Exception:
+        pass
+    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expenses_calculator_point_id ON trip_expenses (calculator_point_id)")
     cursor.execute(
         "CREATE TABLE IF NOT EXISTS trip_expense_shares ("
         "id VARCHAR NOT NULL PRIMARY KEY, "
@@ -888,6 +908,9 @@ from core.repos.ratings import (  # noqa: E402
 
 # === Expenses (moved to core.repos.expenses) ===
 from core.repos.expenses import (  # noqa: E402
+    list_trip_calculator_points,
+    create_trip_calculator_point,
+    delete_trip_calculator_point,
     list_trip_expense_participants,
     add_trip_expense_participant,
     delete_trip_expense_participant,
