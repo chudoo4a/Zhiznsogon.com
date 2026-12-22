@@ -13,7 +13,7 @@ import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
-import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
+import { TripExpensesModal } from "../components/trip/TripExpensesModal";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 import { useTripDetailData } from "../components/trip/useTripDetailData";
 import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
@@ -78,6 +78,14 @@ export default function TripDetailPage() {
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers">("album");
+  const [expensesOpen, setExpensesOpen] = useState(false);
+
+  function openInfoTab(tab: "description" | "album" | "stickers") {
+    setInfoTab(tab);
+    requestAnimationFrame(() => {
+      document.getElementById("trip-info-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
@@ -539,6 +547,10 @@ export default function TripDetailPage() {
         onFocusSegment={setFocusedSegmentId}
         routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
         segmentInfos={segmentInfos}
+        onOpenExpenses={() => setExpensesOpen(true)}
+        onOpenAlbum={() => openInfoTab("album")}
+        onOpenDescription={() => openInfoTab("description")}
+        onOpenPhoto={() => openInfoTab("album")}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -555,7 +567,7 @@ export default function TripDetailPage() {
         isDrawingRoute={isDrawingRoute}
       />
 
-      <Box sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
+      <Box id="trip-info-tabs" sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
         <Tabs
           value={infoTab}
           onChange={(_, v) => setInfoTab(v)}
@@ -613,7 +625,7 @@ export default function TripDetailPage() {
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
 
-      {id && <TripExpensesLauncher tripId={id} canEdit={isOwner} />}
+      {id && <TripExpensesModal tripId={id} canEdit={isOwner} open={expensesOpen} onClose={() => setExpensesOpen(false)} />}
       {mapExpanded && (
         <TripRouteExpandedModal
           center={center}

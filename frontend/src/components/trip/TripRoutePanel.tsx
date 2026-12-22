@@ -7,6 +7,13 @@ import { InvalidateSizeOnChange } from "./TripMapHelpers";
 import { TripRouteMapView } from "./TripRouteMapView";
 import { searchPlaces, type PlaceResult } from "../../utils/geoSearch";
 import { haversineKm } from "../../utils/geo";
+import { Box, IconButton, Tooltip } from "@mui/material";
+import CalculateOutlinedIcon from "@mui/icons-material/CalculateOutlined";
+import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
+import PhotoLibraryOutlinedIcon from "@mui/icons-material/PhotoLibraryOutlined";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { AppButton, MAP_OVERLAY_BUTTON_SX } from "../ui";
 import { RouteInfoMenu, type SegmentInfo } from "./RouteInfoMenu";
 
@@ -55,6 +62,10 @@ type Props = {
   onFocusSegment?: (id: string | null) => void;
   routeDistanceKm?: number;
   segmentInfos?: SegmentInfo[];
+  onOpenExpenses?: () => void;
+  onOpenAlbum?: () => void;
+  onOpenDescription?: () => void;
+  onOpenPhoto?: () => void;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -62,6 +73,7 @@ export function TripRoutePanel(p: Props) {
   const [placeResults, setPlaceResults] = useState<PlaceResult[]>([]);
   const [placeBusy, setPlaceBusy] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(true);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [panelFitsLeft, setPanelFitsLeft] = useState(false);
 
@@ -126,6 +138,99 @@ export function TripRoutePanel(p: Props) {
             Развернуть
           </AppButton>
         </div>
+        <Box
+          sx={{
+            position: "absolute",
+            left: 8,
+            top: 96,
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 0.5,
+            pointerEvents: "none",
+          }}
+        >
+          <Box
+            sx={{
+              pointerEvents: toolsOpen ? "auto" : "none",
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              p: toolsOpen ? 0.75 : 0,
+              borderRadius: 2,
+              bgcolor: "rgba(229,240,250,0.92)",
+              border: toolsOpen ? "1px solid #9bbad1" : "1px solid transparent",
+              boxShadow: toolsOpen ? "0 4px 12px rgba(0,0,0,0.12)" : "none",
+              backdropFilter: toolsOpen ? "blur(2px)" : "none",
+              maxWidth: toolsOpen ? 72 : 0,
+              overflow: "hidden",
+              opacity: toolsOpen ? 1 : 0,
+              transform: toolsOpen ? "translateX(0)" : "translateX(-12px)",
+              transition: "all 180ms ease",
+            }}
+          >
+            <Tooltip title="Калькулятор расходов" placement="right">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={p.onOpenExpenses}
+                  aria-label="Калькулятор расходов"
+                  sx={{ width: 44, height: 44, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                >
+                  <CalculateOutlinedIcon sx={{ fontSize: 28 }} />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title="Фото" placement="right">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={p.onOpenPhoto ?? p.onOpenAlbum}
+                  aria-label="Фото"
+                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                >
+                  <PhotoCameraOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title="Альбом" placement="right">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={p.onOpenAlbum}
+                  aria-label="Альбом"
+                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                >
+                  <PhotoLibraryOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title="Описание" placement="right">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={p.onOpenDescription}
+                  aria-label="Описание"
+                  sx={{ width: 40, height: 40, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", "&:hover": { bgcolor: "#d7eaf7" } }}
+                >
+                  <MenuBookOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Box>
+          <Box sx={{ pointerEvents: "auto" }}>
+            <Tooltip title={toolsOpen ? "Скрыть меню" : "Показать меню"} placement="right">
+              <IconButton
+                size="small"
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-label={toolsOpen ? "Скрыть меню" : "Показать меню"}
+                sx={{ width: 28, height: 28, mt: 0.5, color: "#1a2b3c", border: "1px solid #9bbad1", bgcolor: "rgba(229,240,250,0.92)", "&:hover": { bgcolor: "#d7eaf7" } }}
+              >
+                {toolsOpen ? <ChevronLeftIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Box>
         <MapContainer className="trip-map" center={p.center} zoom={p.mapZoom} style={{ height: "100%", width: "100%", borderRadius: 8 }}>
           <BaseMapLayers />
           <InvalidateSizeOnChange w={p.mapBox.w} h={p.mapBox.h} />
