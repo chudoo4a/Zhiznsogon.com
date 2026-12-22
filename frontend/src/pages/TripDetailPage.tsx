@@ -82,6 +82,7 @@ export default function TripDetailPage() {
   const [expensesOpen, setExpensesOpen] = useState(false);
   const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
   const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
+  const [focusedCalculatorPointId, setFocusedCalculatorPointId] = useState<string | null>(null);
   const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -638,6 +639,7 @@ export default function TripDetailPage() {
         onDeleteToolMarker={(m) => {
           if (m.kind === "calculator") void deleteCalculatorPoint(m.id);
         }}
+        focusedToolMarkerId={focusedCalculatorPointId}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -740,7 +742,18 @@ export default function TripDetailPage() {
           )}
 
           {infoTab === "calculator" && id && (
-            <TripExpensesSection key={`exp-tab-${expensesRefreshKey}`} tripId={id} canEdit={isOwner} embedded onChanged={() => { void loadCalculatorPoints(); }} />
+            <TripExpensesSection
+              key={`exp-tab-${expensesRefreshKey}`}
+              tripId={id}
+              canEdit={isOwner}
+              embedded
+              calculatorPoints={calculatorPoints}
+              onFocusCalculatorPoint={(pointId) => {
+                setFocusedCalculatorPointId(pointId);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onChanged={() => { void loadCalculatorPoints(); }}
+            />
           )}
         </Box>
       </Box>

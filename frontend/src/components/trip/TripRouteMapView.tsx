@@ -44,13 +44,21 @@ type MapViewProps = {
   toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
   onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
+  focusedToolMarkerId?: string | null;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, focusedToolMarkerId = null } = props;
   const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
+  useEffect(() => {
+    if (!focusedToolMarkerId) return;
+    const m = toolMarkers.find((tm) => tm.id === focusedToolMarkerId);
+    if (!m) return;
+    setSelectedToolMarkerId(m.id);
+    map.panTo([m.lat, m.lng], { animate: true });
+  }, [focusedToolMarkerId, toolMarkers, map]);
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
   useEffect(() => {
@@ -234,9 +242,10 @@ export function TripRouteMapView(props: MapViewProps) {
       })}
       {toolMarkers.map((m) => {
         if (m.kind === "calculator") {
+          const isFocused = focusedToolMarkerId === m.id;
           const icon = L.divIcon({
             className: "",
-            html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.35);border:1px solid rgba(26,43,60,0.45);border-radius:8px;backdrop-filter:blur(2px);box-shadow:0 2px 6px rgba(0,0,0,0.2);color:#1a2b3c;">
+            html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:${isFocused ? 'rgba(183,215,239,0.85)' : 'rgba(255,255,255,0.35)'};border:2px solid ${isFocused ? '#1f4f7a' : 'rgba(26,43,60,0.45)'};border-radius:8px;backdrop-filter:blur(2px);box-shadow:${isFocused ? '0 0 0 4px rgba(31,79,122,0.18), 0 2px 8px rgba(0,0,0,0.25)' : '0 2px 6px rgba(0,0,0,0.2)'};color:#1a2b3c;transform:${isFocused ? 'scale(1.08)' : 'scale(1)'};">
               <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v4h10V4H7zm0 6v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 13v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2zM7 16v2h2v-2H7zm3 0v2h2v-2h-2zm3 0v2h2v-2h-2z"/></svg>
             </div>`,
             iconSize: [36, 36],

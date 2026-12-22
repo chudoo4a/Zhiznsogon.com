@@ -72,6 +72,7 @@ type Props = {
   toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string; expensesPreview?: Array<{ id: string; title: string; amount: number; currency: string }>; expensesCount?: number; totalAmount?: number; currency?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
   onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
+  focusedToolMarkerId?: string | null;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -266,6 +267,7 @@ export function TripRoutePanel(p: Props) {
             toolMarkers={p.toolMarkers}
             onToolMarkerClick={p.onToolMarkerClick}
             onDeleteToolMarker={p.onDeleteToolMarker}
+            focusedToolMarkerId={p.focusedToolMarkerId}
             center={p.center}
             zoom={p.mapZoom}
             fitKey={String(p.id ?? "")}

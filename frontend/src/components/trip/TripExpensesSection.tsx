@@ -12,7 +12,7 @@ type Expense = { id: string; title: string; amount: number; currency: string; pa
 type Balance = { participant_id: string; name: string; paid: number; owed: number; balance: number };
 type Settlement = { from_participant_id: string; from_name: string; to_participant_id: string; to_name: string; amount: number };
 
-export function TripExpensesSection({ tripId, canEdit, embedded = false, calculatorPointId = null, onChanged }: { tripId: string; canEdit: boolean; embedded?: boolean; calculatorPointId?: string | null; onChanged?: () => void }) {
+export function TripExpensesSection({ tripId, canEdit, embedded = false, calculatorPointId = null, onChanged, onFocusCalculatorPoint, calculatorPoints = [] }: { tripId: string; canEdit: boolean; embedded?: boolean; calculatorPointId?: string | null; onChanged?: () => void; onFocusCalculatorPoint?: (pointId: string) => void; calculatorPoints?: Array<{ id: string; lat: number; lng: number }> }) {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
@@ -192,22 +192,31 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false, calcula
           <Typography variant="subtitle2" gutterBottom>Расходы ({expenses.length})</Typography>
           {!expenses.length ? <Typography variant="body2" color="text.secondary">Расходов пока нет</Typography> : (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              {expenses.map(e => (
-                <Box key={e.id} sx={{ p: 1, border: "1px solid #dbe5ee", borderRadius: 1, bgcolor: embedded ? "rgba(248,251,253,0.55)" : "#f8fbfd" }}>
+              {expenses.map(e => {
+                const pointId = (e as any).calculator_point_id as string | null | undefined;
+                const canFocus = !calculatorPointId && !!pointId && !!onFocusCalculatorPoint;
+                return (
+                <Box
+                  key={e.id}
+                  onClick={() => { if (canFocus && pointId) onFocusCalculatorPoint?.(pointId); }}
+                  sx={{ p: 1, border: canFocus ? "1px solid #9bbad1" : "1px solid #dbe5ee", borderRadius: 1, bgcolor: canFocus ? "rgba(183,215,239,0.18)" : (embedded ? "rgba(248,251,253,0.55)" : "#f8fbfd"), cursor: canFocus ? "pointer" : "default", "&:hover": canFocus ? { bgcolor: "rgba(183,215,239,0.30)" } : undefined }}
+                  title={canFocus ? "Показать калькулятор на карте" : undefined}
+                >
                   <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "flex-start" }}>
                     <Box>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>{e.title} — {e.amount.toFixed(2)} {e.currency}</Typography>
                       <Typography variant="caption" color="text.secondary">
                         Заплатил(а): {byId[e.paid_by_participant_id || ""] || "—"}; делим: {e.shares.map(s => byId[s.participant_id] || "?").join(", ")}
                       </Typography>
+                      {canFocus && <Typography variant="caption" sx={{ display: "block", color: "#1a2b3c", mt: 0.25 }}>На карте: калькулятор точки</Typography>}
                     </Box>
                     {canEdit && <Box sx={{ display: "flex", gap: 0.5 }}>
-                      <IconButton size="small" onClick={() => startEditExpense(e)} title="Редактировать"><EditIcon fontSize="small" /></IconButton>
-                      <IconButton size="small" onClick={() => void removeExpense(e.id)} title="Удалить"><DeleteIcon fontSize="small" /></IconButton>
+                      <IconButton size="small" onClick={(ev) => { ev.stopPropagation(); startEditExpense(e); }} title="Редактировать"><EditIcon fontSize="small" /></IconButton>
+                      <IconButton size="small" onClick={(ev) => { ev.stopPropagation(); void removeExpense(e.id); }} title="Удалить"><DeleteIcon fontSize="small" /></IconButton>
                     </Box>}
                   </Box>
                 </Box>
-              ))}
+              ); })}
             </Box>
           )}
         </Box>
