@@ -80,12 +80,51 @@ export default function TripDetailPage() {
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers" | "notes" | "calculator">("album");
   const [expensesOpen, setExpensesOpen] = useState(false);
+  const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [notes, setNotes] = useState<Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>>([]);
+  const [savingNote, setSavingNote] = useState(false);
+  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
 
   function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
     setInfoTab(tab);
     requestAnimationFrame(() => {
       document.getElementById("trip-info-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+  }
+
+  const notesStorageKey = id ? `trip-notes:${id}` : null;
+  useEffect(() => {
+    if (!notesStorageKey) return;
+    try {
+      const raw = localStorage.getItem(notesStorageKey);
+      setNotes(raw ? JSON.parse(raw) : []);
+    } catch { setNotes([]); }
+  }, [notesStorageKey]);
+  function persistNotes(next: Array<{ id: string; lat: number; lng: number; text: string; created_at?: string }>) {
+    setNotes(next);
+    if (notesStorageKey) try { localStorage.setItem(notesStorageKey, JSON.stringify(next)); } catch {}
+  }
+
+  async function bindMediaToCoords(mediaId: string, lat: number, lng: number) {
+    if (!id) return;
+    await apiFetch(`/trips/${id}/media/${mediaId}/bind`, { method: "POST", body: JSON.stringify({ lat, lng }) });
+  }
+
+  function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
+    if (tool === "calculator") {
+      persistNotes([{ id: `calc-${Date.now()}`, lat, lng, text: "Калькулятор точки", created_at: new Date().toISOString(), kind: "calculator" } as any, ...notes]);
+      setExpensesOpen(true);
+      return;
+    }
+    if (tool === "note") {
+      setNoteDraft("");
+      setDroppedTool({ tool, lat, lng });
+      return;
+    }
+    // photo/album
+    setPickerSelectedIds([]);
+    setDroppedTool({ tool, lat, lng });
   }
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const segmentColors = SEGMENT_COLORS;
@@ -544,6 +583,9 @@ export default function TripDetailPage() {
         onOpenAlbum={() => openInfoTab("album")}
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
+        onOpenNotes={() => openInfoTab("notes")}
+        onToolDrop={handleToolDrop}
+        toolMarkers={notes.map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: (n.kind === "calculator" ? "calculator" : "note") as "note" | "calculator", text: n.text }))}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -628,7 +670,21 @@ export default function TripDetailPage() {
           )}
 
           {infoTab === "notes" && (
-            <Typography color="text.secondary">Заметки скоро появятся.</Typography>
+            notes.filter((n: any) => n.kind !== "calculator").length === 0 ? (
+              <Typography color="text.secondary">Заметок пока нет. Перетащите иконку «Заметка» с карты на нужную точку.</Typography>
+            ) : (
+              <Box sx={{ display: "grid", gap: 1 }}>
+                {notes.filter((n: any) => n.kind !== "calculator").map((n: any) => (
+                  <Box key={n.id} sx={{ p: 1.25, border: "1px solid #9bbad1", borderRadius: 1.5, bgcolor: "#fff" }}>
+                    <Typography sx={{ whiteSpace: "pre-wrap", color: "#1a2b3c", fontSize: 14 }}>{n.text}</Typography>
+                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, mt: 0.75, flexWrap: "wrap" }}>
+                      <Typography sx={{ fontSize: 12, color: "#5b6a75" }}>{Number(n.lat).toFixed(5)}, {Number(n.lng).toFixed(5)}</Typography>
+                      <AppButton size="small" variant="text" color="error" onClick={() => persistNotes(notes.filter((x: any) => x.id !== n.id))}>Удалить</AppButton>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )
           )}
 
           {infoTab === "calculator" && id && (
@@ -675,6 +731,110 @@ export default function TripDetailPage() {
           segmentInfos={segmentInfos}
         />
       )}
+      {droppedTool && (droppedTool.tool === "photo" || droppedTool.tool === "album") && (
+        <AppModal
+          open
+          onClose={() => { setDroppedTool(null); setPickerSelectedIds([]); }}
+          title={droppedTool.tool === "photo" ? "Привязать фото к точке" : "Привязать альбом к точке"}
+          ariaLabel="Привязка фото к точке"
+          maxWidth={760}
+        >
+          <Typography sx={{ mb: 1, color: "#5b6a75", fontSize: 14 }}>
+            Координаты: {droppedTool.lat.toFixed(5)}, {droppedTool.lng.toFixed(5)}
+          </Typography>
+          {media.length === 0 ? (
+            <Typography color="text.secondary">В альбоме пока нет фото.</Typography>
+          ) : (
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 1 }}>
+              {media.map((m) => {
+                const selected = pickerSelectedIds.includes(m.id);
+                const thumb = m.thumb_url ? (m.thumb_url.startsWith("http") ? m.thumb_url : `${base}${m.thumb_url.startsWith("/") ? "" : "/"}${m.thumb_url}`) : null;
+                return (
+                  <Box
+                    key={m.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (droppedTool.tool === "photo") setPickerSelectedIds([m.id]);
+                      else setPickerSelectedIds((prev) => prev.includes(m.id) ? prev.filter(x => x !== m.id) : [...prev, m.id]);
+                    }}
+                    sx={{ border: selected ? "2px solid #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: "pointer", bgcolor: "#fff" }}
+                  >
+                    {thumb ? <Box component="img" src={thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+          <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
+            <AppButton variant="outlined" onClick={() => { setDroppedTool(null); setPickerSelectedIds([]); }}>Отмена</AppButton>
+            <AppButton
+              variant="contained"
+              disabled={pickerSelectedIds.length === 0}
+              onClick={async () => {
+                if (!droppedTool) return;
+                try {
+                  setActionError(null);
+                  for (const mediaId of pickerSelectedIds) {
+                    await bindMediaToCoords(mediaId, droppedTool.lat, droppedTool.lng);
+                  }
+                  await loadData();
+                  setDroppedTool(null);
+                  setPickerSelectedIds([]);
+                  openInfoTab("album");
+                } catch (err) {
+                  setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
+                }
+              }}
+            >
+              Привязать
+            </AppButton>
+          </Box>
+        </AppModal>
+      )}
+
+      {droppedTool && droppedTool.tool === "note" && (
+        <AppModal
+          open
+          onClose={() => { setDroppedTool(null); setNoteDraft(""); }}
+          title="Новая заметка на карте"
+          ariaLabel="Новая заметка"
+          maxWidth={640}
+        >
+          <Typography sx={{ mb: 1, color: "#5b6a75", fontSize: 14 }}>
+            Координаты: {droppedTool.lat.toFixed(5)}, {droppedTool.lng.toFixed(5)}
+          </Typography>
+          <Box component="textarea"
+            value={noteDraft}
+            onChange={(e: any) => setNoteDraft(e.target.value)}
+            placeholder="Текст заметки..."
+            style={{ width: "100%", minHeight: 120, padding: 10, borderRadius: 8, border: "1px solid #9bbad1", font: "inherit", color: "#1a2b3c", background: "#F7FBFF", boxSizing: "border-box" }}
+          />
+          <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
+            <AppButton variant="outlined" onClick={() => { setDroppedTool(null); setNoteDraft(""); }}>Отмена</AppButton>
+            <AppButton
+              variant="contained"
+              disabled={!noteDraft.trim() || savingNote}
+              onClick={() => {
+                if (!droppedTool) return;
+                setSavingNote(true);
+                try {
+                  const next = [{ id: `note-${Date.now()}`, lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim(), created_at: new Date().toISOString(), kind: "note" } as any, ...notes];
+                  persistNotes(next);
+                  setDroppedTool(null);
+                  setNoteDraft("");
+                  openInfoTab("notes");
+                } finally {
+                  setSavingNote(false);
+                }
+              }}
+            >
+              Сохранить заметку
+            </AppButton>
+          </Box>
+        </AppModal>
+      )}
+
       {activeSegmentId && (() => {
         const seg = routeSegments.find(s => s.id === activeSegmentId);
         if (!seg) return null;

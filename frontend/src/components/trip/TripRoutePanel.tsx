@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Checkbox } from "@mui/material";
 import { MapContainer } from "react-leaflet";
+import L from "leaflet";
 import { BaseMapLayers } from "../map/BaseMapLayers";
 import { CompassOverlay } from "../map/CompassOverlay";
 import { InvalidateSizeOnChange } from "./TripMapHelpers";
@@ -66,6 +67,9 @@ type Props = {
   onOpenAlbum?: () => void;
   onOpenDescription?: () => void;
   onOpenPhoto?: () => void;
+  onOpenNotes?: () => void;
+  onToolDrop?: (tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) => void;
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
 };
 
 export function TripRoutePanel(p: Props) {
@@ -74,6 +78,7 @@ export function TripRoutePanel(p: Props) {
   const [placeBusy, setPlaceBusy] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [toolsOpen, setToolsOpen] = useState(true);
+  const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [panelFitsLeft, setPanelFitsLeft] = useState(false);
 
@@ -113,7 +118,24 @@ export function TripRoutePanel(p: Props) {
   return (
     <div ref={containerRef} style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "nowrap", width: "100%", position: "relative" }}>
       <div style={{ flex: panelFitsLeft ? "1 1 520px" : "0 1 820px", order: 2, minWidth: 0, maxWidth: panelFitsLeft ? "100%" : "calc(100% - 20px)", marginLeft: panelFitsLeft ? 0 : "auto" }}>
-      <div style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 320, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}>
+      <div
+        style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 320, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("application/x-trip-tool")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+          }
+        }}
+        onDrop={(e) => {
+          const tool = e.dataTransfer.getData("application/x-trip-tool") as "calculator" | "photo" | "album" | "note" | "";
+          if (!tool || !mapRef.current) return;
+          e.preventDefault();
+          const rect = mapRef.current.getContainer().getBoundingClientRect();
+          const point = L.point(e.clientX - rect.left, e.clientY - rect.top);
+          const latlng = mapRef.current.containerPointToLatLng(point);
+          p.onToolDrop?.(tool, latlng.lat, latlng.lng);
+        }}
+      >
         <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {p.isOwner && (!p.isDrawingRoute ? (
             <AppButton size="small" variant="outlined" onClick={p.startDrawingRoute} sx={MAP_OVERLAY_BUTTON_SX}>
@@ -164,49 +186,57 @@ export function TripRoutePanel(p: Props) {
               transition: "all 180ms ease",
             }}
           >
-            <Tooltip title="Калькулятор расходов" placement="right">
+            <Tooltip title="Калькулятор расходов (можно перетащить на карту)" placement="right">
               <span>
                 <IconButton
                   size="small"
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData("application/x-trip-tool", "calculator"); e.dataTransfer.effectAllowed = "copy"; }}
                   onClick={p.onOpenExpenses}
                   aria-label="Калькулятор расходов"
-                  sx={{ width: 44, height: 44, ...MAP_OVERLAY_BUTTON_SX }}
+                  sx={{ width: 44, height: 44, ...MAP_OVERLAY_BUTTON_SX, cursor: "grab" }}
                 >
                   <CalculateOutlinedIcon sx={{ fontSize: 28 }} />
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="Фото" placement="right">
+            <Tooltip title="Фото (можно перетащить на карту)" placement="right">
               <span>
                 <IconButton
                   size="small"
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData("application/x-trip-tool", "photo"); e.dataTransfer.effectAllowed = "copy"; }}
                   onClick={p.onOpenPhoto ?? p.onOpenAlbum}
                   aria-label="Фото"
-                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX, cursor: "grab" }}
                 >
                   <PhotoCameraOutlinedIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="Альбом" placement="right">
+            <Tooltip title="Альбом (можно перетащить на карту)" placement="right">
               <span>
                 <IconButton
                   size="small"
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData("application/x-trip-tool", "album"); e.dataTransfer.effectAllowed = "copy"; }}
                   onClick={p.onOpenAlbum}
                   aria-label="Альбом"
-                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX, cursor: "grab" }}
                 >
                   <PhotoLibraryOutlinedIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="Описание" placement="right">
+            <Tooltip title="Заметка (можно перетащить на карту)" placement="right">
               <span>
                 <IconButton
                   size="small"
-                  onClick={p.onOpenDescription}
-                  aria-label="Описание"
-                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX }}
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData("application/x-trip-tool", "note"); e.dataTransfer.effectAllowed = "copy"; }}
+                  onClick={p.onOpenNotes ?? p.onOpenDescription}
+                  aria-label="Заметка"
+                  sx={{ width: 40, height: 40, ...MAP_OVERLAY_BUTTON_SX, cursor: "grab" }}
                 >
                   <MenuBookOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -230,6 +260,8 @@ export function TripRoutePanel(p: Props) {
           <BaseMapLayers />
           <InvalidateSizeOnChange w={p.mapBox.w} h={p.mapBox.h} />
           <TripRouteMapView
+            onMapReady={(m) => { mapRef.current = m; }}
+            toolMarkers={p.toolMarkers}
             center={p.center}
             zoom={p.mapZoom}
             fitKey={String(p.id ?? "")}

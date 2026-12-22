@@ -40,11 +40,14 @@ type MapViewProps = {
   selectedMainIdxs?: number[];
   onSegmentClick?: (id: string) => void;
   focusedSegmentId?: string | null;
+  onMapReady?: (map: L.Map) => void;
+  toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [] } = props;
   const map = useMap();
+  useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
   const [zoom, setZoom] = useState(map.getZoom());
   const fittedRouteRef = useRef(false);
   useEffect(() => {
@@ -226,6 +229,17 @@ export function TripRouteMapView(props: MapViewProps) {
           </Marker>
         );
       })}
+      {toolMarkers.map((m) => (
+        <CircleMarker key={m.id} center={[m.lat, m.lng]} radius={10} pathOptions={{ color: m.kind === "calculator" ? "#1f4f7a" : "#7a5a1f", fillColor: m.kind === "calculator" ? "#b7d7ef" : "#ffe7a8", fillOpacity: 0.95, weight: 2 }}>
+          <Popup>
+            <div style={{ fontSize: 12, maxWidth: 220, whiteSpace: "pre-wrap" }}>
+              <b>{m.kind === "calculator" ? "Калькулятор точки" : "Заметка"}</b>
+              {m.text ? <div style={{ marginTop: 4 }}>{m.text}</div> : null}
+              <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
+            </div>
+          </Popup>
+        </CircleMarker>
+      ))}
     </>
   );
 }
