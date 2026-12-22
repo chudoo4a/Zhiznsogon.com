@@ -23,6 +23,7 @@ pytest -q tests/api
 - `frontend/src/utils/geo.test.ts` — гео-утилиты и `snapToRoute`.
 - `frontend/src/utils/routeEditor.test.ts` — логика редактирования маршрута.
 - UI smoke-тесты страниц (`HomePage`, `LoginPage`).
+- Тесты route editor/panel (`useTripRouteEditor.test.tsx`, `TripRoutePanel.test.tsx`).
 
 ### Запуск
 ```bash
@@ -40,6 +41,7 @@ npm test -- --run
 
 ### Wall (Travel Journal) smoke
 - `/wall`: создать карточку, drag/resize, сохранить позицию после reload.
+- Переключение режимов Доска/Список/Сетка; возврат в выбранный режим после открытия поездки.
 - Редактирование: фон/прозрачность/аватар (файл и альбом)/GPS-маршрут/emoji-стикеры.
 - Рейтинг на карточке отображается при наличии оценок.
 - Кнопка назад из поездки возвращает на `/wall` при переходе со стены.
