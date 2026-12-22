@@ -214,12 +214,12 @@ export function TripRoutePanel(p: Props) {
       )}
       </div>
 
-      {p.isOwner && p.isDrawingRoute && (
+      {p.isOwner && (p.isDrawingRoute || p.drawnPoints.length > 0 || (p.routeSegments?.length || 0) > 0) && (
         <div style={{ padding: 8, border: "1px solid #9bbad1", borderRadius: 8, background: "#E5F0FA", width: 340, minWidth: 300, maxWidth: 380, ...(panelFitsLeft
           ? { position: "absolute" as const, right: "calc(100% + 12px)", top: 0, zIndex: 1200, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", maxHeight: "calc(100vh - 160px)", overflowY: "auto" as const }
           : { position: "relative" as const, flex: "0 0 340px", order: 1, alignSelf: "flex-start" as const }) }}>
 
-          {(p.isDrawingRoute || p.drawnPoints.length > 0) && (
+          {(p.isDrawingRoute || p.drawnPoints.length > 0 || (p.routeSegments?.length || 0) > 0) && (
             <div style={{ marginTop: 8 }}>
               <div>Нарисовано точек: {p.drawnPoints.length}, длина: ~{p.drawnDistanceKm.toFixed(2)} км</div>
               {p.isDrawingRoute && <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Кликайте по карте, чтобы добавить точки. Нажмите «Закончить» когда готово.</div>}
@@ -278,20 +278,22 @@ export function TripRoutePanel(p: Props) {
                         }
                         const borderColor = (startSegs[0] || endSegs[0] || segs[0])?.color || "#c5d9ea";
                         return (
-                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "8px 10px", marginBottom: 6, border: "1px solid #9bbad1", borderRadius: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: bg || "#fff", borderLeft: `6px solid ${borderColor}`, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}>
-                            <label style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 220px", cursor: "pointer" }}>
-                              <Checkbox size="small" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} />
-                              <div>
-                                <div style={{ fontSize: 13 }}>
-                                  <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(5)}, {item.pt.lng.toFixed(5)})</span>
-                                </div>
-                                {dist !== null && <div style={{ fontSize: 12, color: "#666" }}>↓ до следующей: ~{dist.toFixed(2)} км</div>}
+                          <div key={`${item.idx}-${item.pt.lat}-${item.pt.lng}`} style={{ padding: "4px 8px", marginBottom: 4, border: "1px solid #9bbad1", borderRadius: 6, background: bg || "#fff", borderLeft: `5px solid ${borderColor}`, boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                              <Checkbox size="small" checked={checked} onChange={() => p.onToggleMainPoint?.(item.idx)} sx={{ p: 0.25 }} />
+                              <div style={{ fontSize: 12, lineHeight: 1.25, minWidth: 0, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                <b>{i + 1}.</b> {item.pt.label || `Точка ${item.idx + 1}`} <span style={{ color: "#666" }}>({item.pt.lat.toFixed(4)}, {item.pt.lng.toFixed(4)})</span>
                               </div>
-                            </label>
-                            <div style={{ display: "flex", gap: 4 }}>
-                              <AppButton size="small" variant="text" sx={{ minWidth: 32, px: 0.5 }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</AppButton>
-                              <AppButton size="small" variant="text" sx={{ minWidth: 32, px: 0.5 }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</AppButton>
-                              <AppButton size="small" variant="text" color="error" sx={{ px: 1 }} onClick={() => p.onDeleteDrawPoint(item.idx)} title="Удалить точку">Удалить</AppButton>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 28, marginTop: 2 }}>
+                              <div style={{ fontSize: 11, color: "#666", flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {dist !== null ? `↓ ~${dist.toFixed(2)} км` : "конечная точка"}
+                              </div>
+                              <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+                                <AppButton size="small" variant="text" sx={{ minWidth: 24, px: 0.25, py: 0, fontSize: 12, lineHeight: 1.2 }} onClick={() => p.onMoveDrawPoint(item.idx, -1)} title="Переместить вверх">↑</AppButton>
+                                <AppButton size="small" variant="text" sx={{ minWidth: 24, px: 0.25, py: 0, fontSize: 12, lineHeight: 1.2 }} onClick={() => p.onMoveDrawPoint(item.idx, 1)} title="Переместить вниз">↓</AppButton>
+                                <AppButton size="small" variant="text" color="error" sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 11, lineHeight: 1.2 }} onClick={() => p.onDeleteDrawPoint(item.idx)} title="Удалить точку">Удалить</AppButton>
+                              </div>
                             </div>
                           </div>
                         );
