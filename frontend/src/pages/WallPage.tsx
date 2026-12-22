@@ -442,7 +442,6 @@ export default function WallPage() {
                           animation: dropping ? "dropIn 0.65s cubic-bezier(.2,.8,.2,1)" : "none",
                           '@keyframes dropIn': { '0%': { transform: 'translateY(-260px) scale(0.96)', opacity: 0.2 }, '70%': { transform: 'translateY(12px) scale(1.01)', opacity: 1 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } },
                           transition: "box-shadow .2s ease" }}>
-                        <Box sx={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", opacity, ...bg }} />
                         {unlocked && !isEditing && (
                           <Box onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); void bringToFront(t.id); startDrag(t.id, 'move', e, r, (typeof t.wall_order === 'number' ? t.wall_order : 0)); }}
                             sx={{ position: "absolute", inset: 0, cursor: "grab", zIndex: 1 }} />

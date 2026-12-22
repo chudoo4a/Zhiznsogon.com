@@ -8,13 +8,13 @@ export type WallTrip = { id: string; wall_x?: number | null; wall_y?: number | n
 
 function snap(v: number) { return Math.round(v / 24) * 24; }
 
-export function defaultRect(index: number): WallRect {
+function defaultRect(index: number): WallRect {
   const col = index % 3;
   const row = Math.floor(index / 3);
   return { x: 24 + col * 360, y: 24 + row * 320, w: 320, h: 280 };
 }
 
-export function normalizeRect(input: any, index: number): WallRect {
+function normalizeRect(input: any, index: number): WallRect {
   const d = defaultRect(index);
   const w = typeof input.wall_w === "number" ? input.wall_w : (input.wall_size === "s" ? 240 : input.wall_size === "l" ? 420 : 320);
   const h = typeof input.wall_h === "number" ? input.wall_h : (input.wall_size === "s" ? 210 : input.wall_size === "l" ? 360 : 280);
