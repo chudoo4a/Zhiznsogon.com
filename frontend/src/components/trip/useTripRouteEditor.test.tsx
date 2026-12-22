@@ -87,4 +87,33 @@ describe("useTripRouteEditor", () => {
     });
     expect(result.current.drawnPoints.filter((p) => p.manual)).toHaveLength(0);
   });
+
+
+  it("update/delete/move points are undoable via history", async () => {
+    const { result } = renderHook(() => useTripRouteEditor(baseOpts()));
+    act(() => {
+      result.current.startDrawingRoute([
+        { lat: 1, lng: 1, manual: true, label: "A" },
+        { lat: 2, lng: 2, manual: true, label: "B" },
+        { lat: 3, lng: 3, manual: true, label: "C" },
+      ]);
+    });
+
+    act(() => { result.current.moveDrawPoint(0, 1); });
+    expect(result.current.drawnPoints[0].label).toBe("B");
+    act(() => { result.current.undoLastPoint(); });
+    expect(result.current.drawnPoints[0].label).toBe("A");
+
+    act(() => { result.current.updateDrawPoint(1, 9, 9); });
+    expect(result.current.drawnPoints[1]).toMatchObject({ lat: 9, lng: 9, label: "B" });
+    act(() => { result.current.undoLastPoint(); });
+    expect(result.current.drawnPoints[1]).toMatchObject({ lat: 2, lng: 2, label: "B" });
+
+    act(() => { result.current.deleteDrawPoint(1); });
+    expect(result.current.drawnPoints).toHaveLength(2);
+    expect(result.current.drawnPoints.map((p) => p.label)).toEqual(["A", "C"]);
+    act(() => { result.current.undoLastPoint(); });
+    expect(result.current.drawnPoints).toHaveLength(3);
+    expect(result.current.drawnPoints.map((p) => p.label)).toEqual(["A", "B", "C"]);
+  });
 });

@@ -97,7 +97,7 @@ export default function TripDetailPage() {
   }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
-  const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
+  const { drawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, updateDrawPoint, deleteDrawPoint, moveDrawPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
   const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
   const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
 
@@ -404,9 +404,9 @@ export default function TripDetailPage() {
         routingBusy={routingBusy}
         onPickMap={onPickMap}
         onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
-        onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const oldPt = n[i]; n[i] = { ...oldPt, lat, lng }; return n; })}
-        onDeleteDrawPoint={(idx) => setDrawnPoints((prev) => prev.filter((_, i) => i !== idx))}
-        onMoveDrawPoint={(idx, dir) => setDrawnPoints((prev) => { const j = idx + dir; if (j < 0 || j >= prev.length) return prev; const n = [...prev]; [n[idx], n[j]] = [n[j], n[idx]]; return n; })}
+        onUpdateDrawPoint={(i, lat, lng) => updateDrawPoint(i, lat, lng)}
+        onDeleteDrawPoint={(idx) => deleteDrawPoint(idx)}
+        onMoveDrawPoint={(idx, dir) => moveDrawPoint(idx, dir)}
         onUnbind={onUnbind}
         setActionError={setActionError}
         loadData={loadData}
@@ -476,7 +476,7 @@ export default function TripDetailPage() {
           drawnDistanceKm={drawnDistanceKm}
           onPickMap={onPickMap}
           onAddDrawPoint={(lat, lng, label) => { void addPoint(lat, lng, label ?? null); }}
-          onUpdateDrawPoint={(i, lat, lng) => setDrawnPoints((prev) => { const n = [...prev]; const old = n[i]; n[i] = { ...old, lat, lng }; return n; })}
+          onUpdateDrawPoint={(i, lat, lng) => updateDrawPoint(i, lat, lng)}
           onUnbind={onUnbind}
           setActionError={setActionError}
           loadData={loadData}
