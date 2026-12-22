@@ -223,7 +223,11 @@ export default function HomePage() {
 
   async function onSelectTrip(t: TripSummary) {
     if (selectedTripId === t.id) {
-      setActionTripId((prev) => (prev === t.id ? null : t.id));
+      selectedTripIdRef.current = null;
+      setSelectedTripId(null);
+      setActionTripId(null);
+      setSelectedRoutePoints([]);
+      setSelectedTripMedia([]);
       return;
     }
     selectedTripIdRef.current = t.id;
