@@ -209,11 +209,22 @@ def update_trip_expense(*, trip_id: str, expense_id: str, title: str, amount: fl
         }
 
 
-def delete_trip_expense(trip_id: str, expense_id: str, db=None) -> None:
+def delete_trip_expense(trip_id: str, expense_id: str, db=None) -> dict:
     with _managed_session(db) as session:
         e = session.query(TripExpenseModel).filter_by(trip_id=trip_id, id=expense_id).first()
         if e is None:
             raise NotFoundError("Expense", expense_id)
+        calculator_point_id = getattr(e, "calculator_point_id", None)
         session.query(TripExpenseShareModel).filter_by(expense_id=expense_id).delete()
         session.delete(e)
         session.flush()
+        deleted_point_id = None
+        if calculator_point_id:
+            remaining = session.query(TripExpenseModel.id).filter_by(trip_id=trip_id, calculator_point_id=calculator_point_id).first()
+            if remaining is None:
+                pt = session.query(TripCalculatorPointModel).filter_by(trip_id=trip_id, id=calculator_point_id).first()
+                if pt is not None:
+                    session.delete(pt)
+                    session.flush()
+                    deleted_point_id = calculator_point_id
+        return {"deleted_expense_id": expense_id, "deleted_calculator_point_id": deleted_point_id}

@@ -43,10 +43,12 @@ type MapViewProps = {
   onMapReady?: (map: L.Map) => void;
   toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
+  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
 };
 
 export function TripRouteMapView(props: MapViewProps) {
-  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick } = props;
+  const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker } = props;
+  const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
   const [zoom, setZoom] = useState(map.getZoom());
@@ -241,12 +243,36 @@ export function TripRouteMapView(props: MapViewProps) {
             iconAnchor: [18, 18],
           });
           return (
-            <Marker key={m.id} position={[m.lat, m.lng]} icon={icon} eventHandlers={{ click: () => onToolMarkerClick?.({ id: m.id, kind: m.kind }) }}>
-              <Popup>
-                <div style={{ fontSize: 12, maxWidth: 240, whiteSpace: "pre-wrap" }}>
-                  <b>Калькулятор точки</b>
+            <Marker
+              key={m.id}
+              position={[m.lat, m.lng]}
+              icon={icon}
+              eventHandlers={{
+                click: () => {
+                  if (selectedToolMarkerId === m.id) {
+                    onToolMarkerClick?.({ id: m.id, kind: m.kind });
+                  } else {
+                    setSelectedToolMarkerId(m.id);
+                  }
+                },
+              }}
+            >
+              <Popup eventHandlers={{ remove: () => setSelectedToolMarkerId((cur) => (cur === m.id ? null : cur)) }}>
+                <div style={{ fontSize: 12, maxWidth: 240 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <b>Калькулятор точки</b>
+                    <button
+                      type="button"
+                      title="Удалить"
+                      aria-label="Удалить калькулятор точки"
+                      onClick={() => onDeleteToolMarker?.({ id: m.id, kind: m.kind })}
+                      style={{ border: "none", background: "transparent", color: "#8b1e1e", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}
+                    >
+                      ×
+                    </button>
+                  </div>
                   <div style={{ marginTop: 4, color: "#5b6a75" }}>{m.lat.toFixed(5)}, {m.lng.toFixed(5)}</div>
-                  <div style={{ marginTop: 6, color: "#1a2b3c" }}>Нажмите на маркер, чтобы открыть калькулятор.</div>
+                  <div style={{ marginTop: 6, color: "#1a2b3c" }}>Повторный клик по маркеру откроет калькулятор.</div>
                 </div>
               </Popup>
             </Marker>

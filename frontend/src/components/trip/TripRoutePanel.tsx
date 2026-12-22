@@ -71,6 +71,7 @@ type Props = {
   onToolDrop?: (tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) => void;
   toolMarkers?: { id: string; lat: number; lng: number; kind: "note" | "calculator"; text?: string }[];
   onToolMarkerClick?: (marker: { id: string; kind: "note" | "calculator" }) => void;
+  onDeleteToolMarker?: (marker: { id: string; kind: "note" | "calculator" }) => void;
 };
 
 export function TripRoutePanel(p: Props) {
@@ -264,6 +265,7 @@ export function TripRoutePanel(p: Props) {
             onMapReady={(m) => { mapRef.current = m; }}
             toolMarkers={p.toolMarkers}
             onToolMarkerClick={p.onToolMarkerClick}
+            onDeleteToolMarker={p.onDeleteToolMarker}
             center={p.center}
             zoom={p.mapZoom}
             fitKey={String(p.id ?? "")}

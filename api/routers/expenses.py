@@ -112,9 +112,9 @@ def put_expense(trip_id: str, expense_id: str, payload: ExpenseCreateRequest, cu
 @router.delete("/trips/{trip_id}/expenses/{expense_id}")
 def delete_expense(trip_id: str, expense_id: str, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db_tx)) -> dict:
     log_event(logger, logging.INFO, "expenses.delete.start", user_id=current_user.id, trip_id=trip_id, expense_id=expense_id)
-    svc_delete_expense(db=db, current_user=current_user, trip_id=trip_id, expense_id=expense_id)
+    result = svc_delete_expense(db=db, current_user=current_user, trip_id=trip_id, expense_id=expense_id)
     log_event(logger, logging.INFO, "expenses.delete.ok", user_id=current_user.id, trip_id=trip_id, expense_id=expense_id)
-    return {"success": True}
+    return {"success": True, **(result or {})}
 
 
 @router.get("/trips/{trip_id}/expenses/summary")

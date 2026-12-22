@@ -109,13 +109,31 @@ export default function TripDetailPage() {
     if (notesStorageKey) try { localStorage.setItem(notesStorageKey, JSON.stringify(next)); } catch {}
   }
 
-  async function loadCalculatorPoints() {
-    if (!id) return;
+  async function loadCalculatorPoints(): Promise<Array<{ id: string; lat: number; lng: number; name?: string | null }>> {
+    if (!id) return [];
     try {
       const r = await apiFetch<{ points: Array<{ id: string; lat: number; lng: number; name?: string | null }> }>(`/trips/${id}/expenses/calculator-points`);
-      setCalculatorPoints(r.points || []);
+      const pts = r.points || [];
+      setCalculatorPoints(pts);
+      return pts;
     } catch {
-      // ignore for now
+      return [];
+    }
+  }
+
+  async function deleteCalculatorPoint(pointId: string) {
+    if (!id) return;
+    if (!window.confirm("Удалить калькулятор точки с карты?")) return;
+    try {
+      await apiFetch(`/trips/${id}/expenses/calculator-points/${encodeURIComponent(pointId)}`, { method: "DELETE" });
+      setCalculatorPoints((prev) => prev.filter((p) => p.id !== pointId));
+      if (activeCalculatorPointId === pointId) {
+        setActiveCalculatorPointId(null);
+        setExpensesOpen(false);
+      }
+      setExpensesRefreshKey((k) => k + 1);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Не удалось удалить калькулятор точки");
     }
   }
   useEffect(() => { void loadCalculatorPoints(); }, [id]);
@@ -617,6 +635,9 @@ export default function TripDetailPage() {
             setExpensesOpen(true);
           }
         }}
+        onDeleteToolMarker={(m) => {
+          if (m.kind === "calculator") void deleteCalculatorPoint(m.id);
+        }}
       />
       <TripRouteSettingsPanel
         trip={trip}
@@ -719,13 +740,13 @@ export default function TripDetailPage() {
           )}
 
           {infoTab === "calculator" && id && (
-            <TripExpensesSection key={`exp-tab-${expensesRefreshKey}`} tripId={id} canEdit={isOwner} embedded />
+            <TripExpensesSection key={`exp-tab-${expensesRefreshKey}`} tripId={id} canEdit={isOwner} embedded onChanged={() => { void loadCalculatorPoints(); }} />
           )}
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
 
-      {id && <TripExpensesModal key={`exp-modal-${expensesRefreshKey}-${activeCalculatorPointId || "all"}`} tripId={id} canEdit={isOwner} open={expensesOpen} calculatorPointId={activeCalculatorPointId} onClose={() => { setExpensesOpen(false); setActiveCalculatorPointId(null); setExpensesRefreshKey((k) => k + 1); }} />}
+      {id && <TripExpensesModal key={`exp-modal-${expensesRefreshKey}-${activeCalculatorPointId || "all"}`} tripId={id} canEdit={isOwner} open={expensesOpen} calculatorPointId={activeCalculatorPointId} onChanged={() => { void (async () => { const pts = await loadCalculatorPoints(); if (activeCalculatorPointId && !pts.some((p) => p.id === activeCalculatorPointId)) { setExpensesOpen(false); setActiveCalculatorPointId(null); } setExpensesRefreshKey((k) => k + 1); })(); }} onClose={() => { setExpensesOpen(false); setActiveCalculatorPointId(null); setExpensesRefreshKey((k) => k + 1); void loadCalculatorPoints(); }} />}
 
       {mapExpanded && (
         <TripRouteExpandedModal

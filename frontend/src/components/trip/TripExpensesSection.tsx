@@ -12,7 +12,7 @@ type Expense = { id: string; title: string; amount: number; currency: string; pa
 type Balance = { participant_id: string; name: string; paid: number; owed: number; balance: number };
 type Settlement = { from_participant_id: string; from_name: string; to_participant_id: string; to_name: string; amount: number };
 
-export function TripExpensesSection({ tripId, canEdit, embedded = false, calculatorPointId = null }: { tripId: string; canEdit: boolean; embedded?: boolean; calculatorPointId?: string | null }) {
+export function TripExpensesSection({ tripId, canEdit, embedded = false, calculatorPointId = null, onChanged }: { tripId: string; canEdit: boolean; embedded?: boolean; calculatorPointId?: string | null; onChanged?: () => void }) {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
@@ -115,11 +115,12 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false, calcula
       }
       setTitle(""); setAmount(""); setEditingExpenseId(null);
       await load();
+      onChanged?.();
     } catch (e) { setError(e instanceof Error ? e.message : "Ошибка"); }
   };
 
   const removeExpense = async (id: string) => {
-    try { await apiFetch(`/trips/${tripId}/expenses/${id}`, { method: "DELETE" }); await load(); }
+    try { await apiFetch(`/trips/${tripId}/expenses/${id}`, { method: "DELETE" }); await load(); onChanged?.(); }
     catch (e) { setError(e instanceof Error ? e.message : "Ошибка"); }
   };
 

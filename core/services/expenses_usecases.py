@@ -108,10 +108,10 @@ def update_expense(*, db, current_user, trip_id: str, expense_id: str, payload) 
     )
 
 
-def delete_expense(*, db, current_user, trip_id: str, expense_id: str) -> None:
+def delete_expense(*, db, current_user, trip_id: str, expense_id: str) -> dict:
     trip = _get_trip_or_404(trip_id, db)
     require_trip_edit(current_user.id, trip, trip_id)
-    delete_trip_expense(trip_id, expense_id, db=db)
+    return delete_trip_expense(trip_id, expense_id, db=db)
 
 
 def get_summary(*, db, current_user_id: str, trip_id: str, calculator_point_id: str | None = None) -> dict:
