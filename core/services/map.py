@@ -52,10 +52,11 @@ def _trip_map_item(t, current_user_id: str, owner_name: str) -> dict:
 def get_map_trips(*, limit: int = 100, current_user_id: str, db) -> list[dict]:
     safe_limit = max(1, min(int(limit), 200))
     session = db
-    # Privacy: only own trips on map by default (pre-MVP).
+    # Visibility policy: own trips + public trips from others.
+    from sqlalchemy import or_
     rows = (
         session.query(TripModel)
-        .filter(TripModel.user_id == current_user_id)
+        .filter(or_(TripModel.user_id == current_user_id, TripModel.visibility == "public"))
         .order_by(TripModel.created_at.desc())
         .limit(safe_limit)
         .all()
