@@ -104,9 +104,17 @@ export default function WallPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [ratings, setRatings] = useState<Record<string, TripRating>>({});
   const [viewMode, setViewMode] = useState<"board" | "list" | "grid">(() => {
-    const v = (location.state as any)?.wallView;
-    return v === "board" || v === "list" || v === "grid" ? v : "board";
+    const fromState = (location.state as any)?.wallView;
+    if (fromState === "board" || fromState === "list" || fromState === "grid") return fromState;
+    try {
+      const saved = localStorage.getItem("wall_view_mode_v1");
+      if (saved === "board" || saved === "list" || saved === "grid") return saved;
+    } catch { /* ignore */ }
+    return "board";
   });
+  useEffect(() => {
+    try { localStorage.setItem("wall_view_mode_v1", viewMode); } catch { /* ignore */ }
+  }, [viewMode]);
   const [showWallBackground, setShowWallBackground] = useState(true);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
