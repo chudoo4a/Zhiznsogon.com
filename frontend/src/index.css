@@ -52,3 +52,20 @@ a { color: #6a1b9a; }
   width: 36px;
   height: 36px;
 }
+
+/* Leaflet zoom +/-: almost transparent with subtle contour */
+.leaflet-control-zoom a,
+.leaflet-bar a {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none !important;
+  color: #333 !important;
+}
+.leaflet-control-zoom a:hover,
+.leaflet-bar a:hover {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+.leaflet-bar {
+  box-shadow: none !important;
+  border: none !important;
+}
