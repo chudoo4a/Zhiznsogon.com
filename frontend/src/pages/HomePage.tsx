@@ -77,20 +77,27 @@ type MapTrip = {
 
 
 
-function FitBounds({ points, fitKey }: { points: Array<[number, number]>; fitKey: string }) {
+function FitBounds({ points, fitKey, defaultCenter, defaultZoom }: { points: Array<[number, number]>; fitKey: string; defaultCenter: [number, number]; defaultZoom: number }) {
   const map = useMap();
   const lastKeyRef = useRef<string>("");
   useEffect(() => {
-    if (points.length === 0) return;
     if (fitKey === lastKeyRef.current) return;
     lastKeyRef.current = fitKey;
+    if (fitKey === "none") {
+      map.setView(defaultCenter, defaultZoom);
+      return;
+    }
+    if (points.length === 0) {
+      map.setView(defaultCenter, defaultZoom);
+      return;
+    }
     if (points.length === 1) {
       map.setView(points[0], 14);
       return;
     }
     const bounds = L.latLngBounds(points.map((p) => L.latLng(p[0], p[1])));
     map.fitBounds(bounds, { padding: [40, 40] });
-  }, [fitKey, points, map]);
+  }, [fitKey, points, map, defaultCenter, defaultZoom]);
   return null;
 }
 export default function HomePage() {
@@ -289,7 +296,7 @@ export default function HomePage() {
           .map((m) => [Number(m.coordinate_lat), Number(m.coordinate_lng)] as [number, number])
           .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])),
       ]
-    : (hasUserPos ? [[userLat!, userLng!] as [number, number]] : []);
+    : [];
 
   let userIcon: L.DivIcon | undefined;
   if (hasUserPos) {
@@ -370,7 +377,7 @@ export default function HomePage() {
         </Box>
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
-          <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} />
+          <FitBounds points={fitPoints} fitKey={selectedTripId ?? "none"} defaultCenter={mapCenter} defaultZoom={mapZoom} />
           {(showTripsLayer || !!selectedTripId) && (selectedTripId ? mapTrips.filter((t) => t.id === selectedTripId) : mapTrips).map((t) => {
             if (!t.route_points || t.route_points.length === 0) return null;
             const basePts = t.route_points.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }));
