@@ -3,9 +3,9 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Box, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../components/ui";
 import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
-import { MapContainer, TileLayer, LayersControl, Marker, Popup, Polyline, CircleMarker, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
-import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { apiFetch, getApiBase } from "../api/client";
+import { appLog } from "../utils/logger";
 import { snapToRoute } from "../utils/geo";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
@@ -13,8 +13,6 @@ import { TripRating } from "../components/trip/TripRating";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
 import { TripExpensesLauncher } from "../components/trip/TripExpensesLauncher";
-import { MapClickHandler, MapController, InvalidateSizeOnChange, safeMediaUrl } from "../components/trip/TripMapHelpers";
-import { TripRouteMapView } from "../components/trip/TripRouteMapView";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 import { useTripDetailData } from "../components/trip/useTripDetailData";
 import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPanel";
@@ -91,6 +89,12 @@ export default function TripDetailPage() {
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const segmentColors = SEGMENT_COLORS;
   const commentTimers = useRef<Record<string, any>>({});
+  useEffect(() => {
+    return () => {
+      for (const t of Object.values(commentTimers.current)) clearTimeout(t);
+      commentTimers.current = {};
+    };
+  }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
   const { drawnPoints, setDrawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
@@ -235,7 +239,7 @@ export default function TripDetailPage() {
       try {
         await apiFetch(`/trips/${id}/segments/${segId}`, { method:'PATCH', body: JSON.stringify({ comment }) });
       } catch (e) {
-        console.warn('segment comment save failed', e);
+        appLog.warn('trip.segment.comment_save_failed', { segmentId: segId, message: e instanceof Error ? e.message : String(e) });
       }
     }, 500);
   }

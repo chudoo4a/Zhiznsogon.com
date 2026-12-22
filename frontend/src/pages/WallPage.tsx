@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
-import { Alert, Box, Checkbox, CircularProgress, FormControlLabel, IconButton, Paper, Slider, TextField, Typography } from "@mui/material";
+import { Alert, Box, Checkbox, CircularProgress, FormControlLabel, IconButton, Paper, Typography } from "@mui/material";
 import { AppButton } from "../components/ui";
 import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
@@ -8,10 +8,10 @@ import AddIcon from "@mui/icons-material/Add";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import GridViewIcon from "@mui/icons-material/GridView";
-import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { apiFetch, getApiBase } from "../api/client";
+import { appLog } from "../utils/logger";
 import type { CSSProperties } from "react";
 import { resolveEmojiToken } from "../components/wall/emojiPacks";
-import { WallEmojiPicker } from "../components/wall/WallEmojiPicker";
 import { computeWallLayout, useWallLayout } from "../components/wall/useWallLayout";
 import { useWallEditor } from "../components/wall/useWallEditor";
 import journalBgUrl from "../assets/ui/journal-bg.jpg";
@@ -175,7 +175,7 @@ export default function WallPage() {
     const nextOrder = maxOrder + 1;
     bringToFrontZ(tripId);
     setTrips(prev => prev.map(t => t.id === tripId ? { ...t, wall_order: nextOrder } : t));
-    try { await apiFetch(`/trips/${tripId}`, { method:'PUT', body: JSON.stringify({ wall_order: nextOrder }) }); } catch (e) { console.warn('bringToFront save failed', e); }
+    try { await apiFetch(`/trips/${tripId}`, { method:'PUT', body: JSON.stringify({ wall_order: nextOrder }) }); } catch (e) { appLog.warn('wall.bring_to_front_failed', { tripId, message: e instanceof Error ? e.message : String(e) }); }
   };
 
   const canvasHeight = useMemo(() => {

@@ -11,7 +11,7 @@ import {
 import { AppButton, AppCard } from "../components/ui";
 import { MapContainer, TileLayer, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { apiFetch, getApiBase, getAuthToken } from "../api/client";
+import { apiFetch, getApiBase } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
