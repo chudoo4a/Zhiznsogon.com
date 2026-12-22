@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Box, Checkbox, FormControlLabel, Typography } from "@mui/material";
 
 type RoutePoint = { lat: number; lng: number };
@@ -17,11 +18,17 @@ export function TripRouteSettingsPanel(props: {
   setShowRoutePoints: (v: boolean) => void;
   actionError: string | null;
   isDrawingRoute?: boolean;
+  visibilityControl?: ReactNode;
 }) {
   const { trip, isOwner, uploadingRoute, routeError, routeInfoDisplay, routePoints, showRoutePoints, downsampledRoutePoints, onUploadRoute, setShowRoutePoints, actionError } = props;
   return (
     <Box component="details" sx={{ mb: 2 }}>
-      <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600 }}>Настройки маршрута</Box>
+      <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600, listStylePosition: "inside" }}>
+        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 2, flexWrap: "wrap", verticalAlign: "middle", width: "calc(100% - 24px)" }}>
+          <span>Настройки маршрута</span>
+          {props.visibilityControl ? <Box component="span" sx={{ fontWeight: 400 }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>{props.visibilityControl}</Box> : null}
+        </Box>
+      </Box>
       <Box sx={{ mt: 1 }}>
         <Typography sx={{ mb: 1 }}>Формат маршрута: {trip?.route_format || "—"}</Typography>
         <Box sx={{ mb: 1.5 }}>

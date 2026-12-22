@@ -489,14 +489,6 @@ export default function TripDetailPage() {
         {id && <TripRating tripId={id} onError={(msg) => setActionError(msg)} sx={{ mb: 0 }} />}
       </Box>
       {!isOwner && trip.owner_name && <Typography color="text.secondary">Автор: {trip.owner_name}</Typography>}
-      <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-        Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}
-        {isOwner && (
-          <AppButton variant="contained" size="small" sx={{ ml: 1, py: 0.25, px: 1 }} onClick={() => void toggleVisibility()}>
-            {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
-          </AppButton>
-        )}
-      </Typography>
       {bindMediaId && (
         <Typography sx={{ color: "#6a1b9a", fontWeight: 600, mt: 1 }}>
           Режим привязки: кликните по карте, чтобы поставить точку для выбранного фото.{" "}
@@ -552,25 +544,32 @@ export default function TripDetailPage() {
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
       />
-      <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", flexWrap: "wrap", mt: 1 }}>
-        <Box sx={{ flex: "1 1 420px", minWidth: 280 }}>
-          <TripRouteSettingsPanel
-            trip={trip}
-            isOwner={isOwner}
-            uploadingRoute={uploadingRoute}
-            routeError={routeError}
-            routeInfoDisplay={routeInfoDisplay}
-            routePoints={routePoints}
-            showRoutePoints={showRoutePoints}
-            downsampledRoutePoints={downsampledRoutePoints}
-            onUploadRoute={onUploadRoute}
-            setShowRoutePoints={setShowRoutePoints}
-            actionError={actionError}
-            isDrawingRoute={isDrawingRoute}
-          />
-        </Box>
+      <TripRouteSettingsPanel
+        trip={trip}
+        isOwner={isOwner}
+        uploadingRoute={uploadingRoute}
+        routeError={routeError}
+        routeInfoDisplay={routeInfoDisplay}
+        routePoints={routePoints}
+        showRoutePoints={showRoutePoints}
+        downsampledRoutePoints={downsampledRoutePoints}
+        onUploadRoute={onUploadRoute}
+        setShowRoutePoints={setShowRoutePoints}
+        actionError={actionError}
+        isDrawingRoute={isDrawingRoute}
+        visibilityControl={
+          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap", color: "#5b6a75", fontSize: 14 }}>
+            <span>Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}</span>
+            {isOwner && (
+              <AppButton variant="contained" size="small" sx={{ py: 0.25, px: 1 }} onClick={() => void toggleVisibility()}>
+                {trip.visibility === "public" ? "Сделать приватной" : "Сделать публичной"}
+              </AppButton>
+            )}
+          </Box>
+        }
+      />
 
-        <Box id="trip-info-tabs" sx={{ flex: "1 1 420px", minWidth: 280, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
+      <Box id="trip-info-tabs" sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
         <Tabs
           value={infoTab}
           onChange={(_, v) => setInfoTab(v)}
@@ -624,7 +623,6 @@ export default function TripDetailPage() {
           {infoTab === "stickers" && (
             <Typography color="text.secondary">Стикеры скоро появятся.</Typography>
           )}
-        </Box>
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
