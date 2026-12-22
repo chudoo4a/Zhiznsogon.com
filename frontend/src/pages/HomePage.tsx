@@ -125,6 +125,7 @@ export default function HomePage() {
   const [mapTrips, setMapTrips] = useState<MapTrip[]>([]);
   const routeColors = useMemo(() => assignRouteColors(mapTrips), [mapTrips]);
   const [showTripsLayer, setShowTripsLayer] = useState(true);
+  const showTripsLayerBeforeSelectRef = useRef<boolean>(true);
   const newDescInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
 
   const loadTrips = useCallback(async () => {
@@ -248,8 +249,11 @@ export default function HomePage() {
       setActionTripId(null);
       setSelectedRoutePoints([]);
       setSelectedTripMedia([]);
+      setShowTripsLayer(showTripsLayerBeforeSelectRef.current);
       return;
     }
+    showTripsLayerBeforeSelectRef.current = showTripsLayer;
+    setShowTripsLayer(false);
     selectedTripIdRef.current = t.id;
     setSelectedTripId(t.id);
     setActionTripId(t.id);
@@ -369,12 +373,14 @@ export default function HomePage() {
         )}
       </AppCard>
       <Box sx={{ flex: 1, minWidth: 0, borderRadius: 1, overflow: "hidden", border: "1px solid", borderColor: "divider", position: "relative" }}>
-        <Box sx={{ position: "absolute", top: 10, left: 56, zIndex: 1000, bgcolor: "transparent", px: 0.5, py: 0.25, borderRadius: 1 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer", color: "#000", fontWeight: 500, textShadow: "0 0 2px #fff, 0 0 2px #fff" }}>
-            <input type="checkbox" checked={showTripsLayer} onChange={(e) => setShowTripsLayer(e.target.checked)} />
-            Показывать прогулки
-          </label>
-        </Box>
+        {!selectedTripId && (
+          <Box sx={{ position: "absolute", top: 10, left: 56, zIndex: 1000, bgcolor: "transparent", px: 0.5, py: 0.25, borderRadius: 1 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer", color: "#000", fontWeight: 500, textShadow: "0 0 2px #fff, 0 0 2px #fff" }}>
+              <input type="checkbox" checked={showTripsLayer} onChange={(e) => setShowTripsLayer(e.target.checked)} />
+              Показывать прогулки
+            </label>
+          </Box>
+        )}
         <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }}>
           <BaseMapLayers />
           <FitBounds points={fitPoints} fitKey={selectedTripId ? `${selectedTripId}:${fitPoints.length}:${selectedRoutePoints.length}` : "none"} defaultCenter={mapCenter} defaultZoom={mapZoom} />
