@@ -13,6 +13,7 @@ import { CompassOverlay } from "../components/map/CompassOverlay";
 import { TripRating } from "../components/trip/TripRating";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
 import { TripMediaSection } from "../components/trip/TripMediaSection";
+import { TripExpensesModal } from "../components/trip/TripExpensesModal";
 import { TripExpensesSection } from "../components/trip/TripExpensesSection";
 import { useTripRouteEditor } from "../components/trip/useTripRouteEditor";
 import { useTripDetailData } from "../components/trip/useTripDetailData";
@@ -78,6 +79,7 @@ export default function TripDetailPage() {
   const drawnPointsRef = useRef<any[]>([]);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"description" | "album" | "stickers" | "notes" | "calculator">("album");
+  const [expensesOpen, setExpensesOpen] = useState(false);
 
   function openInfoTab(tab: "description" | "album" | "stickers" | "notes" | "calculator") {
     setInfoTab(tab);
@@ -538,7 +540,7 @@ export default function TripDetailPage() {
         onFocusSegment={setFocusedSegmentId}
         routeDistanceKm={isDrawingRoute ? drawnDistanceKm : (routeInfoDisplay?.distanceKm ?? 0)}
         segmentInfos={segmentInfos}
-        onOpenExpenses={() => openInfoTab("calculator")}
+        onOpenExpenses={() => setExpensesOpen(true)}
         onOpenAlbum={() => openInfoTab("album")}
         onOpenDescription={() => openInfoTab("description")}
         onOpenPhoto={() => openInfoTab("album")}
@@ -635,6 +637,8 @@ export default function TripDetailPage() {
         </Box>
       </Box>
       {id && <TripChatPanel tripId={id} canPost={isOwner} />}
+
+      {id && <TripExpensesModal tripId={id} canEdit={isOwner} open={expensesOpen} onClose={() => setExpensesOpen(false)} />}
 
       {mapExpanded && (
         <TripRouteExpandedModal
