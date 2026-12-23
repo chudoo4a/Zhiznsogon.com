@@ -208,7 +208,7 @@ def _create_tables_raw(db_path: str) -> None:
             avatar_path VARCHAR,
             home_lat FLOAT,
             home_lng FLOAT,
-            location_hidden BOOLEAN NOT NULL DEFAULT 0,
+            location_hidden BOOLEAN NOT NULL DEFAULT 1,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL
         )

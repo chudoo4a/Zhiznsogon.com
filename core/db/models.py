@@ -26,7 +26,7 @@ class UserModel(Base):
     avatar_path = Column(String, nullable=True)
     home_lat = Column(Float, nullable=True)
     home_lng = Column(Float, nullable=True)
-    location_hidden = Column(Boolean, nullable=False, default=False, server_default="0")
+    location_hidden = Column(Boolean, nullable=False, default=True, server_default="1")
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 

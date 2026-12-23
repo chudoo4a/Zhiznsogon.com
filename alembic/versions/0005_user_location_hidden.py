@@ -24,7 +24,7 @@ def upgrade() -> None:
     if "location_hidden" in cols:
         return
     with op.batch_alter_table("users") as batch:
-        batch.add_column(sa.Column("location_hidden", sa.Boolean(), nullable=False, server_default=sa.false()))
+        batch.add_column(sa.Column("location_hidden", sa.Boolean(), nullable=False, server_default=sa.true()))
 
 
 def downgrade() -> None:
