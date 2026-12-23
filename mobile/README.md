@@ -6,7 +6,9 @@ MVP-скелет Android-приложения (ручная установка A
 - Expo + TypeScript skeleton
 - Auth flow (login/register/logout) через существующий backend (`/auth/*`, Bearer token)
 - Нижние вкладки: Лента / Поездки / Карта / Профиль
-- Заглушки экранов для следующих этапов (GPS queue/sync, trips/map data)
+- Поездки: список из `/trips` + экран деталей поездки
+- Карта/Гео: чтение `/location/me/latest` (статус последней точки), без постоянного трекинга
+- Заглушки/следующие этапы: GPS queue + batch sync (`/location/batch`), реальный map view
 
 ## Требования
 - Node.js + npm

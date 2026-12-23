@@ -8,6 +8,7 @@ import { LoginScreen } from "../screens/LoginScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
 import { FeedScreen } from "../screens/FeedScreen";
 import { TripsScreen } from "../screens/TripsScreen";
+import { TripDetailScreen } from "../screens/TripDetailScreen";
 import { MapScreen } from "../screens/MapScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
 
@@ -40,7 +41,10 @@ export function RootNavigator() {
     <NavigationContainer>
       <Stack.Navigator>
         {user ? (
-          <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+          <>
+            <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="TripDetail" component={TripDetailScreen} options={{ title: "Поездка" }} />
+          </>
         ) : (
           <>
             <Stack.Screen name="Login" component={LoginScreen} options={{ title: "Вход" }} />
