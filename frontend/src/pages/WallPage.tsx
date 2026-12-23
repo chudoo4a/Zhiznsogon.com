@@ -222,7 +222,7 @@ export default function WallPage() {
 
 
   return (
-    <Box sx={{ width: "100vw", ml: "calc(50% - 50vw)", boxSizing: "border-box", pr: 0.5, pl: 0 }}>
+    <Box sx={{ width: "100%", boxSizing: "border-box", px: 0 }}>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0 }}>
         {/* Left sidebar */}
         <Box sx={{ width: { xs: 54, md: 200 }, flexShrink: 0, minHeight: "calc(100vh - 90px)", borderRight: "1px solid #9bbad1", bgcolor: "#dceaf4", pt: 2, px: 1, position: "sticky", top: 0 }}>
@@ -298,7 +298,7 @@ export default function WallPage() {
             <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}><CircularProgress /></Box>
           ) : viewMode === "list" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
-              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden", backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
+              <Box data-ui-module="Wall: журнал/область карточек" data-ui-note="Светлая область журнала с карточками (доска/список/сетка)" sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden", backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y" }}>
                 <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, display: "flex", flexDirection: "column", gap: 1.25, maxWidth: 1100 }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
@@ -371,7 +371,7 @@ export default function WallPage() {
             </Box>
           ) : viewMode === "grid" ? (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
-              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
+              <Box data-ui-module="Wall: журнал/область карточек" data-ui-note="Светлая область журнала с карточками (доска/список/сетка)" sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "hidden" }}>
                 <Box sx={{ position: "relative", minHeight: "calc(100vh - 40px)", p: 2.5, backgroundImage: showWallBackground ? `linear-gradient(rgba(247,251,254,0.45), rgba(247,251,254,0.45)), url(${journalBgUrl})` : "none", backgroundSize: "100% auto", backgroundPosition: "center top", backgroundRepeat: "repeat-y", display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 1fr))", md: "repeat(5, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" }, gap: 2, alignItems: "start", alignContent: "start" }}>
               {trips.map((t) => {
                 const isEditing = unlocked && editId === t.id;
@@ -444,7 +444,7 @@ export default function WallPage() {
           ) : (
             <Box sx={{ maxWidth: "100%", mr: 0, ml: 0, position: "relative", pt: 1.5, pr: 1.5 }}>
               <Box sx={{ position: "absolute", inset: "10px 8px 0 0", border: "2px solid #8fa3b3", borderRadius: "10px", bgcolor: "#eef4f8", boxShadow: "0 8px 24px rgba(30,45,60,0.10)", pointerEvents: "none" }} />
-              <Box sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "visible" }}>
+              <Box data-ui-module="Wall: журнал/область карточек" data-ui-note="Светлая область журнала с карточками (доска/список/сетка)" sx={{ position: "relative", border: "3px solid #556a7a", borderRadius: "8px", bgcolor: "#f7fbfe", boxShadow: "0 14px 34px rgba(25,35,45,0.16)", overflow: "visible" }}>
                 <Box sx={{ position: "absolute", top: -2, right: -2, width: 54, height: 54, zIndex: 20, pointerEvents: "none" }}>
                   <Box sx={{ position: "absolute", top: 0, right: 0, width: 0, height: 0, borderStyle: "solid", borderWidth: "0 54px 54px 0", borderColor: "transparent #d7e3ec transparent transparent", filter: "drop-shadow(-2px 2px 2px rgba(0,0,0,0.18))" }} />
                   <Box sx={{ position: "absolute", top: 0, right: 0, width: 0, height: 0, borderStyle: "solid", borderWidth: "0 48px 48px 0", borderColor: "transparent #f9fcff transparent transparent" }} />

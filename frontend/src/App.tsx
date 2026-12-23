@@ -9,6 +9,7 @@ import ProfilePage from "./pages/ProfilePage";
 import StartPage from "./pages/StartPage";
 import WallPage from "./pages/WallPage";
 import { useAuth } from "./contexts/AuthContext";
+import { UiDebugOverlay } from "./components/debug/UiDebugOverlay";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -22,9 +23,10 @@ export default function App() {
   const location = useLocation();
   const pageTitle = location.pathname === "/" ? "Стартовая" : location.pathname === "/my" ? "Мои поездки" : location.pathname === "/profile" ? "Профиль" : location.pathname === "/wall" ? "Стена" : location.pathname.startsWith("/trips/") ? "Поездка" : "";
   const isWall = location.pathname === "/wall";
+  const isTrip = location.pathname.startsWith("/trips/");
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: "#E5F0FA", borderBottom: "1px solid #9bbad1", color: "#000" }}>
+      <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: "#E5F0FA", borderBottom: "1px solid #9bbad1", color: "#000" }} data-ui-module="Header/AppBar" data-ui-note="Верхняя панель навигации: название, заголовок страницы, вход/профиль/выход">
         <Toolbar sx={{ gap: 1 }}>
           <Typography variant="h6" sx={{ flex: "1 1 0", fontWeight: 700, color: "#000", minWidth: 0 }}>
             Travel Website V2{pageTitle ? <Box component="span" sx={{ fontWeight: 500, ml: 1.5, color: "#334" }}>/ {pageTitle}</Box> : null}
@@ -68,7 +70,18 @@ export default function App() {
           </Box>
         </Toolbar>
       </AppBar>
-      <Container maxWidth="lg" sx={{ py: 3 }}>
+      <Container
+        maxWidth={(isWall || isTrip) ? false : "lg"}
+        disableGutters={isWall || isTrip}
+        sx={{
+          py: isWall ? 1 : 3,
+          pl: (isWall || isTrip) ? { xs: 1, md: 1.5 } : undefined,
+          pr: isWall ? { xs: 1, md: 2 } : (isTrip ? { xs: 2, sm: 3 } : undefined),
+          ...(isTrip ? { ml: 0, mr: 0, width: "100%", maxWidth: "100% !important" } : {}),
+        }}
+        data-ui-module="Main content container"
+        data-ui-note="Основной контейнер страницы (роутинг контента)"
+      >
         <Routes>
           <Route
             path="/"
@@ -114,6 +127,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Container>
+      <UiDebugOverlay />
     </Box>
   );
 }

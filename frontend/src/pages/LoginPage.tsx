@@ -36,7 +36,7 @@ export default function LoginPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 420, mx: "auto", mt: 4 }}>
+    <Box data-ui-module="Login: форма входа/регистрации" data-ui-note="Экран авторизации и регистрации пользователя" sx={{ maxWidth: 420, mx: "auto", mt: 4 }}>
       <AppCard>
         <CardContent>
           <Typography variant="h5" gutterBottom>

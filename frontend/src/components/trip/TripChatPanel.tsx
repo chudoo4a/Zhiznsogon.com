@@ -7,27 +7,65 @@ type ChatMessage = { id: string; user_id: string; text: string; created_at?: str
 const TRAVEL_EMOJIS = ["✈️","🌍","🗺️","🧳","🏔️","🏕️","⛺","🚗","🚲","🛶","🚀","📸","🌴","🔥","🤪","😂","🎉","🦄","🍻","🥾","🧭","🌊","🏖️","🌋","🛸","💀","🤡"];
 
 const CHAT_BOX_KEY = "trip_chat_box_v1";
+const CHAT_BOX_KEY_V2 = "trip_chat_box_v2";
 const CHAT_BOX_DEFAULT = () => ({ x: Math.max(16, window.innerWidth - 360), y: 120, w: 320, h: 400 });
+
+function chatScreenKey() {
+  // Key by physical-ish screen profile so each monitor keeps its own layout.
+  const sw = (window.screen && window.screen.width) || window.innerWidth;
+  const sh = (window.screen && window.screen.height) || window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  return `${sw}x${sh}@${dpr}`;
+}
+
+function clampChatBox(box: { x: number; y: number; w: number; h: number }) {
+  const margin = 8;
+  const minVisible = 80;
+  let w = Number.isFinite(box.w) ? Math.max(260, Number(box.w)) : 320;
+  let h = Number.isFinite(box.h) ? Math.max(220, Number(box.h)) : 400;
+  w = Math.min(w, Math.max(260, window.innerWidth - margin * 2));
+  h = Math.min(h, Math.max(220, window.innerHeight - margin * 2));
+  const maxX = Math.max(margin, window.innerWidth - w - margin);
+  const maxY = Math.max(margin, window.innerHeight - h - margin);
+  let x = Number.isFinite(box.x) ? Number(box.x) : Math.max(margin, window.innerWidth - w - margin);
+  let y = Number.isFinite(box.y) ? Number(box.y) : 120;
+  if (x + minVisible > window.innerWidth || x > maxX) x = maxX;
+  if (y + minVisible > window.innerHeight || y > maxY) y = maxY;
+  if (x < margin) x = margin;
+  if (y < margin) y = margin;
+  return { x, y, w, h };
+}
 
 function loadChatBox() {
   try {
+    const key = chatScreenKey();
+    const raw2 = localStorage.getItem(CHAT_BOX_KEY_V2);
+    if (raw2) {
+      const parsed2 = JSON.parse(raw2);
+      const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : null;
+      const candidate = byScreen?.[key] || parsed2?.last || null;
+      if (candidate) return clampChatBox(candidate);
+    }
+    // Backward compat: old single-position key
     const raw = localStorage.getItem(CHAT_BOX_KEY);
     if (!raw) return CHAT_BOX_DEFAULT();
-    const p = JSON.parse(raw);
-    const w = Number.isFinite(p?.w) ? Math.max(260, Number(p.w)) : 320;
-    const h = Number.isFinite(p?.h) ? Math.max(220, Number(p.h)) : 400;
-    const maxX = Math.max(0, window.innerWidth - 80);
-    const maxY = Math.max(0, window.innerHeight - 80);
-    const x = Number.isFinite(p?.x) ? Math.min(maxX, Math.max(0, Number(p.x))) : Math.max(16, window.innerWidth - 360);
-    const y = Number.isFinite(p?.y) ? Math.min(maxY, Math.max(0, Number(p.y))) : 120;
-    return { x, y, w, h };
+    return clampChatBox(JSON.parse(raw));
   } catch {
     return CHAT_BOX_DEFAULT();
   }
 }
 
 function saveChatBox(box: { x: number; y: number; w: number; h: number }) {
-  try { localStorage.setItem(CHAT_BOX_KEY, JSON.stringify(box)); } catch { /* ignore */ }
+  try {
+    const key = chatScreenKey();
+    const raw2 = localStorage.getItem(CHAT_BOX_KEY_V2);
+    const parsed2 = raw2 ? JSON.parse(raw2) : {};
+    const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : {};
+    byScreen[key] = box;
+    localStorage.setItem(CHAT_BOX_KEY_V2, JSON.stringify({ byScreen, last: box }));
+    // keep old key updated for compat
+    localStorage.setItem(CHAT_BOX_KEY, JSON.stringify(box));
+  } catch { /* ignore */ }
 }
 
 export function TripChatPanel({ tripId, canPost, embedded = false }: { tripId: string; canPost: boolean; embedded?: boolean }) {
@@ -76,6 +114,38 @@ export function TripChatPanel({ tripId, canPost, embedded = false }: { tripId: s
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, [embedded]);
+
+  useEffect(() => {
+    if (embedded) return;
+    let lastKey = chatScreenKey();
+    const readSavedForScreen = (key: string) => {
+      try {
+        const raw2 = localStorage.getItem(CHAT_BOX_KEY_V2);
+        if (!raw2) return null;
+        const parsed2 = JSON.parse(raw2);
+        const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : null;
+        return byScreen?.[key] || null;
+      } catch {
+        return null;
+      }
+    };
+    function handleViewportChange() {
+      const nextKey = chatScreenKey();
+      setBox((b) => {
+        const screenChanged = nextKey !== lastKey;
+        if (screenChanged) lastKey = nextKey;
+        // Prefer user-saved layout for this screen profile; clamp only for visibility.
+        // Do NOT overwrite saved layout here (clamping on a small monitor would destroy big-monitor layout).
+        const saved = readSavedForScreen(nextKey);
+        const base = saved || CHAT_BOX_DEFAULT();
+        const next = clampChatBox(base);
+        return (next.x === b.x && next.y === b.y && next.w === b.w && next.h === b.h) ? b : next;
+      });
+    }
+    handleViewportChange();
+    window.addEventListener("resize", handleViewportChange);
+    return () => window.removeEventListener("resize", handleViewportChange);
   }, [embedded]);
 
   async function onSend() {

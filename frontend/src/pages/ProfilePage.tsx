@@ -120,7 +120,7 @@ export default function ProfilePage() {
     homeLat != null && homeLng != null ? [homeLat, homeLng] : [55.751244, 37.618423];
 
   return (
-    <Box sx={{ maxWidth: 600 }}>
+    <Box data-ui-module="Profile: профиль пользователя" data-ui-note="Профиль, аватар, домашняя точка, настройки приватности" sx={{ maxWidth: 600 }}>
       <Typography variant="h4" gutterBottom>
         Профиль
       </Typography>

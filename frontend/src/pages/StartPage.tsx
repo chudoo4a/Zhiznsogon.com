@@ -260,8 +260,8 @@ export default function StartPage() {
 
   return (
     <Box sx={{ width: "100vw", ml: "calc(50% - 50vw)", pl: 1, pr: 2, boxSizing: "border-box" }}>
-      <Box sx={{ display: "flex", gap: 2, alignItems: "stretch", flexDirection: { xs: "column", md: "row" }, height: { xs: "auto", md: "calc(100vh - 140px)" }, minHeight: { xs: "auto", md: 520 }, mt: 1 }}>
-        <AppCard sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+      <Box data-ui-module="Start: layout" data-ui-note="Основная раскладка стартовой: левая колонка + карта" sx={{ display: "flex", gap: 2, alignItems: "stretch", flexDirection: { xs: "column", md: "row" }, height: { xs: "auto", md: "calc(100vh - 140px)" }, minHeight: { xs: "auto", md: 520 }, mt: 1 }}>
+        <AppCard data-ui-module="Start: Лучшие поездки" data-ui-note="Список top-поездок, выбор/фокус на карте, переход к поездке" sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
           <Typography variant="h6" gutterBottom>Лучшие поездки</Typography>
           <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
             {topTrips.length === 0 ? (
@@ -307,8 +307,8 @@ export default function StartPage() {
           </Box>
         </AppCard>
 
-        <AppCard sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
+        <AppCard data-ui-module="Start: Карта" data-ui-note="Общая карта публичных поездок/пользователей, слои, выбор поездки" sx={{ p: 2, flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          <Box data-ui-module="Start: действия карты" data-ui-note="Кнопки перехода в профиль/стену и управление слоем поездок" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1, flexWrap: "wrap" }}>
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               <AppButton component={RouterLink as any} to="/my" variant="contained" startIcon={<AccountCircleIcon />}>
                 Мой профиль (поездки и карта)
@@ -350,7 +350,7 @@ export default function StartPage() {
             </Box>
           )}
         </AppCard>
-        <AppCard sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
+        <AppCard data-ui-module="Start: Обновления поездок" data-ui-note="Лента событий поездок (ссылки на поездки)" sx={{ p: 2, width: { xs: "100%", md: 320 }, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: { xs: 280, md: 0 }, maxHeight: { xs: "45vh", md: "100%" }, overflow: "hidden" }}>
           <Typography variant="h6" gutterBottom>Обновления поездок</Typography>
           <Box ref={eventsBoxRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", border: "1px solid", borderColor: "divider", borderRadius: 1, mb: 1 }}>
             {eventsLoading ? (

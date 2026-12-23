@@ -19,10 +19,11 @@ export function TripRouteSettingsPanel(props: {
   actionError: string | null;
   isDrawingRoute?: boolean;
   visibilityControl?: ReactNode;
+  mapWidth?: number;
 }) {
   const { trip, isOwner, uploadingRoute, routeError, routeInfoDisplay, routePoints, showRoutePoints, downsampledRoutePoints, onUploadRoute, setShowRoutePoints, actionError } = props;
   return (
-    <Box component="details" sx={{ mb: 2 }}>
+    <Box component="details" sx={{ mb: 2, width: { xs: "100%", md: props.mapWidth ? `${Math.round(props.mapWidth)}px` : "100%" }, maxWidth: "100%" }}>
       <Box component="summary" sx={{ cursor: "pointer", fontWeight: 600, listStylePosition: "inside" }}>
         <Box component="span" sx={{ display: "inline-flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", verticalAlign: "middle", width: "calc(100% - 24px)" }}>
           <span>Настройки маршрута</span>

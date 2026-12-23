@@ -283,25 +283,105 @@ export default function TripDetailPage() {
   const [mapExpanded, setMapExpanded] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
   const { drawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, updateDrawPoint, deleteDrawPoint, moveDrawPoint, replaceDrawnPoints, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
-  const [mapBox, setMapBox] = useState({ x: 24, y: 260, w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 });
-  const dragRef = useRef<{mode:'move'|'resize'; sx:number; sy:number; start:{x:number;y:number;w:number;h:number}} | null>(null);
+  const mapScreenKey = () => {
+    const sw = (window.screen && window.screen.width) || window.innerWidth;
+    const sh = (window.screen && window.screen.height) || window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    return `${sw}x${sh}@${dpr}`;
+  };
+  const clampMapBox = (box: { w: number; h: number }) => {
+    const def = { w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 };
+    const w = Number.isFinite(box?.w) ? Math.max(420, Math.min(Math.round(box.w), Math.max(420, window.innerWidth - 120))) : def.w;
+    const h = Number.isFinite(box?.h) ? Math.max(360, Math.min(Math.round(box.h), 1200)) : def.h;
+    return { w, h };
+  };
+  const loadMapBox = () => {
+    const def = { w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 };
+    try {
+      const key = mapScreenKey();
+      const raw2 = localStorage.getItem("trip_map_box_v2");
+      if (raw2) {
+        const parsed2 = JSON.parse(raw2);
+        const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : null;
+        const candidate = byScreen?.[key] || parsed2?.last || null;
+        if (candidate) return clampMapBox(candidate);
+      }
+      const raw = localStorage.getItem("trip_map_box_v1");
+      if (!raw) return def;
+      return clampMapBox(JSON.parse(raw));
+    } catch {
+      return def;
+    }
+  };
+  const saveMapBox = (box: { w: number; h: number }) => {
+    try {
+      const key = mapScreenKey();
+      const raw2 = localStorage.getItem("trip_map_box_v2");
+      const parsed2 = raw2 ? JSON.parse(raw2) : {};
+      const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : {};
+      byScreen[key] = box;
+      localStorage.setItem("trip_map_box_v2", JSON.stringify({ byScreen, last: box }));
+      localStorage.setItem("trip_map_box_v1", JSON.stringify(box));
+    } catch { /* ignore */ }
+  };
+  const [mapBox, setMapBox] = useState(loadMapBox);
+  const mapBoxRef = useRef(mapBox);
+  useEffect(() => { mapBoxRef.current = mapBox; }, [mapBox]);
+  const dragRef = useRef<{ sx:number; sy:number; start:{w:number;h:number} } | null>(null);
 
   useEffect(() => {
     function onMove(e: MouseEvent) {
       const d = dragRef.current;
-      if (!d || d.mode !== "resize") return;
+      if (!d) return;
       const dx = e.clientX - d.sx;
       const dy = e.clientY - d.sy;
-      setMapBox((b) => ({
-        ...b,
-        w: Math.max(420, Math.min(d.start.w + dx, Math.max(420, window.innerWidth - 120))),
-        h: Math.max(320, Math.min(d.start.h + dy, 1200)),
-      }));
+      const next = clampMapBox({
+        w: d.start.w + dx,
+        h: d.start.h + dy,
+      });
+      mapBoxRef.current = next;
+      setMapBox(next);
     }
-    function onUp() { dragRef.current = null; }
+    function onUp() {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      saveMapBox(mapBoxRef.current);
+    }
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, []);
+
+  useEffect(() => {
+    let lastKey = mapScreenKey();
+    const readSavedForScreen = (key: string) => {
+      try {
+        const raw2 = localStorage.getItem("trip_map_box_v2");
+        if (!raw2) return null;
+        const parsed2 = JSON.parse(raw2);
+        const byScreen = parsed2?.byScreen && typeof parsed2.byScreen === "object" ? parsed2.byScreen : null;
+        return byScreen?.[key] || null;
+      } catch {
+        return null;
+      }
+    };
+    function handleViewportChange() {
+      const nextKey = mapScreenKey();
+      const screenChanged = nextKey !== lastKey;
+      if (screenChanged) lastKey = nextKey;
+      // Prefer user-saved layout for this screen profile; clamp only for visibility.
+      // Do NOT overwrite saved layout here (clamping on a small monitor would destroy big-monitor layout).
+      const saved = readSavedForScreen(nextKey);
+      const base = saved || { w: Math.min(1500, Math.floor(window.innerWidth - 460)), h: 680 };
+      const next = clampMapBox(base);
+      if (next.w !== mapBoxRef.current.w || next.h !== mapBoxRef.current.h) {
+        mapBoxRef.current = next;
+        setMapBox(next);
+      }
+    }
+    handleViewportChange();
+    window.addEventListener("resize", handleViewportChange);
+    return () => window.removeEventListener("resize", handleViewportChange);
   }, []);
 
   const isOwner = trip?.is_owner === true;
@@ -663,8 +743,8 @@ export default function TripDetailPage() {
   const base = getApiBase();
 
   return (
-    <Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.75 }}>
+    <Box data-ui-module="Trip: страница поездки" data-ui-note="Корневой контейнер страницы поездки">
+      <Box data-ui-module="Trip: заголовок и рейтинг" data-ui-note="Кнопка назад, название, рейтинг" sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.75, width: { xs: "100%", md: `${Math.round(mapBox.w)}px` }, maxWidth: "100%" }}>
         <AppButton component={Link} to={backTo} state={backState} variant="contained" size="small" sx={{ flexShrink: 0 }}>{backLabel}</AppButton>
         {editingName && isOwner ? (
           <input
@@ -730,7 +810,7 @@ export default function TripDetailPage() {
         clearDrawnRoute={clearDrawnRoute}
         undoLastDrawnPoint={undoLastDrawnPoint}
         setMapExpanded={setMapExpanded}
-        startResize={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { mode: "resize", sx: e.clientX, sy: e.clientY, start: { ...mapBox } }; }}
+        startResize={(e) => { e.preventDefault(); e.stopPropagation(); dragRef.current = { sx: e.clientX, sy: e.clientY, start: { w: mapBox.w, h: mapBox.h } }; }}
         setUseRoadRouting={setUseRoadRouting}
         selectedMainIdxs={selectedMainIdxs}
         routeSegments={routeSegments}
@@ -812,6 +892,7 @@ export default function TripDetailPage() {
         setShowRoutePoints={setShowRoutePoints}
         actionError={actionError}
         isDrawingRoute={isDrawingRoute}
+        mapWidth={mapBox.w}
         visibilityControl={
           <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap", color: "#5b6a75", fontSize: 14 }}>
             <span>Доступ: {trip.visibility === "public" ? "Публичная (по ссылке, для авторизованных)" : "Приватная (только владелец)"}</span>
@@ -824,7 +905,7 @@ export default function TripDetailPage() {
         }
       />
 
-      <Box id="trip-info-tabs" sx={{ mt: 2, border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
+      <Box id="trip-info-tabs" data-ui-module="Trip: нижние вкладки" data-ui-note="Вкладки Описание/Альбом/Заметки/Калькулятор" sx={{ mt: 2, width: { xs: "100%", md: `${Math.round(mapBox.w)}px` }, maxWidth: "100%", border: "1px solid #9bbad1", borderRadius: 2, bgcolor: "#E5F0FA", overflow: "hidden" }}>
         <Tabs
           value={infoTab}
           onChange={(_, v) => setInfoTab(v)}
@@ -846,7 +927,7 @@ export default function TripDetailPage() {
           <Tab value="calculator" label="Калькулятор" />
         </Tabs>
 
-        <Box sx={{ p: 2, bgcolor: "#F7FBFF" }}>
+        <Box data-ui-module="Trip: содержимое вкладки" data-ui-note="Контент выбранной вкладки (описание/альбом/заметки/калькулятор)" sx={{ p: 2, bgcolor: "#F7FBFF" }}>
           {infoTab === "description" && (
             trip.description?.trim() ? (
               <Typography sx={{ whiteSpace: "pre-wrap", color: "#1a2b3c" }}>{trip.description}</Typography>

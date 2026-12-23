@@ -94,6 +94,7 @@ export function TripRoutePanel(p: Props) {
       const el = containerRef.current;
       if (!el) return;
       const left = el.getBoundingClientRect().left;
+      // Show panel outside container only when there is real viewport space on the left.
       setPanelFitsLeft(left >= 400);
     }
     check();
@@ -123,10 +124,10 @@ export function TripRoutePanel(p: Props) {
   }
 
   return (
-    <div ref={containerRef} style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "nowrap", width: "100%", position: "relative" }}>
-      <div style={{ flex: panelFitsLeft ? "1 1 520px" : "0 1 820px", order: 2, minWidth: 0, maxWidth: panelFitsLeft ? "100%" : "calc(100% - 20px)", marginLeft: panelFitsLeft ? 0 : "auto" }}>
-      <div
-        style={{ position: "relative", height: Math.max(p.mapBox.h, 680), width: "100%", minWidth: 320, minHeight: 420, border: "1px solid #9bbad1", borderRadius: 8 }}
+    <div ref={containerRef} data-ui-module="Trip: блок маршрута/карты" data-ui-note="Контейнер редактора маршрута и карты" style={{ marginBottom: 8, display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "nowrap", width: "100%", position: "relative" }}>
+      <div style={{ flex: panelFitsLeft ? `0 0 ${Math.round(p.mapBox.w)}px` : `0 1 ${Math.round(p.mapBox.w)}px`, order: 2, minWidth: 320, maxWidth: "100%", marginLeft: 0 }}>
+      <div data-ui-module="Trip: карта маршрута" data-ui-note="Leaflet-карта: маршрут, маркеры, инструменты, fullscreen"
+        style={{ position: "relative", height: Math.max(360, p.mapBox.h), width: "100%", minWidth: 320, minHeight: 360, border: "1px solid #9bbad1", borderRadius: 8 }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("application/x-trip-tool")) {
             e.preventDefault();

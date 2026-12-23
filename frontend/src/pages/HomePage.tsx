@@ -314,8 +314,8 @@ export default function HomePage() {
   }
 
   return (
-    <Box>
-      <Box sx={{ mb: 1, display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+    <Box data-ui-module="MyTrips: layout" data-ui-note="Экран моих поездок: действия, список, карта">
+      <Box data-ui-module="MyTrips: верхние действия" data-ui-note="Навигация назад и создание новой поездки" sx={{ mb: 1, display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
         <AppButton component={RouterLink} to="/" variant="contained" size="small">← На стартовую</AppButton>
         <AppButton variant="contained" size="small" startIcon={<AddIcon />} onClick={() => { setError(null); setNewName(""); setNewDesc(""); setNewOpacity(1); setNewBg("page"); setNewCover(null); setNewRoutePoints(null); setNewRouteName(""); setNewRouteFormat("gpx"); setCreateOpen(true); }}>
           Добавить
@@ -323,6 +323,7 @@ export default function HomePage() {
       </Box>
       <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 180px)", minHeight: 400 }}>
       <AppCard
+        data-ui-module="MyTrips: список поездок" data-ui-note="Список поездок пользователя, выбор/переход"
         sx={{
           width: 320,
           flexShrink: 0,
