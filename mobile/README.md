@@ -26,7 +26,7 @@ npm run start
 ## Сборка APK (preview, вручную)
 1. Установить EAS CLI: `npm i -g eas-cli`
 2. `eas login`
-3. `eas build -p android --profile preview`
-4. Скачать APK и установить вручную на устройство
+3. `cd mobile && eas build -p android --profile preview`
+4. Скачать APK и установить вручную на устройство (разрешить установку из неизвестного источника)
 
-(Профиль EAS нужно добавить в `eas.json` на этапе 6.1.)
+`eas.json` уже содержит профиль `preview` (android `apk`, internal distribution).
