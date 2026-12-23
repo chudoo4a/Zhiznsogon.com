@@ -55,12 +55,15 @@ export function TripRouteMapView(props: MapViewProps) {
   const { center, zoom: propZoom, fitKey, bindMediaId, onPickMap, isDrawingRoute, onAddDrawPoint, onUpdateDrawPoint, drawnPoints = [], routePoints, showRoutePoints, downsampledRoutePoints, mediaWithCoords, base, onUnbind, setActionError, loadData, canEdit = true, routeSegments = [], selectedMainIdxs = [], onSegmentClick, focusedSegmentId = null, onMapReady, toolMarkers = [], onToolMarkerClick, onDeleteToolMarker, onAddPhotoToMarker, onOpenPhotoMarker, onOpenAlbumMarker, focusedToolMarkerId = null, focusedToolMarkerNonce = 0 } = props;
   const [selectedToolMarkerId, setSelectedToolMarkerId] = useState<string | null>(null);
   const markerRefs = useRef<Record<string, L.Marker | L.CircleMarker | null>>({});
+  const lastFocusNonceRef = useRef(0);
   const map = useMap();
   useEffect(() => { onMapReady?.(map); }, [map, onMapReady]);
   useEffect(() => {
     if (!focusedToolMarkerId) return;
+    if (focusedToolMarkerNonce === lastFocusNonceRef.current) return;
     const m = toolMarkers.find((tm) => tm.id === focusedToolMarkerId);
     if (!m) return;
+    lastFocusNonceRef.current = focusedToolMarkerNonce;
     setSelectedToolMarkerId(m.id);
     map.panTo([m.lat, m.lng], { animate: true });
     // open popup after pan/render
@@ -264,6 +267,7 @@ export function TripRouteMapView(props: MapViewProps) {
           return (
             <Marker
               key={m.id}
+              ref={(r: any) => { markerRefs.current[m.id] = r; }}
               position={[m.lat, m.lng]}
               icon={icon}
               eventHandlers={{
