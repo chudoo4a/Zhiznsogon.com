@@ -96,6 +96,41 @@ def _enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:
         cursor.close()
 
 
+def _preflight_schema(engine) -> None:
+    """Fail fast with an actionable message when DB schema is behind Alembic.
+
+    Used when TRAVEL_AUTO_INIT_DB=0 (production mode). This prevents cryptic
+    runtime errors on old SQLite DBs that were never migrated.
+    """
+    from sqlalchemy import inspect as sa_inspect
+    insp = sa_inspect(engine)
+    required = {
+        "users": {"location_hidden"},
+        "trip_calculator_points": set(),
+        "trip_map_markers": set(),
+        "trip_map_marker_media": set(),
+    }
+    missing_tables = [t for t in required if not insp.has_table(t)]
+    missing_cols: list[str] = []
+    for table, cols in required.items():
+        if table in missing_tables or not cols:
+            continue
+        existing = {c["name"] for c in insp.get_columns(table)}
+        for col in cols:
+            if col not in existing:
+                missing_cols.append(f"{table}.{col}")
+    if missing_tables or missing_cols:
+        problems = []
+        if missing_tables:
+            problems.append("tables: " + ", ".join(sorted(missing_tables)))
+        if missing_cols:
+            problems.append("columns: " + ", ".join(sorted(missing_cols)))
+        raise RuntimeError(
+            "Database schema is not up to date (" + "; ".join(problems) + "). "
+            "Run `alembic upgrade head` before starting the API (TRAVEL_AUTO_INIT_DB=0)."
+        )
+
+
 def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
     """Initialize engine/session without schema migrations."""
     global _engine, _session_factory
@@ -113,6 +148,7 @@ def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
         event.listen(_engine, "connect", _enable_sqlite_foreign_keys)
     _session_factory = sessionmaker(bind=_engine)
     set_session_factory(_engine, _session_factory)
+    _preflight_schema(_engine)
 
 
 def init_db(
@@ -213,6 +249,18 @@ def _create_tables_raw(db_path: str) -> None:
             updated_at DATETIME NOT NULL
         )
     ''')
+    # Defensive dev-bootstrap migrations for existing SQLite DBs (Alembic is canonical).
+    for stmt in [
+        "ALTER TABLE users ADD COLUMN avatar_path VARCHAR",
+        "ALTER TABLE users ADD COLUMN home_lat FLOAT",
+        "ALTER TABLE users ADD COLUMN home_lng FLOAT",
+        "ALTER TABLE users ADD COLUMN location_hidden BOOLEAN NOT NULL DEFAULT 1",
+        "ALTER TABLE users ADD COLUMN updated_at DATETIME",
+    ]:
+        try:
+            cursor.execute(stmt)
+        except Exception:
+            pass
 
     # Create trips table
     cursor.execute('''
