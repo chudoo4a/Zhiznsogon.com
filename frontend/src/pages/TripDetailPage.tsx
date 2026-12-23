@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Box, Tab, Tabs, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../components/ui";
-import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
-import { appLog } from "../utils/logger";
 import { type MapMarkerItem } from "../utils/tripMapMarkers";
 import { useTripMapMarkers } from "../hooks/useTripMapMarkers";
 import { useTripCalculatorPoints } from "../hooks/useTripCalculatorPoints";
+import { useTripRouteSegments } from "../hooks/useTripRouteSegments";
 import { snapToRoute, haversineKm } from "../utils/geo";
 import { routeByRoads } from "../utils/geoSearch";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
@@ -81,11 +80,7 @@ export default function TripDetailPage() {
     loadData, onUpload, onUploadRoute, onPickMap, onUnbind, onDeleteMedia, saveTripName, toggleVisibility } = d;
 
   const [showRoutePoints, setShowRoutePoints] = useState(false);
-  const [selectedMainIdxs, setSelectedMainIdxs] = useState<number[]>([]);
-  type RouteSegment = {id:string;color:string;pointIdxs:number[];comment?:string};
-  const [routeSegments, setRouteSegments] = useState<RouteSegment[]>([]);
   const drawnPointsRef = useRef<any[]>([]);
-  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [infoTab, setInfoTab] = useState<"description" | "album" | "notes" | "calculator">("album");
   const [expensesOpen, setExpensesOpen] = useState(false);
   const [expensesRefreshKey, setExpensesRefreshKey] = useState(0);
@@ -109,6 +104,14 @@ export default function TripDetailPage() {
     setExpensesOpen,
     setExpensesRefreshKey,
   });
+  const {
+    routeSegments, setRouteSegments,
+    selectedMainIdxs, setSelectedMainIdxs,
+    activeSegmentId, setActiveSegmentId,
+    focusedSegmentId, setFocusedSegmentId,
+    toggleMainPointSelection, createRouteSegment, deleteRouteSegment, updateRouteSegmentComment,
+    segmentColors,
+  } = useTripRouteSegments({ tripId: id, setActionError });
   const [markerBusy, setMarkerBusy] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [photoMarkerPickId, setPhotoMarkerPickId] = useState<string | null>(null);
@@ -141,15 +144,7 @@ export default function TripDetailPage() {
       setActionError(err instanceof Error ? err.message : "Не удалось создать маркер");
     }
   }
-  const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
-  const segmentColors = SEGMENT_COLORS;
-  const commentTimers = useRef<Record<string, any>>({});
-  useEffect(() => {
-    return () => {
-      for (const t of Object.values(commentTimers.current)) clearTimeout(t);
-      commentTimers.current = {};
-    };
-  }, []);
+
   const [mapExpanded, setMapExpanded] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
   const { drawnPoints, isDrawingRoute, setIsDrawingRoute, drawnDistanceKm, useRoadRouting, setUseRoadRouting, routingBusy, addPoint, updateDrawPoint, deleteDrawPoint, moveDrawPoint, replaceDrawnPoints, startDrawingRoute: startDrawingRouteHook, finishDrawingRoute: finishDrawingRouteHook, clearDrawnRoute: clearDrawnRouteHook, undoLastPoint, hasUnsavedChanges, rollbackToBaseline, saveDrawnRoute } = useTripRouteEditor({ trip, id, loadData, setActionError, setLastRouteInfo });
@@ -386,98 +381,6 @@ export default function TripDetailPage() {
   }
   function clearDrawnRoute() { clearDrawnRouteHook(); setSelectedMainIdxs([]); }
   function undoLastDrawnPoint() { undoLastPoint(); }
-  const segmentsLoadedRef = useRef(false);
-  useEffect(() => {
-    if (!id) return;
-    segmentsLoadedRef.current = false;
-    (async () => {
-      try {
-        const r = await apiFetch<{segments: RouteSegment[]}>(`/trips/${id}/segments`);
-        const list = Array.isArray(r.segments) ? r.segments.filter((x:any) => x && Array.isArray(x.point_idxs)) : [];
-        setRouteSegments(list.map((x:any) => ({ id: String(x.id), color: x.color || DEFAULT_SEGMENT_COLOR, pointIdxs: (x.point_idxs||[]).map((n:any)=>Number(n)).filter((n:number)=>Number.isFinite(n)), comment: x.comment || '' })));
-        // migrate localStorage once if server empty
-        if (list.length === 0) {
-          try {
-            const raw = localStorage.getItem(`trip_route_segments:${id}`);
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                for (const seg of parsed.filter((x:any)=>x && Array.isArray(x.pointIdxs))) {
-                  try {
-                    const created = await apiFetch<{segment: any}>(`/trips/${id}/segments`, { method:'POST', body: JSON.stringify({ point_idxs: seg.pointIdxs, color: seg.color, comment: seg.comment || '' }) });
-                    if (created?.segment?.id) {
-                      setRouteSegments((prev) => {
-                        const exists = prev.some(p => p.id === created.segment.id);
-                        const mapped = { id: String(created.segment.id), color: created.segment.color || seg.color || DEFAULT_SEGMENT_COLOR, pointIdxs: (created.segment.point_idxs||seg.pointIdxs||[]).map((n:any)=>Number(n)), comment: created.segment.comment || '' };
-                        return exists ? prev : [...prev, mapped];
-                      });
-                    }
-                  } catch {}
-                }
-                localStorage.removeItem(`trip_route_segments:${id}`);
-              }
-            }
-          } catch {}
-        }
-      } catch {
-        // fallback to localStorage
-        try {
-          const raw = localStorage.getItem(`trip_route_segments:${id}`);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x:any) => x && Array.isArray(x.pointIdxs)).map((x:any)=>({id:String(x.id), color:x.color||DEFAULT_SEGMENT_COLOR, pointIdxs:(x.pointIdxs||[]).map((n:any)=>Number(n)), comment:x.comment||''})));
-          }
-        } catch {}
-      } finally {
-        segmentsLoadedRef.current = true;
-      }
-    })();
-  }, [id]);
-
-  function toggleMainPointSelection(idx: number) {
-    setSelectedMainIdxs((prev) => prev.includes(idx) ? prev.filter(x => x !== idx) : [...prev, idx]);
-  }
-  async function createRouteSegment() {
-    const pts = selectedMainIdxs.slice().sort((a,b)=>a-b);
-    if (pts.length < 2 || !id) return;
-    const color = segmentColors[routeSegments.length % segmentColors.length];
-    try {
-      const r = await apiFetch<{segment:any}>(`/trips/${id}/segments`, { method:'POST', body: JSON.stringify({ point_idxs: pts, color, comment: '' }) });
-      const seg = r.segment;
-      const mapped = { id: String(seg.id), color: seg.color || color, pointIdxs: (seg.point_idxs||pts).map((n:any)=>Number(n)), comment: seg.comment || '' };
-      setRouteSegments((prev) => [...prev, mapped]);
-      setSelectedMainIdxs([]);
-      setActiveSegmentId(mapped.id);
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Не удалось создать отрезок');
-    }
-  }
-  async function deleteRouteSegment(segId: string) {
-    if (!id) return;
-    const prev = routeSegments;
-    setRouteSegments((p) => p.filter(s => s.id !== segId));
-    setActiveSegmentId((cur) => cur === segId ? null : cur);
-    try {
-      await apiFetch(`/trips/${id}/segments/${segId}`, { method:'DELETE' });
-    } catch (e) {
-      setRouteSegments(prev);
-      setActionError(e instanceof Error ? e.message : 'Не удалось удалить отрезок');
-    }
-  }
-  function updateRouteSegmentComment(segId: string, comment: string) {
-    setRouteSegments((prev) => prev.map(s => s.id === segId ? { ...s, comment } : s));
-    if (!id) return;
-    const timers = commentTimers.current;
-    if (timers[segId]) clearTimeout(timers[segId]);
-    timers[segId] = setTimeout(async () => {
-      try {
-        await apiFetch(`/trips/${id}/segments/${segId}`, { method:'PATCH', body: JSON.stringify({ comment }) });
-      } catch (e) {
-        appLog.warn('trip.segment.comment_save_failed', { segmentId: segId, message: e instanceof Error ? e.message : String(e) });
-      }
-    }, 500);
-  }
-
   const routePoints = useMemo<RoutePoint[]>(() => {
     if (!trip?.route_json) return [];
     try {
