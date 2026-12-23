@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { getMyLatestLocation, type LocationPoint } from "../api/location";
+import { getPendingPoints } from "../location/queue";
+import { flushQueue, markAndSyncNow } from "../location/sync";
 
 export function MapScreen() {
   const [point, setPoint] = useState<LocationPoint | null>(null);
   const [sharingEnabled, setSharingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -15,6 +19,7 @@ export function MapScreen() {
       const r = await getMyLatestLocation();
       setPoint(r.point);
       setSharingEnabled(r.sharing_enabled);
+      setPendingCount((await getPendingPoints()).length);
     } catch (e: any) {
       setError(e.message || "Не удалось загрузить геоданные");
     } finally {
@@ -24,13 +29,43 @@ export function MapScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function onMarkNow() {
+    try {
+      setBusy(true);
+      const r = await markAndSyncNow();
+      Alert.alert("Геопозиция", `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, в очереди: ${r.queued}`);
+      await load();
+    } catch (e: any) {
+      // point may still be queued if capture succeeded but sync failed
+      setPendingCount((await getPendingPoints()).length);
+      Alert.alert("Не удалось отправить", e.message || "Точка сохранится в очередь при следующей попытке");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onFlush() {
+    try {
+      setBusy(true);
+      const r = await flushQueue();
+      Alert.alert("Синхронизация", `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, в очереди: ${r.queued}`);
+      await load();
+    } catch (e: any) {
+      setPendingCount((await getPendingPoints()).length);
+      Alert.alert("Ошибка синхронизации", e.message || "Проверьте сеть и попробуйте снова");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Карта / Геопозиция</Text>
       <View style={styles.card}>
         <Text style={styles.section}>Статус</Text>
         <Text style={styles.meta}>Передача геопозиции: {sharingEnabled ? "включена" : "выключена (по умолчанию)"}</Text>
-        <Text style={styles.meta}>Режим MVP: ручная/пакетная отправка (без постоянного трекинга).</Text>
+        <Text style={styles.meta}>Режим MVP: ручная пакетная отправка (без постоянного трекинга).</Text>
+        <Text style={styles.meta}>В очереди: {pendingCount}</Text>
       </View>
 
       <View style={styles.card}>
@@ -46,11 +81,17 @@ export function MapScreen() {
         )}
       </View>
 
-      <Pressable style={styles.button} onPress={() => { void load(); }}>
-        <Text style={styles.buttonText}>Обновить</Text>
+      <Pressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => { void onMarkNow(); }} disabled={busy}>
+        <Text style={styles.buttonText}>{busy ? "Работаем..." : "Отметиться сейчас"}</Text>
+      </Pressable>
+      <Pressable style={[styles.secondaryButton, busy && styles.buttonDisabled]} onPress={() => { void onFlush(); }} disabled={busy}>
+        <Text style={styles.secondaryButtonText}>Отправить очередь</Text>
+      </Pressable>
+      <Pressable style={[styles.secondaryButton, busy && styles.buttonDisabled]} onPress={() => { void load(); }} disabled={busy}>
+        <Text style={styles.secondaryButtonText}>Обновить статус</Text>
       </Pressable>
 
-      <Text style={styles.hint}>Следующий шаг (5.x): кнопка «Отметиться сейчас», локальная очередь и batch sync.</Text>
+      <Text style={styles.hint}>Если сети нет, точка останется в локальной очереди и отправится позже.</Text>
     </View>
   );
 }
@@ -62,7 +103,10 @@ const styles = StyleSheet.create({
   section: { fontSize: 16, fontWeight: "700", color: "#1a2b3c" },
   meta: { fontSize: 14, color: "#445566", lineHeight: 20 },
   button: { minHeight: 48, borderRadius: 10, backgroundColor: "#b7d7ef", alignItems: "center", justifyContent: "center" },
+  buttonDisabled: { opacity: 0.6 },
   buttonText: { color: "#000", fontSize: 16, fontWeight: "600" },
+  secondaryButton: { minHeight: 48, borderRadius: 10, backgroundColor: "#fff", borderWidth: 1, borderColor: "#9bbad1", alignItems: "center", justifyContent: "center" },
+  secondaryButtonText: { color: "#1a2b3c", fontSize: 15, fontWeight: "600" },
   hint: { fontSize: 13, color: "#5b6a75", lineHeight: 18 },
   error: { color: "#a33", fontSize: 14 },
 });

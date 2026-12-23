@@ -18,11 +18,33 @@ export type LocationSettings = {
   visibility: "private" | "public";
 };
 
+export type LocationBatchPoint = {
+  client_point_id: string;
+  lat: number;
+  lng: number;
+  accuracy_m?: number | null;
+  recorded_at: string;
+  source?: string;
+  mode?: "off" | "manual" | "periodic";
+};
+
 export async function getLocationSettings(): Promise<LocationSettings> {
   const r = await apiRequest<{ settings: LocationSettings }>("/location/settings");
   return r.settings;
 }
 
+export async function updateLocationSettings(payload: Partial<LocationSettings>): Promise<LocationSettings> {
+  const r = await apiRequest<{ settings: LocationSettings }>("/location/settings", { method: "PATCH", body: payload });
+  return r.settings;
+}
+
 export async function getMyLatestLocation(): Promise<{ point: LocationPoint | null; sharing_enabled: boolean }> {
   return apiRequest<{ point: LocationPoint | null; sharing_enabled: boolean }>("/location/me/latest");
+}
+
+export async function postLocationBatch(deviceId: string, points: LocationBatchPoint[]) {
+  return apiRequest<{ accepted: number; duplicates: number; rejected: number; last_received_at?: string | null }>("/location/batch", {
+    method: "POST",
+    body: { device_id: deviceId, points },
+  });
 }
