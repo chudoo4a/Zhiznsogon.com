@@ -270,9 +270,23 @@ export default function StartPage() {
               <List dense disablePadding>
                 {topTrips.map((t, idx) => (
                   <Box key={t.id}>
-                    <ListItemButton selected={selectedTopTripId === t.id} onClick={() => {
-                      if (selectedTopTripId === t.id) return;
+                    <ListItemButton selected={selectedTopTripId === t.id} onClick={async () => {
+                      if (selectedTopTripId === t.id) {
+                        setSelectedTopTripId(null);
+                        return;
+                      }
                       setSelectedTopTripId(t.id);
+                      // Ensure selected top trip has route geometry (it may be outside /map/trips first page).
+                      if (!mapTrips.some((mt) => mt.id === t.id)) {
+                        try {
+                          const data = await apiFetch<{ trip?: MapTrip }>(`/map/trips/${encodeURIComponent(t.id)}`);
+                          if (data?.trip) {
+                            setMapTrips((prev) => (prev.some((x) => x.id === t.id) ? prev : [...prev, data.trip as MapTrip]));
+                          }
+                        } catch {
+                          // ignore: selection still works, map just may not show route
+                        }
+                      }
                     }}>
                       <ListItemText
                         primary={t.name}
