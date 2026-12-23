@@ -6,7 +6,8 @@ import { DEFAULT_SEGMENT_COLOR, SEGMENT_COLORS } from "../utils/routeColors";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
-import { buildMigrationPayload, normalizeServerMarker as normalizeServerMarkerUtil, shouldSkipMigration, type MapMarkerItem } from "../utils/tripMapMarkers";
+import { type MapMarkerItem } from "../utils/tripMapMarkers";
+import { useTripMapMarkers } from "../hooks/useTripMapMarkers";
 import { snapToRoute, haversineKm } from "../utils/geo";
 import { routeByRoads } from "../utils/geoSearch";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
@@ -88,15 +89,30 @@ export default function TripDetailPage() {
   const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
-  const [notes, setNotes] = useState<MapMarkerItem[]>([]);
-  const notesRef = useRef(notes);
-  useEffect(() => { notesRef.current = notes; }, [notes]);
   const [savingNote, setSavingNote] = useState(false);
+  const [dragNoteId, setDragNoteId] = useState<string | null>(null);
+  const { notes, notesRef, loadMapMarkers, migrateLocalNotesIfNeeded, persistNotes } = useTripMapMarkers({
+    tripId: id,
+    isOwner: trip?.is_owner === true,
+    setActionError,
+    loadTripData: loadData,
+  });
+  const normalizeServerMarker = (m: any) => ({
+    id: String(m.id),
+    lat: Number(m.lat),
+    lng: Number(m.lng),
+    text: m?.text || "",
+    created_at: m?.created_at,
+    kind: (m?.type || "note") as "note" | "photo" | "album",
+    mediaId: Array.isArray(m?.media_items) && m.media_items[0] ? String(m.media_items[0].id) : null,
+    mediaIds: Array.isArray(m?.media_items) ? m.media_items.map((x: any) => String(x.id)) : [],
+    mediaItems: Array.isArray(m?.media_items) ? m.media_items : [],
+    sort_order: typeof m?.sort_order === "number" ? m.sort_order : Number(m?.sort_order || 0),
+  });
   const [markerBusy, setMarkerBusy] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [dragNoteId, setDragNoteId] = useState<string | null>(null);
-  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
   const [photoMarkerPickId, setPhotoMarkerPickId] = useState<string | null>(null);
+  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
   const [photoViewer, setPhotoViewer] = useState<{ url: string; name?: string | null } | null>(null);
   const [photoZoom, setPhotoZoom] = useState(1);
   const [albumPreviewMarkerId, setAlbumPreviewMarkerId] = useState<string | null>(null);
@@ -106,108 +122,6 @@ export default function TripDetailPage() {
     requestAnimationFrame(() => {
       document.getElementById("trip-info-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }
-
-  const notesStorageKey = id ? `trip-notes:${id}` : null;
-
-  const normalizeServerMarker = normalizeServerMarkerUtil;
-
-  async function loadMapMarkers(): Promise<MapMarkerItem[]> {
-    if (!id) return [];
-    try {
-      const r = await apiFetch<{ markers: any[] }>(`/trips/${id}/map-markers`);
-      const items = (r.markers || []).map(normalizeServerMarker);
-      notesRef.current = items;
-      setNotes(items);
-      return items;
-    } catch (err) {
-      // fallback to local cache (read-only) if backend unavailable
-      if (notesStorageKey) {
-        try {
-          const raw = localStorage.getItem(notesStorageKey);
-          const parsed = raw ? JSON.parse(raw) : [];
-          notesRef.current = parsed;
-          setNotes(parsed);
-          return parsed;
-        } catch {}
-      }
-      return [];
-    }
-  }
-
-  const markersMigrationRef = useRef<string | null>(null);
-
-  async function migrateLocalNotesIfNeeded(_serverMarkers: MapMarkerItem[]) {
-    if (!id || !notesStorageKey || !isOwner) return;
-    const doneKey = `trip-notes-migrated:${id}`;
-    const mapKey = `trip-notes-migration-map:${id}`;
-    if (markersMigrationRef.current === id) return;
-    markersMigrationRef.current = id;
-
-    let local: any[] = [];
-    try {
-      const raw = localStorage.getItem(notesStorageKey);
-      local = raw ? JSON.parse(raw) : [];
-    } catch { local = []; }
-    if (shouldSkipMigration({ doneFlag: localStorage.getItem(doneKey), hasLocal: Array.isArray(local) && local.length > 0 })) {
-      if (!Array.isArray(local) || local.length === 0) {
-        try { localStorage.setItem(doneKey, "1"); } catch {}
-      }
-      return;
-    }
-
-    let idMap: Record<string, string> = {};
-    try { idMap = JSON.parse(localStorage.getItem(mapKey) || "{}") || {}; } catch { idMap = {}; }
-
-    const remaining: any[] = [];
-    let hadError = false;
-    for (const n of local) {
-      const localId = String(n?.id || "");
-      try {
-        let markerId = localId && idMap[localId] ? idMap[localId] : null;
-        const plan = buildMigrationPayload(n);
-        if (!markerId) {
-          const created = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
-            method: "POST",
-            body: JSON.stringify(plan.payload),
-          });
-          markerId = String(created.marker.id);
-          if (localId) {
-            idMap[localId] = markerId;
-            try { localStorage.setItem(mapKey, JSON.stringify(idMap)); } catch {}
-          }
-        }
-
-        if (plan.mediaIds.length > 0) {
-          await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(markerId)}/media`, {
-            method: "POST",
-            body: JSON.stringify({ media_ids: plan.mediaIds }),
-          });
-        }
-      } catch (e) {
-        hadError = true;
-        remaining.push(n);
-        appLog.warn("map_markers.migration_item_failed", { message: e instanceof Error ? e.message : String(e), localId });
-      }
-    }
-
-    if (hadError) {
-      try { localStorage.setItem(notesStorageKey, JSON.stringify(remaining)); } catch {}
-      setActionError("Часть локальных заметок/маркеров не удалось перенести в БД. Остальные сохранены локально и будут повторно перенесены при следующей загрузке.");
-    } else {
-      try { localStorage.removeItem(notesStorageKey); } catch {}
-      try { localStorage.removeItem(mapKey); } catch {}
-      try { localStorage.setItem(doneKey, "1"); } catch {}
-    }
-
-    await loadMapMarkers();
-    await loadData();
-  }
-
-  function persistNotes(next: MapMarkerItem[]) {
-    notesRef.current = next as any;
-    setNotes(next);
-    // localStorage is no longer the source of truth; keep no write.
   }
 
   async function loadCalculatorPoints(): Promise<Array<any>> {
