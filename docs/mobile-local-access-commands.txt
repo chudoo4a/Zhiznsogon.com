@@ -53,3 +53,16 @@ netsh advfirewall firewall delete rule name="Travel API 8000"
 - Phone and Windows must be in the same network (or Windows connected to phone hotspot).
 - Turn off mobile data on phone during test.
 - If IP changes, update portproxy rule and mobile app apiBaseUrl.
+
+=== 8) Troubleshooting (if Windows Wi-Fi IP still not reachable) ===
+# Check firewall rule exists:
+netsh advfirewall firewall show rule name="Travel API 8000"
+
+# Temporary firewall test (Public profile) - TURN BACK ON after test:
+netsh advfirewall set publicprofile state off
+curl http://192.168.43.248:8000/health
+netsh advfirewall set publicprofile state on
+
+# If port 8000 conflict suspected:
+netstat -ano | findstr :8000
+tasklist /FI "PID eq <PID>"
