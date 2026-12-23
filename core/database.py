@@ -64,6 +64,9 @@ from core.db.models import (  # noqa: E402
     TripExpenseShareModel,
     TripMapMarkerModel,
     TripMapMarkerMediaModel,
+    UserLocationSettingsModel,
+    UserLocationPointModel,
+    UserLastLocationModel,
 )
 
 # === Engine & Session Management ===

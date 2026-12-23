@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint, text as sa_text
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base(metadata=MetaData())
@@ -232,7 +232,51 @@ class TripMapMarkerMediaModel(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
 
+class UserLocationSettingsModel(Base):
+    """Per-user location sharing settings (mobile GPS batch sharing)."""
+    __tablename__ = "user_location_settings"
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    sharing_enabled = Column(Boolean, nullable=False, default=False, server_default=sa_text("false"))
+    mode = Column(String, nullable=False, default="manual", server_default="manual")  # off|manual|periodic
+    interval_minutes = Column(Integer, nullable=True)
+    visibility = Column(String, nullable=False, default="private", server_default="private")  # private|public
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class UserLocationPointModel(Base):
+    """Location point received from mobile client (batch/store-and-forward)."""
+    __tablename__ = "user_location_points"
+    __table_args__ = (
+        UniqueConstraint("user_id", "device_id", "client_point_id", name="uq_user_location_points_client_id"),
+    )
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    device_id = Column(String, nullable=False, default="", server_default="")
+    client_point_id = Column(String, nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    accuracy_m = Column(Float, nullable=True)
+    recorded_at = Column(DateTime, nullable=False)
+    received_at = Column(DateTime, nullable=False, default=_utcnow)
+    source = Column(String, nullable=True)
+    mode = Column(String, nullable=True)
+
+
+class UserLastLocationModel(Base):
+    """Latest known user location for fast map reads."""
+    __tablename__ = "user_last_locations"
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    point_id = Column(String, ForeignKey("user_location_points.id", ondelete="SET NULL"), nullable=True)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    accuracy_m = Column(Float, nullable=True)
+    recorded_at = Column(DateTime, nullable=False)
+    received_at = Column(DateTime, nullable=False)
+    source = Column(String, nullable=True)
+
+
 # Composite/non-redundant indexes only. Single-column indexes are declared on columns.
 Index("ix_trip_ratings_user_trip", TripRatingModel.user_id, TripRatingModel.trip_id, unique=True)
 Index("ix_trip_map_markers_trip_type", TripMapMarkerModel.trip_id, TripMapMarkerModel.type)
 Index("ix_trip_map_markers_trip_order", TripMapMarkerModel.trip_id, TripMapMarkerModel.sort_order)
+Index("ix_user_location_points_user_recorded_at", UserLocationPointModel.user_id, UserLocationPointModel.recorded_at)
