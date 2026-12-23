@@ -1,0 +1,55 @@
+MOBILE LOCAL ACCESS (Windows + WSL backend) - quick commands
+
+=== 1) Start backend (WSL/Linux, project dir) ===
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+
+Check:
+curl http://127.0.0.1:8000/health
+curl http://172.23.35.102:8000/health
+
+
+=== 2) Find Windows Wi-Fi IP (PowerShell/CMD on Windows) ===
+ipconfig
+# Use Wi-Fi adapter IPv4 (example: 192.168.43.248). Ignore vEthernet/WSL 172.23.x.x.
+
+
+=== 3) Port forwarding Windows -> WSL (PowerShell as Admin) ===
+netsh interface portproxy delete v4tov4 listenaddress=0.0.0.0 listenport=8000
+netsh interface portproxy add v4tov4 listenaddress=192.168.43.248 listenport=8000 connectaddress=172.23.35.102 connectport=8000
+netsh interface portproxy show v4tov4
+
+# If IP changes (new Wi-Fi/hotspot), recreate rule with new listenaddress.
+
+
+=== 4) Windows Firewall (PowerShell as Admin) ===
+netsh advfirewall firewall delete rule name="Travel API 8000"
+netsh advfirewall firewall add rule name="Travel API 8000" dir=in action=allow protocol=TCP localport=8000 profile=any
+
+
+=== 5) Checks ===
+# On Windows:
+curl http://127.0.0.1:8000/health
+curl http://172.23.35.102:8000/health
+curl http://192.168.43.248:8000/health
+netstat -ano | findstr :8000
+
+# On phone browser (same network / hotspot):
+http://192.168.43.248:8000/health
+
+
+=== 6) Mobile app config ===
+# mobile/app.json
+# "extra": { "apiBaseUrl": "http://192.168.43.248:8000" }
+# Then restart/rebuild mobile app.
+
+
+=== 7) Cleanup (Windows, Admin) ===
+netsh interface portproxy delete v4tov4 listenaddress=192.168.43.248 listenport=8000
+netsh advfirewall firewall delete rule name="Travel API 8000"
+
+
+=== Notes ===
+- Use Windows Wi-Fi IPv4, NOT 172.23.x.x (WSL virtual adapter).
+- Phone and Windows must be in the same network (or Windows connected to phone hotspot).
+- Turn off mobile data on phone during test.
+- If IP changes, update portproxy rule and mobile app apiBaseUrl.
