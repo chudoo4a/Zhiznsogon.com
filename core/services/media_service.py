@@ -19,6 +19,7 @@ from core.database import (
     update_media_coordinates,
 )
 from core.db.session import run_after_commit
+from core.db.models import TripMapMarkerMediaModel, TripMapMarkerModel
 from core.error_handling import ErrorCodes, NotFoundError, TravelError, UnauthorizedError
 from core.policy import require_media_edit, require_media_view
 from media.metadata import extract_exif_metadata
@@ -217,8 +218,23 @@ def delete_media_item(*, db, current_user_id: str, media_id: str) -> str:
         logger.warning("Failed to clear cover references for media %s", media_id, exc_info=True)
     file_path = media.file_path
     try:
+        # Collect affected map markers before media delete (DB cascade removes links).
+        affected_marker_ids = [
+            row[0]
+            for row in db.query(TripMapMarkerMediaModel.marker_id).filter_by(media_id=media_id).all()
+        ]
         db.delete(media)
         db.flush()
+        # Policy A: remove empty photo markers left after media deletion.
+        for marker_id in affected_marker_ids:
+            marker = db.query(TripMapMarkerModel).filter_by(id=marker_id).first()
+            if marker is None:
+                continue
+            remaining = db.query(TripMapMarkerMediaModel.id).filter_by(marker_id=marker_id).first()
+            if remaining is None and marker.type == "photo":
+                db.delete(marker)
+        if affected_marker_ids:
+            db.flush()
     except Exception as exc:
         logger.error("RESULT media.delete failed user_id=%s media_id=%s detail=%s", current_user_id, media_id, exc)
         raise TravelError(code=ErrorCodes.STORAGE_FAILED, message="Не удалось удалить медиа", status=500)

@@ -299,3 +299,24 @@ def test_map_marker_trip_delete_cascade(client, register_user, upload_dir, db_se
     db_session.expire_all()
     assert db_session.query(TripMapMarkerModel).filter_by(trip_id=trip_id).count() == 0
     assert db_session.query(TripMapMarkerMediaModel).filter_by(marker_id=marker_id).count() == 0
+
+
+def test_media_delete_cleans_empty_photo_marker(client, register_user, upload_dir):
+    _, headers = register_user()
+    trip_id = _create_trip(client, headers)
+    media_id = _upload_media(client, headers, trip_id, "a.jpg")
+
+    r = client.post(f"/trips/{trip_id}/map-markers", headers=headers, json={"type": "photo", "lat": 1, "lng": 2})
+    assert r.status_code == 200
+    marker_id = r.json()["marker"]["id"]
+    r = client.post(f"/trips/{trip_id}/map-markers/{marker_id}/media", headers=headers, json={"media_ids": [media_id]})
+    assert r.status_code == 200
+
+    # delete media -> photo marker should be auto-removed
+    r = client.delete(f"/media/{media_id}", headers=headers)
+    assert r.status_code == 200
+
+    r = client.get(f"/trips/{trip_id}/map-markers", headers=headers)
+    assert r.status_code == 200
+    ids = [m["id"] for m in r.json()["markers"]]
+    assert marker_id not in ids

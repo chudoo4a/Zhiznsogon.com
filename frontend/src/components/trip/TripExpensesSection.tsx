@@ -8,7 +8,7 @@ import { apiFetch } from "../../api/client";
 
 type Participant = { id: string; name: string; user_id?: string | null };
 type Share = { participant_id: string; share_amount: number };
-type Expense = { id: string; title: string; amount: number; currency: string; paid_by_participant_id: string | null; created_at?: string; shares: Share[] };
+type Expense = { id: string; title: string; amount: number; currency: string; paid_by_participant_id: string | null; calculator_point_id?: string | null; created_at?: string; shares: Share[] };
 type Balance = { participant_id: string; name: string; paid: number; owed: number; balance: number };
 type Settlement = { from_participant_id: string; from_name: string; to_participant_id: string; to_name: string; amount: number };
 
@@ -107,7 +107,9 @@ export function TripExpensesSection({ tripId, canEdit, embedded = false, calcula
       return;
     }
     try {
-      const body = JSON.stringify({ title: title.trim(), amount: amt, currency, paid_by_participant_id: paidBy, participant_ids: splitIds, calculator_point_id: calculatorPointId || null });
+      const existingPointId = editingExpenseId ? (expenses.find((x) => x.id === editingExpenseId)?.calculator_point_id ?? null) : null;
+      const effectivePointId = calculatorPointId ?? existingPointId ?? null;
+      const body = JSON.stringify({ title: title.trim(), amount: amt, currency, paid_by_participant_id: paidBy, participant_ids: splitIds, calculator_point_id: effectivePointId });
       if (editingExpenseId) {
         await apiFetch(`/trips/${tripId}/expenses/${editingExpenseId}`, { method: "PUT", body });
       } else {

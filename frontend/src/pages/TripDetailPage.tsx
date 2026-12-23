@@ -750,7 +750,7 @@ export default function TripDetailPage() {
         onToolDrop={(tool, lat, lng) => { void handleToolDrop(tool, lat, lng); }}
         toolMarkers={[
           ...calculatorPoints.map((p: any) => ({ id: p.id, lat: p.lat, lng: p.lng, kind: "calculator" as const, text: p.name || "Калькулятор точки", expensesPreview: p.expenses_preview || [], expensesCount: p.expenses_count || 0, totalAmount: p.total_amount || 0, currency: p.currency || "RUB" })),
-          ...notes.filter((n: any) => n.kind !== "photo" && n.kind !== "calculator").map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: "note" as const, text: n.text })),
+          ...notes.filter((n: any) => n.kind === "note").map((n: any) => ({ id: n.id, lat: n.lat, lng: n.lng, kind: "note" as const, text: n.text })),
           ...notes.filter((n: any) => n.kind === "photo").map((n: any) => {
             const markerMedia = Array.isArray(n.mediaItems) && n.mediaItems[0] ? n.mediaItems[0] : null;
             const m = markerMedia || media.find((mm: any) => mm.id === (n.mediaId || (n.mediaIds && n.mediaIds[0])));
