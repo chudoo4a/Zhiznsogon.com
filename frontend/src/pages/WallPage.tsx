@@ -126,11 +126,28 @@ export default function WallPage() {
   useEffect(() => {
     try { localStorage.setItem("wall_show_bg_v1", showWallBackground ? "1" : "0"); } catch { /* ignore */ }
   }, [showWallBackground]);
+  const [meId, setMeId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await apiFetch<any>("/auth/me");
+        const id = me?.id || me?.user?.id || null;
+        if (!cancelled) setMeId(typeof id === "string" ? id : null);
+      } catch { /* ignore */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus, clearSaveStatus } = useWallLayout(trips, (tripId) => trips.find((t) => t.id === tripId)?.updated_at ?? null);
-  const lastConflictReloadRef = useRef(0);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
   const tripsRef = useRef(trips);
   useEffect(() => { tripsRef.current = trips; }, [trips]);
+  const { layout, setLayout, layoutRef, startDrag, bringToFrontZ, maxZ, dragRef, saveStatus, clearSaveStatus } = useWallLayout(
+    trips,
+    (tripId) => tripsRef.current.find((t) => t.id === tripId)?.updated_at ?? null,
+    { scopeKey: meId, onSaved: async () => { await loadRef.current(); } },
+  );
+  const lastConflictReloadRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,6 +191,7 @@ export default function WallPage() {
     }
   }, [saveStatus, load, clearSaveStatus]);
 
+  loadRef.current = load;
   useEffect(() => { void load(); }, [load]);
 
   const editor = useWallEditor({ trips, setTrips, load, layoutRef, canvasRef, setLayout, setError });

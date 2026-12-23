@@ -44,13 +44,18 @@ export function computeWallLayout<T extends WallTrip>(list: T[], canvasWidth: nu
   return next;
 }
 
-const WALL_LAYOUT_PENDING_KEY = "wall_layout_pending_v1";
+const WALL_LAYOUT_PENDING_KEY_BASE = "wall_layout_pending_v1";
 type PendingItem = { trip_id: string; wall_x: number; wall_y: number; wall_w: number; wall_h: number; expected_updated_at?: string };
 type PendingPayload = { items: PendingItem[] };
 
-function readPending(): PendingPayload | null {
+function pendingKey(scopeKey?: string | null) {
+  const scope = (scopeKey || "").trim();
+  return scope ? `${WALL_LAYOUT_PENDING_KEY_BASE}:${scope}` : WALL_LAYOUT_PENDING_KEY_BASE;
+}
+
+function readPending(scopeKey?: string | null): PendingPayload | null {
   try {
-    const raw = localStorage.getItem(WALL_LAYOUT_PENDING_KEY);
+    const raw = localStorage.getItem(pendingKey(scopeKey));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.items)) return null;
@@ -60,12 +65,16 @@ function readPending(): PendingPayload | null {
   }
 }
 
-function writePending(payload: PendingPayload) {
-  try { localStorage.setItem(WALL_LAYOUT_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+function writePending(payload: PendingPayload, scopeKey?: string | null) {
+  try { localStorage.setItem(pendingKey(scopeKey), JSON.stringify(payload)); } catch { /* ignore */ }
 }
 
-function clearPending() {
-  try { localStorage.removeItem(WALL_LAYOUT_PENDING_KEY); } catch { /* ignore */ }
+function clearPending(scopeKey?: string | null) {
+  try { localStorage.removeItem(pendingKey(scopeKey)); } catch { /* ignore */ }
+}
+
+function samePending(a: PendingPayload | null, b: PendingPayload | null) {
+  return JSON.stringify(a?.items || []) === JSON.stringify(b?.items || []);
 }
 
 function mergePending(base: PendingPayload | null, next: PendingPayload): PendingPayload {
@@ -75,11 +84,17 @@ function mergePending(base: PendingPayload | null, next: PendingPayload): Pendin
   return { items: Array.from(byId.values()) };
 }
 
-export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId: string) => string | null | undefined) {
+export function useWallLayout(
+  trips: WallTrip[],
+  getExpectedUpdatedAt?: (tripId: string) => string | null | undefined,
+  opts?: { scopeKey?: string | null; onSaved?: () => void | Promise<void> },
+) {
   const [layout, setLayout] = useState<Record<string, WallRect>>({});
   const layoutRef = useRef<Record<string, WallRect>>({});
   const dragRef = useRef<{ id: string; mode: 'move'|'resize'; sx:number; sy:number; ox:number; oy:number; ow:number; oh:number; oz:number; snapshot: Record<string,WallRect> } | null>(null);
   const getExpectedUpdatedAtRef = useRef(getExpectedUpdatedAt);
+  const scopeKeyRef = useRef(opts?.scopeKey ?? null);
+  const onSavedRef = useRef(opts?.onSaved);
   const [maxZ, setMaxZ] = useState(10);
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'conflict'>('idle');
   const flushInFlightRef = useRef<Promise<void> | null>(null);
@@ -95,25 +110,31 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
 
   useEffect(() => { layoutRef.current = layout; }, [layout]);
   useEffect(() => { getExpectedUpdatedAtRef.current = getExpectedUpdatedAt; }, [getExpectedUpdatedAt]);
+  useEffect(() => { scopeKeyRef.current = opts?.scopeKey ?? null; }, [opts?.scopeKey]);
+  useEffect(() => { onSavedRef.current = opts?.onSaved; }, [opts?.onSaved]);
 
   const flushPending = async () => {
     if (flushInFlightRef.current) return flushInFlightRef.current;
     const run = (async () => {
-      const pending = readPending();
+      const scopeKey = scopeKeyRef.current;
+      const pending = readPending(scopeKey);
       if (!pending || pending.items.length === 0) {
-        clearPending();
+        clearPending(scopeKey);
         return;
       }
       setSaveStatus('saving');
       try {
         await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(pending) });
-        clearPending();
+        // Only clear if no newer pending was merged while request was in flight.
+        const current = readPending(scopeKey);
+        if (samePending(current, pending)) clearPending(scopeKey);
         setSavedStatus();
+        await onSavedRef.current?.();
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
         if (conflict) {
-          clearPending();
+          clearPending(scopeKey);
           setSaveStatus('conflict');
         } else {
           // keep pending for next attempt
@@ -126,11 +147,21 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
   };
 
   useEffect(() => {
+    const scopeKey = opts?.scopeKey ?? null;
+    // One-time migration from legacy global key to user-scoped key.
+    if (scopeKey) {
+      const scoped = readPending(scopeKey);
+      const legacy = readPending(null);
+      if ((!scoped || scoped.items.length === 0) && legacy && legacy.items.length > 0) {
+        writePending(legacy, scopeKey);
+        clearPending(null);
+      }
+    }
     const onOnline = () => { void flushPending(); };
     void flushPending();
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [opts?.scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const m = Math.max(10, ...trips.map(t => typeof t.wall_order === 'number' ? t.wall_order : 0));
@@ -198,8 +229,9 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
       if (changed.length === 0) return;
       const payload: PendingPayload = { items: changed.map(([id, cur]) => ({ trip_id: id, wall_x: cur.x, wall_y: cur.y, wall_w: cur.w, wall_h: cur.h, expected_updated_at: getExpectedUpdatedAtRef.current?.(id) ?? undefined })) };
       // Merge with existing pending so older unsent moves are not lost.
-      const merged = mergePending(readPending(), payload);
-      writePending(merged);
+      const scopeKey = scopeKeyRef.current;
+      const merged = mergePending(readPending(scopeKey), payload);
+      writePending(merged, scopeKey);
       if (flushInFlightRef.current) {
         // Let the current flush finish; next online/mount/manual save will pick up merged payload.
         return;
@@ -209,8 +241,10 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           await apiFetch('/wall/layout', { method: 'PATCH', body: JSON.stringify(merged) });
-          clearPending();
+          const current = readPending(scopeKey);
+          if (samePending(current, merged)) clearPending(scopeKey);
           setSavedStatus();
+          await onSavedRef.current?.();
           lastErr = null;
           break;
         } catch (e) {
@@ -222,10 +256,10 @@ export function useWallLayout(trips: WallTrip[], getExpectedUpdatedAt?: (tripId:
         const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
         const conflict = msg.includes('409') || msg.toLowerCase().includes('conflict') || msg.includes('изменена');
         if (conflict) {
-          clearPending();
+          clearPending(scopeKey);
           setSaveStatus('conflict');
         } else {
-          writePending(merged);
+          writePending(merged, scopeKey);
           setSaveStatus('error');
         }
       }
