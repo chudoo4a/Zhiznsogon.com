@@ -144,5 +144,10 @@ export function useTripMapMarkers(opts: {
     return updated;
   }, [tripId]);
 
-  return { notes, setNotes, notesRef, loadMapMarkers, migrateLocalNotesIfNeeded, persistNotes, createMarker, deleteMarker, updateMarker, attachMedia };
+  const reorderMarkers = useCallback(async (orderedIds: string[]) => {
+    if (!tripId) return;
+    await apiFetch(`/trips/${tripId}/map-markers/reorder`, { method: "POST", body: JSON.stringify({ ordered_ids: orderedIds }) });
+  }, [tripId]);
+
+  return { notes, setNotes, notesRef, loadMapMarkers, migrateLocalNotesIfNeeded, persistNotes, createMarker, deleteMarker, updateMarker, attachMedia, reorderMarkers };
 }

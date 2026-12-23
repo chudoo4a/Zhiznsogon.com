@@ -91,7 +91,7 @@ export default function TripDetailPage() {
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
-  const { notes, notesRef, loadMapMarkers, migrateLocalNotesIfNeeded, persistNotes } = useTripMapMarkers({
+  const { notes, notesRef, loadMapMarkers, migrateLocalNotesIfNeeded, persistNotes, createMarker, deleteMarker, updateMarker, attachMedia, reorderMarkers } = useTripMapMarkers({
     tripId: id,
     isOwner: trip?.is_owner === true,
     setActionError,
@@ -175,12 +175,7 @@ export default function TripDetailPage() {
     }
     if (!id) return;
     try {
-      const r = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
-        method: "POST",
-        body: JSON.stringify({ type: tool, lat, lng, text: null }),
-      });
-      const marker = normalizeServerMarker(r.marker);
-      persistNotes([marker, ...(notesRef.current || [])]);
+      await createMarker({ type: tool, lat, lng, text: null });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Не удалось создать маркер");
     }
@@ -777,7 +772,7 @@ export default function TripDetailPage() {
           if (!window.confirm(label)) return;
           void (async () => {
             try {
-              if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(m.id)}`, { method: "DELETE" });
+              if (id) await deleteMarker(m.id);
               persistNotes((notesRef.current || []).filter((n: any) => n.id !== m.id));
               if (editingNoteId === m.id) { setEditingNoteId(null); setNoteDraft(""); }
               if (photoMarkerPickId === m.id) setPhotoMarkerPickId(null);
@@ -903,7 +898,7 @@ export default function TripDetailPage() {
                       const next = [...reordered, ...calcs];
                       persistNotes(next);
                       setDragNoteId(null);
-                      if (id) void apiFetch(`/trips/${id}/map-markers/reorder`, { method: "POST", body: JSON.stringify({ ordered_ids: next.filter((x: any) => x.kind !== "calculator").map((x: any) => x.id) }) }).catch((err) => setActionError(err instanceof Error ? err.message : "Не удалось сохранить порядок заметок"));
+                      if (id) void reorderMarkers(next.filter((x: any) => x.kind !== "calculator").map((x: any) => x.id)).catch((err) => setActionError(err instanceof Error ? err.message : "Не удалось сохранить порядок заметок"));
                     }}
                     onDragEnd={() => setDragNoteId(null)}
                     onClick={() => {
@@ -943,7 +938,7 @@ export default function TripDetailPage() {
                       </Box>
                       <Box sx={{ display: "flex", gap: 0.5, flexShrink: 0 }}>
                         {!isPhoto && !isAlbum && <AppButton size="small" variant="text" onClick={(e) => { e.stopPropagation(); setEditingNoteId(n.id); setNoteDraft(n.text || ""); }}>Открыть</AppButton>}
-                        <AppButton size="small" variant="text" color="error" disabled={markerBusy} onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { setMarkerBusy(true); if (id) await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(n.id)}`, { method: "DELETE" }); persistNotes((notesRef.current || []).filter((x: any) => x.id !== n.id)); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); if (editingNoteId === n.id) { setEditingNoteId(null); setNoteDraft(""); } if (photoMarkerPickId === n.id) setPhotoMarkerPickId(null); if (albumPreviewMarkerId === n.id) setAlbumPreviewMarkerId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } finally { setMarkerBusy(false); } })(); }}>Удалить</AppButton>
+                        <AppButton size="small" variant="text" color="error" disabled={markerBusy} onClick={(e) => { e.stopPropagation(); const label = n.kind === "note" ? "Удалить заметку?" : "Удалить метку?"; if (!window.confirm(label)) return; void (async () => { try { setMarkerBusy(true); if (id) await deleteMarker(n.id); if (focusedCalculatorPointId === n.id) setFocusedCalculatorPointId(null); if (editingNoteId === n.id) { setEditingNoteId(null); setNoteDraft(""); } if (photoMarkerPickId === n.id) setPhotoMarkerPickId(null); if (albumPreviewMarkerId === n.id) setAlbumPreviewMarkerId(null); } catch (err) { setActionError(err instanceof Error ? err.message : "Не удалось удалить маркер"); } finally { setMarkerBusy(false); } })(); }}>Удалить</AppButton>
                       </Box>
                     </Box>
                   </Box>
@@ -1036,11 +1031,7 @@ export default function TripDetailPage() {
                 if (!droppedTool || !id) return;
                 setSavingNote(true);
                 try {
-                  const r = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers`, {
-                    method: "POST",
-                    body: JSON.stringify({ type: "note", lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim() }),
-                  });
-                  persistNotes([normalizeServerMarker(r.marker), ...(notesRef.current || [])]);
+                  await createMarker({ type: "note", lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim() });
                   setDroppedTool(null);
                   setNoteDraft("");
                   openInfoTab("notes");
@@ -1082,12 +1073,7 @@ export default function TripDetailPage() {
                   if (!id || !editingNoteId) return;
                   setSavingNote(true);
                   try {
-                    const r = await apiFetch<{ marker: any }>(`/trips/${id}/map-markers/${encodeURIComponent(editingNoteId)}`, {
-                      method: "PATCH",
-                      body: JSON.stringify({ text: noteDraft.trim() }),
-                    });
-                    const updated = normalizeServerMarker(r.marker);
-                    persistNotes((notesRef.current || []).map((n: any) => n.id === editingNoteId ? { ...n, ...updated } : n));
+                    await updateMarker(editingNoteId, { text: noteDraft.trim() });
                     setEditingNoteId(null);
                     setNoteDraft("");
                     openInfoTab("notes");
@@ -1140,7 +1126,7 @@ export default function TripDetailPage() {
                             try {
                               setMarkerBusy(true);
                               setActionError(null);
-                              await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, { method: "POST", body: JSON.stringify({ media_ids: [m.id] }) });
+                              await attachMedia(marker.id, [m.id]);
                               await loadMapMarkers();
                               setPhotoMarkerPickId(null);
                               await loadData();
@@ -1168,7 +1154,7 @@ export default function TripDetailPage() {
                           try {
                             setMarkerBusy(true);
                             setActionError(null);
-                            await apiFetch(`/trips/${id}/map-markers/${encodeURIComponent(marker.id)}/media`, { method: "POST", body: JSON.stringify({ media_ids: pickerSelectedIds }) });
+                            await attachMedia(marker.id, pickerSelectedIds);
                             await loadMapMarkers();
                             setPhotoMarkerPickId(null);
                             setPickerSelectedIds([]);
