@@ -25,6 +25,8 @@ import { TripRouteExpandedModal } from "../components/trip/TripRouteExpandedModa
 import { TripMapMarkerModals } from "../components/trip/TripMapMarkerModals";
 import { TripPhotoMarkerPickerModal } from "../components/trip/TripPhotoMarkerPickerModal";
 import { TripNotesList } from "../components/trip/TripNotesList";
+import { TripNoteCreateModal } from "../components/trip/TripNoteCreateModal";
+import { TripRouteSegmentModal } from "../components/trip/TripRouteSegmentModal";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -948,48 +950,17 @@ export default function TripDetailPage() {
         />
       )}
 
-      {droppedTool && droppedTool.tool === "note" && (
-        <AppModal
-          open
-          onClose={() => { setDroppedTool(null); setNoteDraft(""); }}
-          title="Новая заметка на карте"
-          ariaLabel="Новая заметка"
-          maxWidth={640}
-        >
-          <Typography sx={{ mb: 1, color: "#5b6a75", fontSize: 14 }}>
-            Координаты: {droppedTool.lat.toFixed(5)}, {droppedTool.lng.toFixed(5)}
-          </Typography>
-          <Box component="textarea"
-            value={noteDraft}
-            onChange={(e: any) => setNoteDraft(e.target.value)}
-            placeholder="Текст заметки..."
-            style={{ width: "100%", minHeight: 120, padding: 10, borderRadius: 8, border: "1px solid #9bbad1", font: "inherit", color: "#1a2b3c", background: "#F7FBFF", boxSizing: "border-box" }}
-          />
-          <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
-            <AppButton variant="outlined" onClick={() => { setDroppedTool(null); setNoteDraft(""); }}>Отмена</AppButton>
-            <AppButton
-              variant="contained"
-              disabled={!noteDraft.trim() || savingNote}
-              onClick={async () => {
-                if (!droppedTool || !id) return;
-                setSavingNote(true);
-                try {
-                  await createMarker({ type: "note", lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim() });
-                  setDroppedTool(null);
-                  setNoteDraft("");
-                  openInfoTab("notes");
-                } catch (err) {
-                  setActionError(err instanceof Error ? err.message : "Не удалось сохранить заметку");
-                } finally {
-                  setSavingNote(false);
-                }
-              }}
-            >
-              Сохранить заметку
-            </AppButton>
-          </Box>
-        </AppModal>
-      )}
+      <TripNoteCreateModal
+        droppedTool={droppedTool}
+        noteDraft={noteDraft}
+        savingNote={savingNote}
+        setDroppedTool={setDroppedTool}
+        setNoteDraft={setNoteDraft}
+        setSavingNote={setSavingNote}
+        setActionError={setActionError}
+        createMarker={createMarker}
+        openInfoTab={openInfoTab}
+      />
 
       <TripMapMarkerModals
         id={id}
@@ -1029,41 +1000,13 @@ export default function TripDetailPage() {
         loadData={loadData}
       />
 
-      {activeSegmentId && (() => {
-        const seg = routeSegments.find(s => s.id === activeSegmentId);
-        if (!seg) return null;
-        const idx = routeSegments.findIndex(s => s.id === activeSegmentId);
-        return (
-          <AppModal
-            open
-            onClose={() => setActiveSegmentId(null)}
-            ariaLabel={`Отрезок ${idx + 1}`}
-            maxWidth={520}
-            zIndex={3000}
-            showCloseButton={false}
-            title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ width: 14, height: 14, borderRadius: 3, background: seg.color, display: 'inline-block' }} />
-                <strong>Отрезок {idx + 1}</strong>
-                <span style={{ color: '#5b6a75', fontSize: 12 }}>({seg.pointIdxs.length} точек)</span>
-              </div>
-            }
-          >
-            <label style={{ display: 'block', fontSize: 13, marginBottom: 6, color: '#1a2b3c' }}>Комментарий</label>
-            <textarea
-              value={seg.comment || ''}
-              onChange={(e) => updateRouteSegmentComment(seg.id, e.target.value)}
-              rows={5}
-              style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #9bbad1', borderRadius: 6, resize: 'vertical', background: '#fff' }}
-              placeholder="Комментарий к отрезку..."
-            />
-            <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <AppButton size="small" variant="outlined" color="error" onClick={() => { deleteRouteSegment(seg.id); }}>Удалить отрезок</AppButton>
-              <AppButton size="small" variant="contained" onClick={() => setActiveSegmentId(null)}>Закрыть</AppButton>
-            </div>
-          </AppModal>
-        );
-      })()}
+      <TripRouteSegmentModal
+        activeSegmentId={activeSegmentId}
+        routeSegments={routeSegments}
+        setActiveSegmentId={setActiveSegmentId}
+        updateRouteSegmentComment={updateRouteSegmentComment}
+        deleteRouteSegment={deleteRouteSegment}
+      />
     </Box>
   );
 }
