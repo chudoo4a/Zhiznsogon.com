@@ -13,6 +13,9 @@ from pathlib import Path
 from core.database import init_engine, SessionLocal, MediaModel, UserModel
 from media.storage import get_upload_dir, resolve_stored_path
 
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_DEFAULT_DB_URL = f"sqlite:///{_PROJECT_ROOT / 'travel_website.db'}"
+
 
 def _sqlite_path_from_url(url: str) -> Path | None:
     if not url.startswith("sqlite:///"):
@@ -23,11 +26,26 @@ def _sqlite_path_from_url(url: str) -> Path | None:
     return Path(p).expanduser().resolve()
 
 
+def _collect_referenced(session) -> set[Path]:
+    referenced: set[Path] = set()
+    for (p,) in session.query(MediaModel.file_path).all():
+        if p:
+            rp = resolve_stored_path(str(p))
+            if rp:
+                referenced.add(rp.resolve())
+    for (p,) in session.query(UserModel.avatar_path).filter(UserModel.avatar_path.isnot(None)).all():
+        if p:
+            rp = resolve_stored_path(str(p))
+            if rp:
+                referenced.add(rp.resolve())
+    return referenced
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true", help="Move orphan files to trash")
     parser.add_argument("--yes", action="store_true", help="Required with --apply")
-    parser.add_argument("--db", default=os.getenv("TRAVEL_DATABASE_URL", "sqlite:///./data/travel.db"), help="DB URL (must exist for sqlite)")
+    parser.add_argument("--db", default=os.getenv("TRAVEL_DATABASE_URL", _DEFAULT_DB_URL), help="DB URL (must exist for sqlite)")
     parser.add_argument("--uploads-dir", default=os.getenv("TRAVEL_UPLOAD_DIR"), help="Uploads dir (default: env/config)")
     parser.add_argument("--min-age-seconds", type=int, default=3600, help="Skip files newer than this")
     args = parser.parse_args()
@@ -45,17 +63,7 @@ def main() -> int:
     init_engine(args.db)
     session = SessionLocal()
     try:
-        referenced: set[Path] = set()
-        for (p,) in session.query(MediaModel.file_path).all():
-            if p:
-                rp = resolve_stored_path(str(p))
-                if rp:
-                    referenced.add(rp.resolve())
-        for (p,) in session.query(UserModel.avatar_path).filter(UserModel.avatar_path.isnot(None)).all():
-            if p:
-                rp = resolve_stored_path(str(p))
-                if rp:
-                    referenced.add(rp.resolve())
+        referenced = _collect_referenced(session)
 
         upload_dir = Path(args.uploads_dir).expanduser().resolve() if args.uploads_dir else get_upload_dir().resolve()
         if not upload_dir.exists():
@@ -69,9 +77,6 @@ def main() -> int:
                 continue
             if 'trash' in path.parts:
                 continue
-            if path.name.endswith('.thumb.jpg'):
-                # keep thumbs only when parent media exists
-                pass
             try:
                 age = now - path.stat().st_mtime
             except OSError:
@@ -98,21 +103,36 @@ def main() -> int:
             print("Dry-run only. Re-run with --apply --yes to move candidates to uploads/trash.")
             return 0
 
+        # Re-query DB before destructive move to reduce race window.
+        referenced = _collect_referenced(session)
+
         trash = upload_dir / 'trash'
         trash.mkdir(parents=True, exist_ok=True)
         moved = 0
         for p in orphans:
-            # recheck before move
-            if p.resolve() in referenced:
+            rp = p.resolve()
+            # Recheck stale snapshot and fresh DB refs.
+            if rp in referenced:
+                continue
+            if rp.name.endswith('.thumb.jpg'):
+                orig = Path(str(rp)[:-len('.thumb.jpg')])
+                if orig in referenced:
+                    continue
+            # Skip files that became young/recent (race safety).
+            try:
+                age = time.time() - rp.stat().st_mtime
+            except OSError:
+                continue
+            if age < args.min_age_seconds:
                 continue
             target = trash / p.name
             if target.exists():
                 target = trash / f"{int(time.time())}_{p.name}"
             try:
-                p.replace(target)
+                rp.replace(target)
                 moved += 1
             except Exception as e:
-                print("FAILED:", p, e)
+                print("FAILED:", rp, e)
         print(f"Moved {moved} files to trash")
         return 0
     finally:
