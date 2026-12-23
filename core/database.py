@@ -4,17 +4,17 @@ Provides SQLAlchemy ORM interface that all modules depend on.
 Implements Dependency Inversion: high-level modules depend on this
 abstraction, not on raw SQL.
 
-SQLite is used for the MVP. Tables are created with raw SQL
-(``CREATE TABLE IF NOT EXISTS``) for reliability, while all runtime
-queries go through SQLAlchemy. Foreign-key enforcement is enabled on
-every SQLAlchemy SQLite connection via a ``connect`` event listener.
+Schema changes are canonical in Alembic migrations (``alembic upgrade head``).
+Runtime schema bootstrap (``init_db``) is dev/test-only and creates tables from
+ORM metadata for a fresh DB; it is not a second source of schema truth.
+Foreign-key enforcement is enabled on every SQLAlchemy SQLite connection via a
+``connect`` event listener.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Generic, List, Optional, TypeVar
@@ -155,11 +155,13 @@ def init_db(
     database_url: str = "sqlite:///travel_website.db",
     reset: bool = False,
 ) -> None:
-    """Initialize DB engine/session and bootstrap schema (legacy/dev path).
+    """Initialize DB engine/session and bootstrap schema (dev/test path).
 
     Canonical schema changes MUST go through Alembic migrations
     (``alembic upgrade head``). Runtime bootstrap is for local dev/tests and is
-    gated by TRAVEL_AUTO_INIT_DB in app startup.
+    gated by TRAVEL_AUTO_INIT_DB in app startup. It creates schema from ORM
+    metadata (single source of truth for model shape) and is intended for fresh
+    databases; existing databases should be migrated via Alembic.
 
     Args:
         database_url: SQLAlchemy database URL.
@@ -167,11 +169,6 @@ def init_db(
                      For production: postgresql://user:pass@host/dbname
         reset: when True, delete an existing SQLite file before creating
                tables (destructive; intended for tests/development only).
-
-    Note:
-    - Existing data is preserved by default: tables are created with
-      ``IF NOT EXISTS``, so restarts are non-destructive.
-    - Foreign keys are enforced on every SQLite SQLAlchemy connection.
     """
     global _engine, _session_factory
 
@@ -199,6 +196,7 @@ def init_db(
     engine_kwargs: dict[str, Any] = {"echo": False}
     if database_url.startswith("sqlite"):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
+        engine_kwargs["poolclass"] = NullPool
 
     _engine = create_engine(database_url, **engine_kwargs)
     if database_url.startswith("sqlite"):
@@ -207,333 +205,12 @@ def init_db(
     _session_factory = sessionmaker(bind=_engine)
     set_session_factory(_engine, _session_factory)
 
-    # Stage 4: non-SQLite (Postgres) bootstrap via ORM metadata.
-    if not database_url.startswith("sqlite"):
-        try:
-            from core.db.models import Base
-            Base.metadata.create_all(bind=_engine)
-            print(f"Database initialized: {database_url}")
-        except Exception as e:
-            print(f"Database initialization note: {e}")
-        return
-
-    # Create tables using raw SQL for SQLite reliability
+    # Dev/test bootstrap: create schema from ORM metadata (Alembic remains canonical).
     try:
-        _create_tables_raw(db_path)
+        Base.metadata.create_all(bind=_engine)
         print(f"Database initialized: {database_url}")
     except Exception as e:
         print(f"Database initialization note: {e}")
-
-
-def _create_tables_raw(db_path: str) -> None:
-    """Create all tables using raw SQL for SQLite reliability."""
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-
-    # Enable foreign keys
-    cursor.execute("PRAGMA foreign_keys=ON")
-
-    # Create users table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS users (
-            id VARCHAR NOT NULL PRIMARY KEY,
-            email VARCHAR NOT NULL,
-            username VARCHAR NOT NULL UNIQUE,
-            password_hash VARCHAR NOT NULL,
-            display_name VARCHAR NOT NULL,
-            avatar_path VARCHAR,
-            home_lat FLOAT,
-            home_lng FLOAT,
-            location_hidden BOOLEAN NOT NULL DEFAULT 1,
-            created_at DATETIME NOT NULL,
-            updated_at DATETIME NOT NULL
-        )
-    ''')
-    # Defensive dev-bootstrap migrations for existing SQLite DBs (Alembic is canonical).
-    for stmt in [
-        "ALTER TABLE users ADD COLUMN avatar_path VARCHAR",
-        "ALTER TABLE users ADD COLUMN home_lat FLOAT",
-        "ALTER TABLE users ADD COLUMN home_lng FLOAT",
-        "ALTER TABLE users ADD COLUMN location_hidden BOOLEAN NOT NULL DEFAULT 1",
-        "ALTER TABLE users ADD COLUMN updated_at DATETIME",
-    ]:
-        try:
-            cursor.execute(stmt)
-        except Exception:
-            pass
-
-    # Create trips table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS trips (
-            id VARCHAR NOT NULL PRIMARY KEY,
-            user_id VARCHAR NOT NULL,
-            name VARCHAR NOT NULL,
-            description TEXT,
-            route_json TEXT NOT NULL,
-            original_route_json TEXT,
-            route_format VARCHAR NOT NULL,
-            route_distance_km REAL,
-            visibility TEXT NOT NULL DEFAULT 'private',
-            cover_media_id VARCHAR,
-            wall_size VARCHAR DEFAULT 'm',
-            wall_opacity FLOAT DEFAULT 1.0,
-            created_at DATETIME NOT NULL,
-            updated_at DATETIME NOT NULL,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        )
-    ''')
-    for stmt in [
-        "ALTER TABLE trips ADD COLUMN cover_media_id VARCHAR",
-        "ALTER TABLE trips ADD COLUMN wall_size VARCHAR DEFAULT 'm'",
-        "ALTER TABLE trips ADD COLUMN wall_opacity FLOAT DEFAULT 1.0",
-        "ALTER TABLE trips ADD COLUMN wall_order FLOAT",
-        "ALTER TABLE trips ADD COLUMN wall_w FLOAT",
-        "ALTER TABLE trips ADD COLUMN wall_h FLOAT",
-        "ALTER TABLE trips ADD COLUMN wall_x FLOAT",
-        "ALTER TABLE trips ADD COLUMN wall_y FLOAT",
-        "ALTER TABLE trips ADD COLUMN wall_bg VARCHAR",
-        "ALTER TABLE trips ADD COLUMN original_route_json TEXT",
-        "ALTER TABLE trips ADD COLUMN route_distance_km REAL",
-        "ALTER TABLE trips ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'",
-    ]:
-        try:
-            cursor.execute(stmt)
-        except Exception as e:
-            # SQLite: "duplicate column name" is expected on existing DBs; others should be visible.
-            if "duplicate column name" not in str(e).lower():
-                import logging
-                logging.getLogger(__name__).warning("Schema ALTER skipped/failed: %s (%s)", stmt, e)
-
-    # Wall/layout entity (one-to-one per trip)
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS trip_wall_items (
-            trip_id VARCHAR NOT NULL PRIMARY KEY,
-            cover_media_id VARCHAR,
-            wall_size VARCHAR DEFAULT 'm',
-            wall_opacity FLOAT DEFAULT 1.0,
-            wall_order FLOAT,
-            wall_w FLOAT,
-            wall_h FLOAT,
-            wall_x FLOAT,
-            wall_y FLOAT,
-            wall_bg VARCHAR,
-            updated_at DATETIME NOT NULL,
-            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
-        )
-    ''')
-    # Backfill from legacy trip columns (idempotent)
-    cursor.execute('''
-        INSERT OR IGNORE INTO trip_wall_items (
-            trip_id, cover_media_id, wall_size, wall_opacity, wall_order, wall_w, wall_h, wall_x, wall_y, wall_bg, updated_at
-        )
-        SELECT
-            id, cover_media_id, COALESCE(wall_size, 'm'), COALESCE(wall_opacity, 1.0), wall_order, wall_w, wall_h, wall_x, wall_y, wall_bg,
-            COALESCE(updated_at, CURRENT_TIMESTAMP)
-        FROM trips
-    ''')
-
-    # Create media table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS media (
-            id VARCHAR NOT NULL PRIMARY KEY,
-            trip_id VARCHAR,
-            user_id VARCHAR NOT NULL,
-            file_path VARCHAR NOT NULL,
-            file_name VARCHAR NOT NULL,
-            media_type VARCHAR NOT NULL,
-            metadata_json TEXT NOT NULL,
-            taken_at DATETIME NOT NULL,
-            coordinate_lat FLOAT,
-            coordinate_lng FLOAT,
-            altitude FLOAT,
-            created_at DATETIME NOT NULL,
-            updated_at DATETIME NOT NULL,
-            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS trip_chat_messages (
-            id VARCHAR NOT NULL PRIMARY KEY,
-            trip_id VARCHAR NOT NULL,
-            user_id VARCHAR NOT NULL,
-            text TEXT NOT NULL,
-            created_at DATETIME NOT NULL,
-            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        )
-    ''')
-
-    # Create indexes
-    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users (email)")
-    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trips_user_id ON trips (user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_media_trip_id ON media (trip_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_media_user_id ON media (user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_chat_trip_id ON trip_chat_messages (trip_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_chat_created_at ON trip_chat_messages (created_at)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_events ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "user_id VARCHAR NOT NULL, "
-        "event_type VARCHAR NOT NULL, "
-        "trip_name VARCHAR NOT NULL, "
-        "message TEXT, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_events_created_at ON trip_events (created_at)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_route_versions ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "user_id VARCHAR NOT NULL, "
-        "source VARCHAR NOT NULL DEFAULT 'update', "
-        "route_format VARCHAR, "
-        "points_count INTEGER NOT NULL DEFAULT 0, "
-        "manual_count INTEGER NOT NULL DEFAULT 0, "
-        "labeled_count INTEGER NOT NULL DEFAULT 0, "
-        "distance_km REAL, "
-        "route_json TEXT NOT NULL, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_trip_id ON trip_route_versions (trip_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_user_id ON trip_route_versions (user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_versions_created_at ON trip_route_versions (created_at)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_route_segments ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "user_id VARCHAR NOT NULL, "
-        "point_idxs_json TEXT NOT NULL DEFAULT '[]', "
-        "color VARCHAR NOT NULL DEFAULT '#ff3b30', "
-        "comment TEXT, "
-        "created_at DATETIME NOT NULL, "
-        "updated_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_segments_trip_id ON trip_route_segments (trip_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_route_segments_user_id ON trip_route_segments (user_id)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS general_chat_messages ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "user_id VARCHAR NOT NULL, "
-        "text TEXT NOT NULL, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_general_chat_created_at ON general_chat_messages (created_at)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_ratings ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "user_id VARCHAR NOT NULL, "
-        "rating FLOAT NOT NULL, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE, "
-        "UNIQUE(user_id, trip_id))"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_ratings_trip_id ON trip_ratings (trip_id)")
-
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_expense_participants ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "name VARCHAR NOT NULL, "
-        "user_id VARCHAR, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_participants_trip_id ON trip_expense_participants (trip_id)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_calculator_points ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "lat FLOAT NOT NULL, "
-        "lng FLOAT NOT NULL, "
-        "name VARCHAR, "
-        "created_by VARCHAR, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_calculator_points_trip_id ON trip_calculator_points (trip_id)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_expenses ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "calculator_point_id VARCHAR, "
-        "title VARCHAR NOT NULL, "
-        "amount FLOAT NOT NULL, "
-        "currency VARCHAR NOT NULL DEFAULT 'RUB', "
-        "paid_by_participant_id VARCHAR, "
-        "created_by VARCHAR, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (calculator_point_id) REFERENCES trip_calculator_points(id) ON DELETE SET NULL, "
-        "FOREIGN KEY (paid_by_participant_id) REFERENCES trip_expense_participants(id) ON DELETE SET NULL, "
-        "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expenses_trip_id ON trip_expenses (trip_id)")
-    try:
-        cursor.execute("ALTER TABLE trip_expenses ADD COLUMN calculator_point_id VARCHAR")
-    except Exception:
-        pass
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expenses_calculator_point_id ON trip_expenses (calculator_point_id)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_expense_shares ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "expense_id VARCHAR NOT NULL, "
-        "participant_id VARCHAR NOT NULL, "
-        "share_amount FLOAT NOT NULL, "
-        "FOREIGN KEY (expense_id) REFERENCES trip_expenses(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (participant_id) REFERENCES trip_expense_participants(id) ON DELETE CASCADE)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_shares_expense_id ON trip_expense_shares (expense_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_expense_shares_participant_id ON trip_expense_shares (participant_id)")
-
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_map_markers ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "trip_id VARCHAR NOT NULL, "
-        "type VARCHAR NOT NULL, "
-        "lat FLOAT NOT NULL, "
-        "lng FLOAT NOT NULL, "
-        "text TEXT, "
-        "sort_order FLOAT NOT NULL DEFAULT 0, "
-        "created_by VARCHAR, "
-        "created_at DATETIME NOT NULL, "
-        "updated_at DATETIME NOT NULL, "
-        "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL)"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_id ON trip_map_markers (trip_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_type ON trip_map_markers (trip_id, type)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_markers_trip_order ON trip_map_markers (trip_id, sort_order)")
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS trip_map_marker_media ("
-        "id VARCHAR NOT NULL PRIMARY KEY, "
-        "marker_id VARCHAR NOT NULL, "
-        "media_id VARCHAR NOT NULL, "
-        "sort_order FLOAT NOT NULL DEFAULT 0, "
-        "created_at DATETIME NOT NULL, "
-        "FOREIGN KEY (marker_id) REFERENCES trip_map_markers(id) ON DELETE CASCADE, "
-        "FOREIGN KEY (media_id) REFERENCES media(id) ON DELETE CASCADE, "
-        "UNIQUE(media_id), "
-        "UNIQUE(marker_id, media_id))"
-    )
-    cursor.execute("CREATE INDEX IF NOT EXISTS ix_trip_map_marker_media_marker_id ON trip_map_marker_media (marker_id)")
-
-    conn.commit()
-    conn.close()
 
 
 # === Session helpers (moved to core.db.session) ===
