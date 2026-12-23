@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "ZhiznSoGonom Mobile",
+    "slug": "zhiznsogonom-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.zhiznsogonom.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E5F0FA"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiBaseUrl": "http://10.0.2.2:8000"
+    }
+  }
+}
