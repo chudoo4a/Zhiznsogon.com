@@ -135,17 +135,41 @@
 
 Это позволяет сделать **единый аккаунт** для web и mobile без отдельной системы пользователей.
 
-### Нужно добавить для mobile MVP
+### 5.1 Auth (mobile bearer flow) — фактический контракт
 
-#### 5.1 Auth (минимальная доработка)
-- Явно зафиксировать mobile-режим: **Bearer token из JSON** (cookie не обязательны).
-- (MVP+) Endpoint refresh token / продление сессии (если access token короткий).
-- (Опц.) `POST /auth/logout-all` / отзыв токенов (не обязательно для MVP).
+- Mobile использует **Bearer token из JSON** (`access_token`) из `POST /auth/register` или `POST /auth/login`.
+- Cookie не нужны для mobile-клиента.
+- Заголовок: `Authorization: Bearer <access_token>`.
+- Текущий MVP: отдельного refresh-token endpoint нет; при истечении/401 клиент делает повторный login.
+- `POST /auth/logout` для mobile можно вызывать опционально (клиент всё равно удаляет токен локально).
 
-#### 5.2 Location API (batch)
-См. также `docs/rfc-location-sharing.md`. Для реализации рекомендую контракты ниже.
+Пример:
+```http
+POST /auth/login
+{"username":"alice","password":"***","remember_me":true}
 
-### 5.3 Контракт Location API (предлагаемый)
+-> 200 {"success":true,"user":{...},"access_token":"...","token_type":"bearer"}
+```
+
+### 5.2 Location API (реализовано в backend MVP)
+
+См. также `docs/rfc-location-sharing.md`.
+
+Реализованные endpoints:
+- `GET /location/settings`
+- `PATCH /location/settings`
+- `POST /location/batch`
+- `GET /location/me/latest`
+- `GET /location/live`
+
+Правила (MVP):
+- `POST /location/batch` идемпотентен по `(user_id, device_id, client_point_id)`.
+- Точки сохраняются store-and-forward; `last location` обновляется только если точка новее (`recorded_at`).
+- `GET /location/me/latest` возвращает последнюю точку владельца (и `sharing_enabled`).
+- `GET /location/live` возвращает только self или пользователей с `sharing_enabled=true` и `visibility=public`.
+- Валидация: диапазоны lat/lng, размер batch <= 100, `recorded_at` не должен быть далеко в будущем.
+
+### 5.3 Контракт Location API (фактический)
 
 #### `POST /location/batch` (auth required)
 Принимает пакет точек (store-and-forward).
@@ -175,8 +199,7 @@ Response:
   "accepted": 1,
   "duplicates": 0,
   "rejected": 0,
-  "last_received_at": "2026-03-17T10:00:03Z",
-  "server_point_ids": ["srv-..."]
+  "last_received_at": "2026-03-17T10:00:03Z"
 }
 ```
 
