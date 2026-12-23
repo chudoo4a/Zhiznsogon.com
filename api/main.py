@@ -24,6 +24,7 @@ from typing import Annotated, List, Optional
 
 from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field, field_validator
 from fastapi.exceptions import RequestValidationError

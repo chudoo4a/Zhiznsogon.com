@@ -5,7 +5,10 @@ from __future__ import annotations
 import html
 from typing import Any, Callable, Iterable, Optional
 
-import folium
+try:
+    import folium  # type: ignore
+except ImportError:  # optional dependency (map rendering helpers)
+    folium = None  # type: ignore
 
 PHOTO_MARKER_SIZE_PX = 52
 PHOTO_POPUP_WIDTH_PX = 240

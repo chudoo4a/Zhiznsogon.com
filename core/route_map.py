@@ -13,7 +13,10 @@ import json
 import math
 from typing import Any, Iterable, List, Optional, Sequence
 
-import folium
+try:
+    import folium  # type: ignore
+except ImportError:  # optional dependency (map rendering helpers)
+    folium = None  # type: ignore
 
 EARTH_RADIUS_M = 6371000.0
 KM_MARKER_COLOR = "#2e7d32"
