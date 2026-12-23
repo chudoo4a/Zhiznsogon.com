@@ -232,22 +232,7 @@ class TripMapMarkerMediaModel(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
 
-# Create indexes after model definitions
-Index("ix_users_email", UserModel.email, unique=True)
-Index("ix_users_username", UserModel.username, unique=True)
-Index("ix_trips_user_id", TripModel.user_id)
-Index("ix_media_trip_id", MediaModel.trip_id)
-Index("ix_media_user_id", MediaModel.user_id)
-Index("ix_trip_chat_trip_id", TripChatMessageModel.trip_id)
-Index("ix_trip_chat_created_at", TripChatMessageModel.created_at)
-Index("ix_general_chat_created_at", GeneralChatMessageModel.created_at)
-Index("ix_trip_ratings_trip_id", TripRatingModel.trip_id)
+# Composite/non-redundant indexes only. Single-column indexes are declared on columns.
 Index("ix_trip_ratings_user_trip", TripRatingModel.user_id, TripRatingModel.trip_id, unique=True)
-Index("ix_trip_expense_participants_trip_id", TripExpenseParticipantModel.trip_id)
-Index("ix_trip_expenses_trip_id", TripExpenseModel.trip_id)
-Index("ix_trip_expense_shares_expense_id", TripExpenseShareModel.expense_id)
-Index("ix_trip_expense_shares_participant_id", TripExpenseShareModel.participant_id)
-Index("ix_trip_map_markers_trip_id", TripMapMarkerModel.trip_id)
 Index("ix_trip_map_markers_trip_type", TripMapMarkerModel.trip_id, TripMapMarkerModel.type)
 Index("ix_trip_map_markers_trip_order", TripMapMarkerModel.trip_id, TripMapMarkerModel.sort_order)
-Index("ix_trip_map_marker_media_marker_id", TripMapMarkerMediaModel.marker_id)
