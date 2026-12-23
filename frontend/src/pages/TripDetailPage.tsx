@@ -23,6 +23,7 @@ import { TripRouteSettingsPanel } from "../components/trip/TripRouteSettingsPane
 import { TripRoutePanel } from "../components/trip/TripRoutePanel";
 import { TripRouteExpandedModal } from "../components/trip/TripRouteExpandedModal";
 import { TripMapMarkerModals } from "../components/trip/TripMapMarkerModals";
+import { TripPhotoMarkerPickerModal } from "../components/trip/TripPhotoMarkerPickerModal";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -1071,91 +1072,21 @@ export default function TripDetailPage() {
         setAlbumPreviewMarkerId={setAlbumPreviewMarkerId}
       />
 
-      {photoMarkerPickId && (() => {
-        const marker = (notes as any[]).find((n) => n.id === photoMarkerPickId && (n.kind === "photo" || n.kind === "album"));
-        if (!marker) return null;
-        const isAlbum = marker.kind === "album";
-        return (
-          <AppModal
-            open
-            onClose={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}
-            title={isAlbum ? "Выберите фото для альбома" : "Выберите фото для маркера"}
-            ariaLabel={isAlbum ? "Выбор фото для альбома" : "Выбор фото для маркера"}
-            maxWidth={980}
-          >
-              {media.length === 0 ? (
-                <Typography color="text.secondary">В альбоме пока нет фото.</Typography>
-              ) : (
-                <>
-                  <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1 }}>
-                    {media.map((m) => {
-                      const thumb = m.thumb_url ? (m.thumb_url.startsWith("http") ? m.thumb_url : `${base}${m.thumb_url.startsWith("/") ? "" : "/"}${m.thumb_url}`) : null;
-                      const selected = pickerSelectedIds.includes(m.id);
-                      return (
-                        <Box
-                          key={m.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={async () => {
-                            if (markerBusy) return;
-                            if (isAlbum) {
-                              setPickerSelectedIds((prev) => prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]);
-                              return;
-                            }
-                            if (!window.confirm("Привязать это фото к маркеру?")) return;
-                            try {
-                              setMarkerBusy(true);
-                              setActionError(null);
-                              await attachMedia(marker.id, [m.id]);
-                              await loadMapMarkers();
-                              setPhotoMarkerPickId(null);
-                              await loadData();
-                            } catch (err) {
-                              setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
-                            } finally {
-                              setMarkerBusy(false);
-                            }
-                          }}
-                          sx={{ border: selected ? "2px solid #1a2b3c" : "1px solid #9bbad1", borderRadius: 1.5, overflow: "hidden", cursor: markerBusy ? "default" : "pointer", opacity: markerBusy ? 0.7 : 1, bgcolor: "#fff" }}
-                          title={isAlbum ? "Выбрать фото" : "Привязать фото к маркеру"}
-                        >
-                          {thumb ? <Box component="img" src={thumb} alt="" sx={{ width: "100%", aspectRatio: "1", objectFit: "cover", display: "block" }} /> : <Box sx={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6a75" }}>файл</Box>}
-                        </Box>
-                      );
-                    })}
-                  </Box>
-                  {isAlbum && (
-                    <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
-                      <AppButton variant="outlined" onClick={() => { setPhotoMarkerPickId(null); setPickerSelectedIds([]); }}>Отмена</AppButton>
-                      <AppButton
-                        variant="contained"
-                        onClick={async () => {
-                          if (!window.confirm(`Привязать выбранные фото (${pickerSelectedIds.length}) к маркеру альбома?`)) return;
-                          try {
-                            setMarkerBusy(true);
-                            setActionError(null);
-                            await attachMedia(marker.id, pickerSelectedIds);
-                            await loadMapMarkers();
-                            setPhotoMarkerPickId(null);
-                            setPickerSelectedIds([]);
-                            await loadData();
-                          } catch (err) {
-                            setActionError(err instanceof Error ? err.message : "Не удалось привязать фото");
-                          } finally {
-                            setMarkerBusy(false);
-                          }
-                        }}
-                        disabled={pickerSelectedIds.length === 0 || markerBusy}
-                      >
-                        {markerBusy ? "Привязка..." : "Привязать"}
-                      </AppButton>
-                    </Box>
-                  )}
-                </>
-              )}
-          </AppModal>
-        );
-      })()}
+      <TripPhotoMarkerPickerModal
+        base={base}
+        notes={notes}
+        media={media}
+        photoMarkerPickId={photoMarkerPickId}
+        pickerSelectedIds={pickerSelectedIds}
+        markerBusy={markerBusy}
+        setPhotoMarkerPickId={setPhotoMarkerPickId}
+        setPickerSelectedIds={setPickerSelectedIds}
+        setMarkerBusy={setMarkerBusy}
+        setActionError={setActionError}
+        attachMedia={attachMedia}
+        loadMapMarkers={loadMapMarkers}
+        loadData={loadData}
+      />
 
       {activeSegmentId && (() => {
         const seg = routeSegments.find(s => s.id === activeSegmentId);
