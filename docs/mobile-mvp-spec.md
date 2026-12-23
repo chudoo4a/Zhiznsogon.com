@@ -147,7 +147,7 @@
 
 ### 5.3 Контракт Location API (предлагаемый)
 
-#### `POST /api/location/batch` (auth required)
+#### `POST /location/batch` (auth required)
 Принимает пакет точек (store-and-forward).
 
 Request:
@@ -185,7 +185,7 @@ Response:
 - Валидация: lat/lng диапазоны, timestamp не из далёкого будущего, лимит размера батча (напр. 100).
 - Rate limit на endpoint.
 
-#### `GET /api/location/me/latest` (auth required)
+#### `GET /location/me/latest` (auth required)
 Возвращает последнюю точку текущего пользователя и статус.
 
 Response:
@@ -205,7 +205,7 @@ Response:
 }
 ```
 
-#### `GET /api/location/live` (auth required, для карты)
+#### `GET /location/live` (auth required, для карты)
 Возвращает видимые пользователю last-known точки (с учётом privacy policy).
 
 Response:
@@ -229,7 +229,7 @@ Response:
 }
 ```
 
-#### `PATCH /api/location/settings` (auth required)
+#### `PATCH /location/settings` (auth required)
 Настройки sharing для mobile.
 
 Request:
