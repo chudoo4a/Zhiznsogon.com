@@ -8,6 +8,7 @@ import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
 import { type MapMarkerItem } from "../utils/tripMapMarkers";
 import { useTripMapMarkers } from "../hooks/useTripMapMarkers";
+import { useTripCalculatorPoints } from "../hooks/useTripCalculatorPoints";
 import { snapToRoute, haversineKm } from "../utils/geo";
 import { routeByRoads } from "../utils/geoSearch";
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
@@ -91,7 +92,6 @@ export default function TripDetailPage() {
   const [activeCalculatorPointId, setActiveCalculatorPointId] = useState<string | null>(null);
   const [focusedCalculatorPointId, setFocusedCalculatorPointId] = useState<string | null>(null);
   const [focusedToolMarkerNonce, setFocusedToolMarkerNonce] = useState(0);
-  const [calculatorPoints, setCalculatorPoints] = useState<Array<{ id: string; lat: number; lng: number; name?: string | null; expenses_count?: number; total_amount?: number; currency?: string; expenses_preview?: Array<{ id: string; title: string; amount: number; currency: string }> }>>([]);
   const [droppedTool, setDroppedTool] = useState<{ tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -101,17 +101,13 @@ export default function TripDetailPage() {
     setActionError,
     loadTripData: loadData,
   });
-  const normalizeServerMarker = (m: any) => ({
-    id: String(m.id),
-    lat: Number(m.lat),
-    lng: Number(m.lng),
-    text: m?.text || "",
-    created_at: m?.created_at,
-    kind: (m?.type || "note") as "note" | "photo" | "album",
-    mediaId: Array.isArray(m?.media_items) && m.media_items[0] ? String(m.media_items[0].id) : null,
-    mediaIds: Array.isArray(m?.media_items) ? m.media_items.map((x: any) => String(x.id)) : [],
-    mediaItems: Array.isArray(m?.media_items) ? m.media_items : [],
-    sort_order: typeof m?.sort_order === "number" ? m.sort_order : Number(m?.sort_order || 0),
+  const { calculatorPoints, loadCalculatorPoints, deleteCalculatorPoint, createCalculatorPointAt } = useTripCalculatorPoints({
+    tripId: id,
+    setActionError,
+    activeCalculatorPointId,
+    setActiveCalculatorPointId,
+    setExpensesOpen,
+    setExpensesRefreshKey,
   });
   const [markerBusy, setMarkerBusy] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -128,48 +124,10 @@ export default function TripDetailPage() {
     });
   }
 
-  async function loadCalculatorPoints(): Promise<Array<any>> {
-    if (!id) return [];
-    try {
-      const r = await apiFetch<{ points: Array<any> }>(`/trips/${id}/expenses/calculator-points`);
-      const pts = r.points || [];
-      setCalculatorPoints(pts);
-      return pts;
-    } catch {
-      return [];
-    }
-  }
-
-  async function deleteCalculatorPoint(pointId: string) {
-    if (!id) return;
-    if (!window.confirm("Удалить калькулятор точки с карты?")) return;
-    try {
-      await apiFetch(`/trips/${id}/expenses/calculator-points/${encodeURIComponent(pointId)}`, { method: "DELETE" });
-      setCalculatorPoints((prev) => prev.filter((p) => p.id !== pointId));
-      if (activeCalculatorPointId === pointId) {
-        setActiveCalculatorPointId(null);
-        setExpensesOpen(false);
-      }
-      setExpensesRefreshKey((k) => k + 1);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Не удалось удалить калькулятор точки");
-    }
-  }
-  useEffect(() => { void loadCalculatorPoints(); }, [id]);
-
 
   async function handleToolDrop(tool: "calculator" | "photo" | "album" | "note", lat: number, lng: number) {
     if (tool === "calculator") {
-      if (!id) return;
-      try {
-        const r = await apiFetch<{ point: { id: string; lat: number; lng: number; name?: string | null } }>(`/trips/${id}/expenses/calculator-points`, {
-          method: "POST",
-          body: JSON.stringify({ lat, lng, name: "Калькулятор точки" }),
-        });
-        setCalculatorPoints((prev) => [r.point, ...prev.filter((p) => p.id !== r.point.id)]);
-      } catch (err) {
-        setActionError(err instanceof Error ? err.message : "Не удалось создать калькулятор точки");
-      }
+      await createCalculatorPointAt(lat, lng);
       return;
     }
     if (tool === "note") {
@@ -177,7 +135,6 @@ export default function TripDetailPage() {
       setDroppedTool({ tool, lat, lng });
       return;
     }
-    if (!id) return;
     try {
       await createMarker({ type: tool, lat, lng, text: null });
     } catch (err) {
