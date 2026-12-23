@@ -269,6 +269,86 @@ class GeneralChatListResponse(BaseModel):
     messages: List[GeneralChatMessagePublic]
 
 
+# ============ Location sharing ============
+
+class LocationPointIn(StrictModel):
+    client_point_id: str = Field(min_length=1, max_length=128)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy_m: Optional[float] = Field(default=None, ge=0, le=100000)
+    recorded_at: datetime
+    source: Optional[str] = Field(default=None, max_length=50)
+    mode: Optional[Literal["off", "manual", "periodic"]] = None
+
+
+class LocationBatchRequest(StrictModel):
+    device_id: str = Field(default="", max_length=128)
+    points: List[LocationPointIn] = Field(min_length=1, max_length=100)
+
+
+class LocationBatchResponse(BaseModel):
+    success: bool = True
+    accepted: int = 0
+    duplicates: int = 0
+    rejected: int = 0
+    last_received_at: Optional[datetime] = None
+
+
+class LocationSettingsUpdateRequest(StrictModel):
+    sharing_enabled: Optional[bool] = None
+    mode: Optional[Literal["off", "manual", "periodic"]] = None
+    interval_minutes: Optional[int] = Field(default=None, ge=1, le=24 * 60)
+    visibility: Optional[Literal["private", "public"]] = None
+
+
+class LocationSettingsPublic(BaseModel):
+    sharing_enabled: bool = False
+    mode: str = "manual"
+    interval_minutes: Optional[int] = None
+    visibility: str = "private"
+    updated_at: Optional[datetime] = None
+
+
+class LocationSettingsResponse(BaseModel):
+    success: bool = True
+    settings: LocationSettingsPublic
+
+
+class LocationPointPublic(BaseModel):
+    lat: float
+    lng: float
+    accuracy_m: Optional[float] = None
+    recorded_at: datetime
+    received_at: datetime
+    age_seconds: int
+    is_stale: bool
+    source: Optional[str] = None
+
+
+class LocationLatestResponse(BaseModel):
+    success: bool = True
+    point: Optional[LocationPointPublic] = None
+    sharing_enabled: bool = False
+
+
+class LocationLiveItem(BaseModel):
+    user_id: str
+    display_name: str
+    avatar_url: Optional[str] = None
+    lat: float
+    lng: float
+    accuracy_m: Optional[float] = None
+    recorded_at: datetime
+    received_at: datetime
+    age_seconds: int
+    is_stale: bool
+
+
+class LocationLiveResponse(BaseModel):
+    success: bool = True
+    items: List[LocationLiveItem]
+
+
 # ============ Errors ============
 
 class ErrorDetail(BaseModel):
