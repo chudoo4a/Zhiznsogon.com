@@ -15,18 +15,29 @@ export function useTripRouteSegments(opts: {
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
   const commentTimers = useRef<Record<string, any>>({});
-  const segmentsLoadedRef = useRef(false);
+  const pendingComments = useRef<Record<string, { tripId: string; comment: string }>>({});
+  const routeSegmentsRef = useRef(routeSegments);
+  useEffect(() => { routeSegmentsRef.current = routeSegments; }, [routeSegments]);
 
   useEffect(() => {
     return () => {
-      for (const t of Object.values(commentTimers.current)) clearTimeout(t);
+      for (const [segId, t] of Object.entries(commentTimers.current)) {
+        clearTimeout(t);
+        const pending = pendingComments.current[segId];
+        if (pending) {
+          // Flush a debounced comment instead of dropping it on unmount.
+          void apiFetch(`/trips/${pending.tripId}/segments/${segId}`, { method: "PATCH", body: JSON.stringify({ comment: pending.comment }) }).catch((e) => {
+            appLog.warn("trip.segment.comment_save_failed", { segmentId: segId, message: e instanceof Error ? e.message : String(e) });
+          });
+        }
+      }
       commentTimers.current = {};
+      pendingComments.current = {};
     };
   }, []);
 
   useEffect(() => {
     if (!tripId) return;
-    segmentsLoadedRef.current = false;
     (async () => {
       try {
         const r = await apiFetch<{ segments: RouteSegment[] }>(`/trips/${tripId}/segments`);
@@ -65,8 +76,6 @@ export function useTripRouteSegments(opts: {
             if (Array.isArray(parsed)) setRouteSegments(parsed.filter((x: any) => x && Array.isArray(x.pointIdxs)).map((x: any) => ({ id: String(x.id), color: x.color || DEFAULT_SEGMENT_COLOR, pointIdxs: (x.pointIdxs || []).map((n: any) => Number(n)), comment: x.comment || "" })));
           }
         } catch { /* ignore */ }
-      } finally {
-        segmentsLoadedRef.current = true;
       }
     })();
   }, [tripId]);
@@ -93,12 +102,15 @@ export function useTripRouteSegments(opts: {
 
   async function deleteRouteSegment(segId: string) {
     if (!tripId) return;
-    const prev = routeSegments;
-    setRouteSegments((p) => p.filter((s) => s.id !== segId));
+    const prev = routeSegmentsRef.current;
+    const next = prev.filter((s) => s.id !== segId);
+    routeSegmentsRef.current = next;
+    setRouteSegments(next);
     setActiveSegmentId((cur) => (cur === segId ? null : cur));
     try {
       await apiFetch(`/trips/${tripId}/segments/${segId}`, { method: "DELETE" });
     } catch (e) {
+      routeSegmentsRef.current = prev;
       setRouteSegments(prev);
       setActionError(e instanceof Error ? e.message : "Не удалось удалить отрезок");
     }
@@ -109,7 +121,9 @@ export function useTripRouteSegments(opts: {
     if (!tripId) return;
     const timers = commentTimers.current;
     if (timers[segId]) clearTimeout(timers[segId]);
+    pendingComments.current[segId] = { tripId, comment };
     timers[segId] = setTimeout(async () => {
+      delete pendingComments.current[segId];
       try {
         await apiFetch(`/trips/${tripId}/segments/${segId}`, { method: "PATCH", body: JSON.stringify({ comment }) });
       } catch (e) {

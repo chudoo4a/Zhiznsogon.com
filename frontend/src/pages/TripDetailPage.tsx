@@ -251,14 +251,15 @@ export default function TripDetailPage() {
 
   const isOwner = trip?.is_owner === true;
 
+  const tripLoaded = !!trip;
   useEffect(() => {
-    if (!id) return;
+    if (!id || !tripLoaded) return;
     void (async () => {
       const server = await loadMapMarkers();
       await migrateLocalNotesIfNeeded(server);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isOwner]);
+  }, [id, tripLoaded, isOwner]);
 
   function startDrawingRoute() {
     const basePoints = routePoints.length > 0 ? routePoints.map(p => ({...p})) : [];
@@ -637,7 +638,6 @@ export default function TripDetailPage() {
           void (async () => {
             try {
               if (id) await deleteMarker(m.id);
-              persistNotes((notesRef.current || []).filter((n: any) => n.id !== m.id));
               if (editingNoteId === m.id) { setEditingNoteId(null); setNoteDraft(""); }
               if (photoMarkerPickId === m.id) setPhotoMarkerPickId(null);
               if (albumPreviewMarkerId === m.id) setAlbumPreviewMarkerId(null);
@@ -811,6 +811,7 @@ export default function TripDetailPage() {
       )}
 
       <TripNoteCreateModal
+        id={id}
         droppedTool={droppedTool}
         noteDraft={noteDraft}
         savingNote={savingNote}

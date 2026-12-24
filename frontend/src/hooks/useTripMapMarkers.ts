@@ -1,9 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { apiFetch } from "../api/client";
 import { appLog } from "../utils/logger";
 import { buildMigrationPayload, normalizeServerMarker as normalizeServerMarkerUtil, shouldSkipMigration, type MapMarkerItem } from "../utils/tripMapMarkers";
 
 export type { MapMarkerItem } from "../utils/tripMapMarkers";
+
+function parseCachedMarkers(raw: string | null): MapMarkerItem[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x: any) => x && typeof x === "object" && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)))
+      .map((x: any, idx: number) => ({
+        id: String(x.id ?? `local-${idx}`),
+        lat: Number(x.lat),
+        lng: Number(x.lng),
+        text: typeof x.text === "string" ? x.text : "",
+        created_at: x.created_at,
+        kind: x.kind === "photo" || x.kind === "album" ? x.kind : "note",
+        mediaId: x.mediaId ? String(x.mediaId) : null,
+        mediaIds: Array.isArray(x.mediaIds) ? x.mediaIds.map((id: any) => String(id)) : [],
+        mediaItems: Array.isArray(x.mediaItems) ? x.mediaItems : [],
+        sort_order: Number.isFinite(Number(x.sort_order)) ? Number(x.sort_order) : 0,
+      }));
+  } catch {
+    return [];
+  }
+}
 
 export function useTripMapMarkers(opts: {
   tripId: string | undefined;
@@ -14,7 +38,6 @@ export function useTripMapMarkers(opts: {
   const { tripId, isOwner, setActionError, loadTripData } = opts;
   const [notes, setNotes] = useState<MapMarkerItem[]>([]);
   const notesRef = useRef(notes);
-  useEffect(() => { notesRef.current = notes; }, [notes]);
 
   const notesStorageKey = tripId ? `trip-notes:${tripId}` : null;
   const normalizeServerMarker = normalizeServerMarkerUtil;
@@ -31,7 +54,7 @@ export function useTripMapMarkers(opts: {
       if (notesStorageKey) {
         try {
           const raw = localStorage.getItem(notesStorageKey);
-          const parsed = raw ? JSON.parse(raw) : [];
+          const parsed = parseCachedMarkers(raw);
           notesRef.current = parsed;
           setNotes(parsed);
           return parsed;
@@ -97,6 +120,7 @@ export function useTripMapMarkers(opts: {
     }
 
     if (hadError) {
+      markersMigrationRef.current = null;
       try { localStorage.setItem(notesStorageKey, JSON.stringify(remaining)); } catch { /* ignore */ }
       setActionError("Часть локальных заметок/маркеров не удалось перенести в БД. Остальные сохранены локально и будут повторно перенесены при следующей загрузке.");
     } else {
@@ -109,10 +133,10 @@ export function useTripMapMarkers(opts: {
     await loadTripData();
   }, [tripId, notesStorageKey, isOwner, setActionError, loadMapMarkers, loadTripData]);
 
-  function persistNotes(next: MapMarkerItem[]) {
+  const persistNotes = useCallback((next: MapMarkerItem[]) => {
     notesRef.current = next as any;
     setNotes(next);
-  }
+  }, []);
 
   const createMarker = useCallback(async (payload: { type: "note" | "photo" | "album"; lat: number; lng: number; text?: string | null }) => {
     if (!tripId) return null;
@@ -120,13 +144,13 @@ export function useTripMapMarkers(opts: {
     const marker = normalizeServerMarker(r.marker);
     persistNotes([marker, ...(notesRef.current || [])]);
     return marker;
-  }, [tripId]);
+  }, [tripId, persistNotes]);
 
   const deleteMarker = useCallback(async (markerId: string) => {
     if (!tripId) return;
     await apiFetch(`/trips/${tripId}/map-markers/${encodeURIComponent(markerId)}`, { method: "DELETE" });
     persistNotes((notesRef.current || []).filter((x: any) => x.id !== markerId));
-  }, [tripId]);
+  }, [tripId, persistNotes]);
 
   const updateMarker = useCallback(async (markerId: string, body: any) => {
     if (!tripId) return null;
@@ -134,7 +158,7 @@ export function useTripMapMarkers(opts: {
     const updated = normalizeServerMarker(r.marker);
     persistNotes((notesRef.current || []).map((n: any) => n.id === markerId ? { ...n, ...updated } : n));
     return updated;
-  }, [tripId]);
+  }, [tripId, persistNotes]);
 
   const attachMedia = useCallback(async (markerId: string, mediaIds: string[]) => {
     if (!tripId) return null;
@@ -142,7 +166,7 @@ export function useTripMapMarkers(opts: {
     const updated = normalizeServerMarker(r.marker);
     persistNotes((notesRef.current || []).map((n: any) => n.id === markerId ? { ...n, ...updated } : n));
     return updated;
-  }, [tripId]);
+  }, [tripId, persistNotes]);
 
   const reorderMarkers = useCallback(async (orderedIds: string[]) => {
     if (!tripId) return;

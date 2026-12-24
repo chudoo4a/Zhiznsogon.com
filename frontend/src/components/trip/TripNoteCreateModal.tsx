@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../ui";
 
 export function TripNoteCreateModal(props: {
+  id: string | undefined;
   droppedTool: { tool: "calculator" | "photo" | "album" | "note"; lat: number; lng: number } | null;
   noteDraft: string;
   savingNote: boolean;
@@ -12,8 +13,8 @@ export function TripNoteCreateModal(props: {
   createMarker: (payload: { type: "note"; lat: number; lng: number; text: string }) => Promise<any>;
   openInfoTab: (tab: "description" | "album" | "notes" | "calculator") => void;
 }) {
-  const { droppedTool, noteDraft, savingNote } = props;
-  if (!droppedTool || droppedTool.tool !== "note") return null;
+  const { id, droppedTool, noteDraft, savingNote } = props;
+  if (!id || !droppedTool || droppedTool.tool !== "note") return null;
   return (
     <AppModal
       open
@@ -35,8 +36,9 @@ export function TripNoteCreateModal(props: {
         <AppButton variant="outlined" onClick={() => { props.setDroppedTool(null); props.setNoteDraft(""); }}>Отмена</AppButton>
         <AppButton
           variant="contained"
-          disabled={!noteDraft.trim() || savingNote}
+          disabled={!id || !noteDraft.trim() || savingNote}
           onClick={async () => {
+            if (!id) return;
             props.setSavingNote(true);
             try {
               await props.createMarker({ type: "note", lat: droppedTool.lat, lng: droppedTool.lng, text: noteDraft.trim() });
