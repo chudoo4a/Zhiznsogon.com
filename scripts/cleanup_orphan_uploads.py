@@ -7,8 +7,13 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 import time
 from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 from core.database import init_engine, SessionLocal, MediaModel, UserModel
 from media.storage import get_upload_dir, resolve_stored_path

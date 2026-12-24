@@ -22,3 +22,11 @@ def rate_limit_per_minute() -> int:
         return max(10, int(os.getenv("TRAVEL_RATE_LIMIT_PER_MINUTE", "120")))
     except Exception:
         return 120
+
+
+def location_rate_limit_per_minute() -> int:
+    """Per-user write rate limit for /location/batch (0 disables)."""
+    try:
+        return max(0, int(os.getenv("TRAVEL_LOCATION_RATE_LIMIT_PER_MINUTE", "60")))
+    except Exception:
+        return 60

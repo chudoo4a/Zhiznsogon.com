@@ -146,3 +146,17 @@ def test_location_live_excludes_old_points(client):
     assert latest is not None
     assert latest['lat'] == 77.0
     assert latest['is_stale'] is True
+
+
+def test_location_batch_per_user_rate_limit(client, monkeypatch):
+    import api.routers.location as loc_router
+
+    monkeypatch.setattr(loc_router, "location_rate_limit_per_minute", lambda: 1)
+    h = _register(client, "rl")
+    payload = {'device_id': 'dev1', 'points': [{'client_point_id': 'p1', 'lat': 1.0, 'lng': 2.0, 'recorded_at': _iso(1)}]}
+    r1 = client.post('/location/batch', headers=h, json=payload)
+    assert r1.status_code == 200
+    payload['points'][0]['client_point_id'] = 'p2'
+    r2 = client.post('/location/batch', headers=h, json=payload)
+    assert r2.status_code == 429
+    assert r2.json()['error']['code'] == 'ERR_RATE_LIMITED'
