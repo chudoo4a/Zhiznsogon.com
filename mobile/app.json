@@ -29,6 +29,14 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Разрешите доступ к геопозиции для отметки точек маршрута."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ],
     "extra": {

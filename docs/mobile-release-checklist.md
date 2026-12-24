@@ -6,7 +6,7 @@
 
 - [ ] Backend развёрнут и доступен по HTTPS/HTTP (для эмулятора `http://10.0.2.2:8000`).
 - [ ] Применены Alembic миграции (`alembic upgrade head`), включая `0009_location_sharing`.
-- [ ] В `mobile/app.json` указан корректный `expo.extra.apiBaseUrl`.
+- [ ] Для сборки задан `EXPO_PUBLIC_API_BASE_URL` (или поправлен `mobile/app.json -> expo.extra.apiBaseUrl`); для реального телефона это не `10.0.2.2`/`localhost`. Для локального LAN-теста `expo-build-properties` разрешает cleartext HTTP, для production используйте HTTPS.
 - [ ] В `mobile/app.json` корректны `android.package`, версия, permissions.
 - [ ] Проверен login тем же аккаунтом, что и на web (backend `/auth/*`).
 
