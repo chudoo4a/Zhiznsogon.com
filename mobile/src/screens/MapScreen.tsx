@@ -1,16 +1,31 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useAuth } from "../auth/AuthContext";
 import { getMyLatestLocation, type LocationPoint } from "../api/location";
 import { getPendingPoints } from "../location/queue";
 import { flushQueue, markAndSyncNow } from "../location/sync";
 
 export function MapScreen() {
+  const { user } = useAuth();
+  const userId = user?.id;
   const [point, setPoint] = useState<LocationPoint | null>(null);
   const [sharingEnabled, setSharingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshPending = useCallback(async () => {
+    if (!userId) {
+      setPendingCount(0);
+      return;
+    }
+    try {
+      setPendingCount((await getPendingPoints(userId)).length);
+    } catch {
+      // keep previous count
+    }
+  }, [userId]);
 
   const load = useCallback(async () => {
     try {
@@ -19,25 +34,30 @@ export function MapScreen() {
       const r = await getMyLatestLocation();
       setPoint(r.point);
       setSharingEnabled(r.sharing_enabled);
-      setPendingCount((await getPendingPoints()).length);
     } catch (e: any) {
       setError(e.message || "Не удалось загрузить геоданные");
     } finally {
       setLoading(false);
+      await refreshPending();
     }
-  }, []);
+  }, [refreshPending]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function onMarkNow() {
+    if (!userId) return;
     try {
       setBusy(true);
-      const r = await markAndSyncNow();
-      Alert.alert("Геопозиция", `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, в очереди: ${r.queued}`);
+      const r = await markAndSyncNow(userId);
+      Alert.alert(
+        "Геопозиция",
+        `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, отклонено: ${r.rejected}, в очереди: ${r.queued}`,
+      );
       await load();
     } catch (e: any) {
-      // point may still be queued if capture succeeded but sync failed
-      setPendingCount((await getPendingPoints()).length);
+      await refreshPending();
       Alert.alert("Не удалось отправить", e.message || "Точка сохранится в очередь при следующей попытке");
     } finally {
       setBusy(false);
@@ -45,13 +65,17 @@ export function MapScreen() {
   }
 
   async function onFlush() {
+    if (!userId) return;
     try {
       setBusy(true);
-      const r = await flushQueue();
-      Alert.alert("Синхронизация", `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, в очереди: ${r.queued}`);
+      const r = await flushQueue(userId);
+      Alert.alert(
+        "Синхронизация",
+        `Отправлено: ${r.accepted}, дубликаты: ${r.duplicates}, отклонено: ${r.rejected}, в очереди: ${r.queued}`,
+      );
       await load();
     } catch (e: any) {
-      setPendingCount((await getPendingPoints()).length);
+      await refreshPending();
       Alert.alert("Ошибка синхронизации", e.message || "Проверьте сеть и попробуйте снова");
     } finally {
       setBusy(false);
@@ -70,7 +94,11 @@ export function MapScreen() {
 
       <View style={styles.card}>
         <Text style={styles.section}>Последняя точка</Text>
-        {loading ? <ActivityIndicator /> : error ? <Text style={styles.error}>{error}</Text> : point ? (
+        {loading ? (
+          <ActivityIndicator />
+        ) : error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : point ? (
           <>
             <Text style={styles.meta}>Lat: {point.lat.toFixed(6)} / Lng: {point.lng.toFixed(6)}</Text>
             <Text style={styles.meta}>Возраст: {Math.round(point.age_seconds / 60)} мин {point.is_stale ? "(устарело)" : "(актуально)"}</Text>
@@ -81,10 +109,10 @@ export function MapScreen() {
         )}
       </View>
 
-      <Pressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => { void onMarkNow(); }} disabled={busy}>
+      <Pressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => { void onMarkNow(); }} disabled={busy || !userId}>
         <Text style={styles.buttonText}>{busy ? "Работаем..." : "Отметиться сейчас"}</Text>
       </Pressable>
-      <Pressable style={[styles.secondaryButton, busy && styles.buttonDisabled]} onPress={() => { void onFlush(); }} disabled={busy}>
+      <Pressable style={[styles.secondaryButton, busy && styles.buttonDisabled]} onPress={() => { void onFlush(); }} disabled={busy || !userId}>
         <Text style={styles.secondaryButtonText}>Отправить очередь</Text>
       </Pressable>
       <Pressable style={[styles.secondaryButton, busy && styles.buttonDisabled]} onPress={() => { void load(); }} disabled={busy}>

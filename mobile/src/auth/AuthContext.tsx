@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
-import { apiRequest, setAuthToken } from "../api/client";
+import { ApiError, apiRequest, setAuthToken, setUnauthorizedHandler } from "../api/client";
+import { clearLegacyQueue, clearQueue } from "../location/queue";
 
 type User = { id: string; username: string; email: string; display_name: string; avatar_url?: string | null };
 
@@ -20,20 +21,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef<User | null>(null);
+  userRef.current = user;
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      const uid = userRef.current?.id;
+      if (uid) {
+        void clearQueue(uid).catch(() => {});
+      }
+      void SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+      setAuthToken(null);
+      setToken(null);
+      setUser(null);
+    };
+    setUnauthorizedHandler(handleUnauthorized);
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     (async () => {
       try {
-        const saved = await SecureStore.getItemAsync(TOKEN_KEY);
-        if (saved) {
-          setAuthToken(saved);
-          setToken(saved);
-          const me = await apiRequest<{ user: User }>("/auth/me", { token: saved });
-          setUser(me.user);
-        }
+        await clearLegacyQueue();
       } catch {
-        await SecureStore.deleteItemAsync(TOKEN_KEY);
-        setAuthToken(null);
+        /* ignore legacy cleanup errors */
+      }
+
+      let saved: string | null = null;
+      try {
+        saved = await SecureStore.getItemAsync(TOKEN_KEY);
+      } catch {
+        saved = null;
+      }
+      if (!saved) {
+        setLoading(false);
+        return;
+      }
+
+      setAuthToken(saved);
+      try {
+        const me = await apiRequest<{ user: User }>("/auth/me", { token: saved });
+        setToken(saved);
+        setUser(me.user);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+          setAuthToken(null);
+        } else {
+          // Network/server error: keep the stored token for the next launch, but do not
+          // treat the user as logged in this session.
+          setAuthToken(null);
+        }
         setToken(null);
         setUser(null);
       } finally {
@@ -66,8 +104,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
-    try { await apiRequest("/auth/logout", { method: "POST" }); } catch { /* local logout is enough for MVP */ }
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    const uid = userRef.current?.id;
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } catch {
+      /* local logout is enough for MVP */
+    }
+    if (uid) {
+      try {
+        await clearQueue(uid);
+      } catch {
+        /* ignore queue cleanup failure */
+      }
+    }
+    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     setAuthToken(null);
     setToken(null);
     setUser(null);

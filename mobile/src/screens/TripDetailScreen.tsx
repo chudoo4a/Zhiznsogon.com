@@ -9,6 +9,11 @@ export function TripDetailScreen({ route }: any) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!tripId) {
+      setLoading(false);
+      setError("Поездка не найдена");
+      return;
+    }
     (async () => {
       try {
         setLoading(true);

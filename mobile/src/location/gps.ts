@@ -21,12 +21,16 @@ export async function captureCurrentPoint(mode: "manual" | "periodic" = "manual"
   if (!ok) throw new Error("Нет разрешения на геолокацию");
 
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  const nowMs = Date.now();
+  const rawTs = typeof pos.timestamp === "number" ? pos.timestamp : nowMs;
+  // Guard against badly skewed device clocks (server rejects far-future points).
+  const safeTs = Math.abs(rawTs - nowMs) > 5 * 60 * 1000 ? nowMs : rawTs;
   return {
     client_point_id: uuidLike(),
     lat: pos.coords.latitude,
     lng: pos.coords.longitude,
     accuracy_m: pos.coords.accuracy ?? null,
-    recorded_at: new Date(pos.timestamp || Date.now()).toISOString(),
+    recorded_at: new Date(safeTs).toISOString(),
     source: "android",
     mode,
   };

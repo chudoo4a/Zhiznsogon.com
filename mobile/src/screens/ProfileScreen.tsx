@@ -1,22 +1,42 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { getLocationSettings, updateLocationSettings, type LocationSettings } from "../api/location";
+
+function confirmPublic(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      "Публичная геопозиция",
+      "Точные координаты станут видны другим пользователям. Продолжить?",
+      [
+        { text: "Отмена", style: "cancel", onPress: () => resolve(false) },
+        { text: "Опубликовать", style: "destructive", onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
 
 export function ProfileScreen() {
   const { user, logout } = useAuth();
   const [settings, setSettings] = useState<LocationSettings | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
+      setLoading(true);
       setSettings(await getLocationSettings());
     } catch (e: any) {
       Alert.alert("Ошибка", e.message || "Не удалось загрузить настройки");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function patch(patchData: Partial<LocationSettings>) {
     try {
@@ -30,6 +50,23 @@ export function ProfileScreen() {
     }
   }
 
+  async function toggleSharing() {
+    if (!settings) return;
+    if (settings.sharing_enabled) {
+      await patch({ sharing_enabled: false, mode: "off" });
+    } else {
+      await patch({ sharing_enabled: true, mode: settings.mode === "periodic" ? "periodic" : "manual" });
+    }
+  }
+
+  async function setPublic() {
+    if (settings?.visibility === "public") return;
+    if (!(await confirmPublic())) return;
+    await patch({ visibility: "public" });
+  }
+
+  const disabled = busy || loading || !settings;
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Профиль</Text>
@@ -41,26 +78,33 @@ export function ProfileScreen() {
 
       <View style={styles.card}>
         <Text style={styles.section}>GPS (MVP)</Text>
-        <Text style={styles.meta}>Передача: {settings?.sharing_enabled ? "включена" : "выключена"}</Text>
-        <Text style={styles.meta}>Режим: {settings?.mode || "manual"}</Text>
-        <Text style={styles.meta}>Видимость: {settings?.visibility === "public" ? "public" : "private"}</Text>
+        {loading && !settings ? (
+          <ActivityIndicator />
+        ) : (
+          <>
+            <Text style={styles.meta}>Передача: {settings?.sharing_enabled ? "включена" : "выключена"}</Text>
+            <Text style={styles.meta}>Режим: {settings?.mode || "manual"}</Text>
+            <Text style={styles.meta}>Интервал: {settings?.interval_minutes ? `${settings.interval_minutes} мин` : "—"}</Text>
+            <Text style={styles.meta}>Видимость: {settings?.visibility === "public" ? "public" : "private"}</Text>
+          </>
+        )}
 
         <View style={styles.row}>
-          <Pressable style={[styles.smallBtn, busy && styles.disabled]} disabled={busy} onPress={() => { void patch({ sharing_enabled: !(settings?.sharing_enabled), mode: !settings?.sharing_enabled ? "manual" : "off" }); }}>
+          <Pressable style={[styles.smallBtn, disabled && styles.disabled]} disabled={disabled} onPress={() => { void toggleSharing(); }}>
             <Text style={styles.smallBtnText}>{settings?.sharing_enabled ? "Выключить" : "Включить"}</Text>
           </Pressable>
-          <Pressable style={[styles.smallBtn, busy && styles.disabled]} disabled={busy} onPress={() => { void patch({ mode: "manual", sharing_enabled: true }); }}>
+          <Pressable style={[styles.smallBtn, disabled && styles.disabled]} disabled={disabled} onPress={() => { void patch({ mode: "manual", sharing_enabled: true }); }}>
             <Text style={styles.smallBtnText}>Manual</Text>
           </Pressable>
-          <Pressable style={[styles.smallBtn, busy && styles.disabled]} disabled={busy} onPress={() => { void patch({ mode: "periodic", sharing_enabled: true, interval_minutes: 15 }); }}>
+          <Pressable style={[styles.smallBtn, disabled && styles.disabled]} disabled={disabled} onPress={() => { void patch({ mode: "periodic", sharing_enabled: true, interval_minutes: 15 }); }}>
             <Text style={styles.smallBtnText}>Periodic 15m</Text>
           </Pressable>
         </View>
         <View style={styles.row}>
-          <Pressable style={[styles.smallBtn, busy && styles.disabled]} disabled={busy} onPress={() => { void patch({ visibility: "private" }); }}>
+          <Pressable style={[styles.smallBtn, disabled && styles.disabled]} disabled={disabled} onPress={() => { void patch({ visibility: "private" }); }}>
             <Text style={styles.smallBtnText}>Private</Text>
           </Pressable>
-          <Pressable style={[styles.smallBtn, busy && styles.disabled]} disabled={busy} onPress={() => { void patch({ visibility: "public" }); }}>
+          <Pressable style={[styles.smallBtn, disabled && styles.disabled]} disabled={disabled} onPress={() => { void setPublic(); }}>
             <Text style={styles.smallBtnText}>Public</Text>
           </Pressable>
         </View>
