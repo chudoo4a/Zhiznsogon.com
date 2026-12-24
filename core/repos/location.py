@@ -19,10 +19,22 @@ _ALLOWED_MODES = {"off", "manual", "periodic"}
 _ALLOWED_VISIBILITY = {"private", "public"}
 
 
-def _as_naive_utc(dt: datetime) -> datetime:
+def to_naive_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt
     return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _default_settings(user_id: str) -> UserLocationSettingsModel:
+    """Transient defaults for users without a settings row (never persisted on read)."""
+    return UserLocationSettingsModel(
+        user_id=user_id,
+        sharing_enabled=False,
+        mode="manual",
+        interval_minutes=None,
+        visibility="private",
+        updated_at=None,
+    )
 
 
 def get_location_settings(user_id: str, db=None) -> UserLocationSettingsModel:
@@ -30,21 +42,22 @@ def get_location_settings(user_id: str, db=None) -> UserLocationSettingsModel:
         row = session.query(UserLocationSettingsModel).filter_by(user_id=user_id).first()
         if row:
             return row
-        row = UserLocationSettingsModel(user_id=user_id, updated_at=_utcnow())
-        session.add(row)
-        session.flush()
-        if db is None:
-            session.refresh(row)
-        return row
+        return _default_settings(user_id)
 
 
 def upsert_location_settings(user_id: str, *, sharing_enabled=None, mode=None, interval_minutes=None, visibility=None, db=None) -> UserLocationSettingsModel:
     with _managed_session(db) as session:
         row = session.query(UserLocationSettingsModel).filter_by(user_id=user_id).first()
         if row is None:
-            row = UserLocationSettingsModel(user_id=user_id, updated_at=_utcnow())
-            session.add(row)
-            session.flush()
+            try:
+                with session.begin_nested():
+                    row = UserLocationSettingsModel(user_id=user_id, updated_at=_utcnow())
+                    session.add(row)
+                    session.flush()
+            except IntegrityError:
+                row = session.query(UserLocationSettingsModel).filter_by(user_id=user_id).first()
+                if row is None:
+                    raise
         if sharing_enabled is not None:
             row.sharing_enabled = bool(sharing_enabled)
         if mode is not None:
@@ -71,20 +84,27 @@ def upsert_location_settings(user_id: str, *, sharing_enabled=None, mode=None, i
 
 
 def insert_location_points_batch(user_id: str, *, device_id: str, points: list[dict], db=None) -> dict:
-    """Insert points idempotently. Returns counts and latest accepted recorded_at."""
+    """Insert points idempotently. Invalid points are rejected individually.
+
+    Returns counts, rejected client ids and the latest accepted recorded_at.
+    """
     now = _utcnow()
     accepted = 0
     duplicates = 0
+    rejected = 0
+    rejected_ids: list[str] = []
     latest_recorded = None
-    device_id = (device_id or "")[:128]
+    device_id = str(device_id or "")
 
     with _managed_session(db) as session:
         for p in points:
-            client_point_id = str(p["client_point_id"])[:128]
-            recorded_at = _as_naive_utc(p["recorded_at"])
-            # Skip far-future timestamps (> 10 min)
-            if recorded_at > _utcnow().replace() and (recorded_at - _utcnow()).total_seconds() > 600:
-                raise ValidationError("recorded_at в будущем", field="recorded_at")
+            client_point_id = str(p["client_point_id"])
+            recorded_at = to_naive_utc(p["recorded_at"])
+            # Reject far-future timestamps (> 10 min) per point instead of failing the batch.
+            if (recorded_at - now).total_seconds() > 600:
+                rejected += 1
+                rejected_ids.append(client_point_id)
+                continue
 
             exists = (
                 session.query(UserLocationPointModel.id)
@@ -139,25 +159,39 @@ def insert_location_points_batch(user_id: str, *, device_id: str, points: list[d
                 source=row.source,
             )
 
-        return {"accepted": accepted, "duplicates": duplicates, "rejected": 0, "last_recorded_at": latest_recorded, "received_at": now}
+        return {
+            "accepted": accepted,
+            "duplicates": duplicates,
+            "rejected": rejected,
+            "rejected_ids": rejected_ids,
+            "last_recorded_at": latest_recorded,
+            "received_at": now,
+        }
 
 
 def _upsert_last_location_if_newer(session, *, user_id: str, point_id: str, lat: float, lng: float, accuracy_m, recorded_at: datetime, received_at: datetime, source):
     row = session.query(UserLastLocationModel).filter_by(user_id=user_id).first()
     if row is None:
-        row = UserLastLocationModel(
-            user_id=user_id,
-            point_id=point_id,
-            lat=lat,
-            lng=lng,
-            accuracy_m=accuracy_m,
-            recorded_at=recorded_at,
-            received_at=received_at,
-            source=source,
-        )
-        session.add(row)
-        session.flush()
-        return row
+        try:
+            with session.begin_nested():
+                row = UserLastLocationModel(
+                    user_id=user_id,
+                    point_id=point_id,
+                    lat=lat,
+                    lng=lng,
+                    accuracy_m=accuracy_m,
+                    recorded_at=recorded_at,
+                    received_at=received_at,
+                    source=source,
+                )
+                session.add(row)
+                session.flush()
+            return row
+        except IntegrityError:
+            # Another concurrent session created the row first; fall through to update it if newer.
+            row = session.query(UserLastLocationModel).filter_by(user_id=user_id).first()
+            if row is None:
+                raise
     if row.recorded_at and recorded_at <= row.recorded_at:
         return row
     row.point_id = point_id
@@ -177,19 +211,33 @@ def get_last_location(user_id: str, db=None) -> UserLastLocationModel | None:
         return session.query(UserLastLocationModel).filter_by(user_id=user_id).first()
 
 
-def list_live_locations(*, current_user_id: str | None = None, db=None) -> list[dict]:
+def list_live_locations(
+    *,
+    current_user_id: str | None = None,
+    cutoff: datetime | None = None,
+    limit: int = 500,
+    db=None,
+) -> list[dict]:
     """Return visible latest locations. MVP: public+sharing_enabled, or self."""
     with _managed_session(db) as session:
         q = (
             session.query(UserLastLocationModel, UserModel, UserLocationSettingsModel)
             .join(UserModel, UserModel.id == UserLastLocationModel.user_id)
-            .join(UserLocationSettingsModel, UserLocationSettingsModel.user_id == UserLastLocationModel.user_id)
+            .outerjoin(UserLocationSettingsModel, UserLocationSettingsModel.user_id == UserLastLocationModel.user_id)
         )
-        rows = q.all()
+        if cutoff is not None:
+            q = q.filter(UserLastLocationModel.recorded_at >= cutoff)
+        rows = (
+            q.order_by(UserLastLocationModel.recorded_at.desc())
+            .limit(max(1, int(limit)))
+            .all()
+        )
         items: list[dict] = []
         for last, user, settings in rows:
             is_self = current_user_id is not None and user.id == current_user_id
-            visible = is_self or (bool(settings.sharing_enabled) and settings.visibility == "public")
+            sharing_enabled = bool(settings.sharing_enabled) if settings is not None else False
+            visibility = settings.visibility if settings is not None else "private"
+            visible = is_self or (sharing_enabled and visibility == "public")
             if not visible:
                 continue
             items.append({

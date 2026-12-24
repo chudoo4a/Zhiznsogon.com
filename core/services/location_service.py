@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import os
+from datetime import datetime, timedelta
 
 from core.db.models import _utcnow
 from core.error_handling import NotFoundError, ValidationError
@@ -9,23 +10,19 @@ from core.database import get_user_by_id
 
 # MVP defaults
 DEFAULT_STALE_SECONDS = 30 * 60  # 30 minutes
-
-
-def _as_naive_utc(dt: datetime) -> datetime:
-    if dt.tzinfo is None:
-        return dt
-    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+# Live map only exposes recent points (hard privacy cutoff, configurable).
+LIVE_MAX_AGE_SECONDS = max(60, int(os.getenv("TRAVEL_LIVE_MAX_AGE_SECONDS", str(24 * 60 * 60))))
+LIVE_MAX_ITEMS = max(1, min(5000, int(os.getenv("TRAVEL_LIVE_MAX_ITEMS", "500"))))
 
 
 def _age_and_stale(recorded_at: datetime, *, stale_seconds: int = DEFAULT_STALE_SECONDS) -> tuple[int, bool]:
     now = _utcnow()
-    rec = _as_naive_utc(recorded_at)
+    rec = location_repo.to_naive_utc(recorded_at)
     age = max(0, int((now - rec).total_seconds()))
     return age, age >= stale_seconds
 
 
-def get_settings(*, user_id: str, db=None) -> dict:
-    row = location_repo.get_location_settings(user_id, db=db)
+def _settings_dict(row) -> dict:
     return {
         "sharing_enabled": bool(row.sharing_enabled),
         "mode": row.mode,
@@ -33,6 +30,11 @@ def get_settings(*, user_id: str, db=None) -> dict:
         "visibility": row.visibility,
         "updated_at": row.updated_at,
     }
+
+
+def get_settings(*, user_id: str, db=None) -> dict:
+    row = location_repo.get_location_settings(user_id, db=db)
+    return _settings_dict(row)
 
 
 def update_settings(*, user_id: str, sharing_enabled=None, mode=None, interval_minutes=None, visibility=None, db=None) -> dict:
@@ -51,13 +53,7 @@ def update_settings(*, user_id: str, sharing_enabled=None, mode=None, interval_m
         visibility=visibility,
         db=db,
     )
-    return {
-        "sharing_enabled": bool(row.sharing_enabled),
-        "mode": row.mode,
-        "interval_minutes": row.interval_minutes,
-        "visibility": row.visibility,
-        "updated_at": row.updated_at,
-    }
+    return _settings_dict(row)
 
 
 def ingest_batch(*, user_id: str, device_id: str, points: list[dict], db=None) -> dict:
@@ -66,24 +62,21 @@ def ingest_batch(*, user_id: str, device_id: str, points: list[dict], db=None) -
     if not points:
         raise ValidationError("points не может быть пустым", field="points")
 
-    # Normalize/validate points
+    # Normalize datetimes to naive UTC; per-point validation (future timestamps etc.)
+    # happens in the repository so one bad point cannot poison the whole batch.
     normalized = []
     for p in points:
         recorded_at = p["recorded_at"]
         if not isinstance(recorded_at, datetime):
             raise ValidationError("recorded_at должен быть datetime", field="recorded_at")
-        recorded_at = _as_naive_utc(recorded_at)
-        # reject absurd future
-        now = _utcnow()
-        if (recorded_at - now).total_seconds() > 600:
-            raise ValidationError("recorded_at в будущем", field="recorded_at")
-        normalized.append({**p, "recorded_at": recorded_at})
+        normalized.append({**p, "recorded_at": location_repo.to_naive_utc(recorded_at)})
 
     result = location_repo.insert_location_points_batch(user_id, device_id=device_id or "", points=normalized, db=db)
     return {
         "accepted": result["accepted"],
         "duplicates": result["duplicates"],
         "rejected": result["rejected"],
+        "rejected_ids": result.get("rejected_ids", []),
         "last_received_at": result["received_at"],
     }
 
@@ -108,7 +101,13 @@ def get_latest(*, user_id: str, db=None) -> dict:
 
 
 def list_live(*, current_user_id: str | None = None, db=None) -> list[dict]:
-    rows = location_repo.list_live_locations(current_user_id=current_user_id, db=db)
+    cutoff = _utcnow() - timedelta(seconds=LIVE_MAX_AGE_SECONDS)
+    rows = location_repo.list_live_locations(
+        current_user_id=current_user_id,
+        cutoff=cutoff,
+        limit=LIVE_MAX_ITEMS,
+        db=db,
+    )
     items = []
     for row in rows:
         age, is_stale = _age_and_stale(row["recorded_at"])

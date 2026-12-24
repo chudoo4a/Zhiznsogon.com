@@ -7,10 +7,10 @@ from the authenticated JWT token.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
 
 RouteFormatLiteral = Literal["gpx", "tcx", "kml", "ktm"]
 MediaTypeLiteral = Literal["photo", "video", "gopro"]
@@ -271,6 +271,17 @@ class GeneralChatListResponse(BaseModel):
 
 # ============ Location sharing ============
 
+def _iso_utc_z(value: datetime | None) -> str | None:
+    """Serialize naive-UTC datetimes with an explicit Z suffix (JS-safe)."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.isoformat().replace("+00:00", "Z")
+
+
 class LocationPointIn(StrictModel):
     client_point_id: str = Field(min_length=1, max_length=128)
     lat: float = Field(ge=-90, le=90)
@@ -291,7 +302,12 @@ class LocationBatchResponse(BaseModel):
     accepted: int = 0
     duplicates: int = 0
     rejected: int = 0
+    rejected_ids: List[str] = Field(default_factory=list)
     last_received_at: Optional[datetime] = None
+
+    @field_serializer("last_received_at")
+    def _ser_last_received_at(self, value: Optional[datetime]) -> Optional[str]:
+        return _iso_utc_z(value)
 
 
 class LocationSettingsUpdateRequest(StrictModel):
@@ -308,6 +324,10 @@ class LocationSettingsPublic(BaseModel):
     visibility: str = "private"
     updated_at: Optional[datetime] = None
 
+    @field_serializer("updated_at")
+    def _ser_updated_at(self, value: Optional[datetime]) -> Optional[str]:
+        return _iso_utc_z(value)
+
 
 class LocationSettingsResponse(BaseModel):
     success: bool = True
@@ -323,6 +343,10 @@ class LocationPointPublic(BaseModel):
     age_seconds: int
     is_stale: bool
     source: Optional[str] = None
+
+    @field_serializer("recorded_at", "received_at")
+    def _ser_times(self, value: datetime) -> str:
+        return _iso_utc_z(value)
 
 
 class LocationLatestResponse(BaseModel):
@@ -342,6 +366,10 @@ class LocationLiveItem(BaseModel):
     received_at: datetime
     age_seconds: int
     is_stale: bool
+
+    @field_serializer("recorded_at", "received_at")
+    def _ser_times(self, value: datetime) -> str:
+        return _iso_utc_z(value)
 
 
 class LocationLiveResponse(BaseModel):

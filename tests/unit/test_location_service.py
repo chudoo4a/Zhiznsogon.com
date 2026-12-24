@@ -106,3 +106,73 @@ def test_list_live_respects_privacy(db_session):
     items_self = list_live(current_user_id=u_private.id, db=db_session)
     ids_self = {i["user_id"] for i in items_self}
     assert u_private.id in ids_self
+
+
+def test_ingest_batch_rejects_future_point_individually(db_session):
+    user = _user(db_session, "future")
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    future = now + timedelta(hours=1)
+
+    res = ingest_batch(
+        user_id=user.id,
+        device_id="dev1",
+        points=[
+            {"client_point_id": "good", "lat": 10.0, "lng": 20.0, "recorded_at": now},
+            {"client_point_id": "future", "lat": 11.0, "lng": 21.0, "recorded_at": future},
+        ],
+        db=db_session,
+    )
+    assert res["accepted"] == 1
+    assert res["duplicates"] == 0
+    assert res["rejected"] == 1
+    assert res["rejected_ids"] == ["future"]
+
+    latest = get_latest(user_id=user.id, db=db_session)
+    assert latest["point"]["lat"] == 10.0
+    assert latest["point"]["lng"] == 20.0
+
+
+def test_get_settings_does_not_persist_row_and_self_is_visible_in_live(db_session):
+    from core.db.models import UserLocationSettingsModel
+
+    user = _user(db_session, "nosettings")
+    s = get_settings(user_id=user.id, db=db_session)
+    assert s["sharing_enabled"] is False
+    assert db_session.query(UserLocationSettingsModel).filter_by(user_id=user.id).first() is None
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    ingest_batch(
+        user_id=user.id,
+        device_id="d1",
+        points=[{"client_point_id": "p1", "lat": 12.0, "lng": 13.0, "recorded_at": now}],
+        db=db_session,
+    )
+
+    # Self is visible even without a persisted settings row.
+    self_items = list_live(current_user_id=user.id, db=db_session)
+    assert any(i["user_id"] == user.id and i["lat"] == 12.0 for i in self_items)
+
+    # Private by default -> invisible to another user / anonymous.
+    anon_items = list_live(current_user_id=None, db=db_session)
+    assert all(i["user_id"] != user.id for i in anon_items)
+
+
+def test_live_excludes_points_older_than_max_age(db_session):
+    user = _user(db_session, "oldlive")
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    old = now - timedelta(days=2)
+
+    update_settings(user_id=user.id, sharing_enabled=True, mode="manual", visibility="public", db=db_session)
+    ingest_batch(
+        user_id=user.id,
+        device_id="d1",
+        points=[{"client_point_id": "old", "lat": 14.0, "lng": 15.0, "recorded_at": old}],
+        db=db_session,
+    )
+
+    assert all(i["user_id"] != user.id for i in list_live(current_user_id=user.id, db=db_session))
+
+    # /me/latest still returns the last known point with stale flag.
+    latest = get_latest(user_id=user.id, db=db_session)
+    assert latest["point"] is not None
+    assert latest["point"]["is_stale"] is True

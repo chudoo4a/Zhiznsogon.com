@@ -58,7 +58,7 @@ def post_location_batch(
         points=[p.model_dump() for p in payload.points],
         db=db,
     )
-    log_event(logger, logging.INFO, "location.batch.ok", user_id=current_user.id, accepted=result["accepted"], duplicates=result["duplicates"])
+    log_event(logger, logging.INFO, "location.batch.ok", user_id=current_user.id, accepted=result["accepted"], duplicates=result["duplicates"], rejected=result["rejected"])
     return {"success": True, **result}
 
 
