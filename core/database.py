@@ -318,16 +318,12 @@ def create_user(
         session.add(obj)
         session.flush()
         return obj
-    session = SessionLocal()
-    try:
+    with _managed_session(None) as session:
         obj = UserModel(id=kwargs.get("id", str(uuid.uuid4())), **{k:v for k,v in kwargs.items() if k!='id'})
         session.add(obj)
-        session.commit()
+        session.flush()
         session.refresh(obj)
-        session.expunge(obj)
         return obj
-    finally:
-        session.close()
 
 
 def get_user_by_id(user_id: str, db: Session | None = None) -> Optional[UserModel]:
@@ -489,7 +485,7 @@ def upsert_trip_wall_item(trip_id: str, *, commit: bool = True, db: Session | No
             # Borrowed (request-scoped) session: caller/atomic() owns transaction boundary.
             session.flush()
         elif commit:
-            session.commit()
+            session.flush()
             session.refresh(item)
         else:
             session.flush()

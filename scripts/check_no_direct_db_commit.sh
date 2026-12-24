@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Fail if db.commit()/session.commit() appears outside the session layer.
-hits=$(rg -n "\\b(commit_db|db\\.commit\\(|session\\.commit\\()\\b" core api \
+hits=$(rg -n "\\b(commit_db|db\\.commit\\(|session\\.commit\\()" core api \
   --glob '!core/db/session.py' \
   --glob '!**/__pycache__/**' || true)
 if [ -n "$hits" ]; then
