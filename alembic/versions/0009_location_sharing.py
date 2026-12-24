@@ -46,9 +46,6 @@ def upgrade() -> None:
             sa.Column("mode", sa.String(), nullable=True),
             sa.UniqueConstraint("user_id", "device_id", "client_point_id", name="uq_user_location_points_client_id"),
         )
-        op.create_index("ix_user_location_points_user_id", "user_location_points", ["user_id"])
-        op.create_index("ix_user_location_points_user_recorded_at", "user_location_points", ["user_id", "recorded_at"])
-
     if not insp.has_table("user_last_locations"):
         op.create_table(
             "user_last_locations",
@@ -61,6 +58,18 @@ def upgrade() -> None:
             sa.Column("received_at", sa.DateTime(), nullable=False),
             sa.Column("source", sa.String(), nullable=True),
         )
+
+    # Indexes are ensured independently so partially-created schemas still get them.
+    def _ensure_index(name: str, table: str, columns: list[str]) -> None:
+        if not insp.has_table(table):
+            return
+        existing = {i["name"] for i in insp.get_indexes(table)}
+        if name not in existing:
+            op.create_index(name, table, columns)
+
+    _ensure_index("ix_user_location_points_user_id", "user_location_points", ["user_id"])
+    _ensure_index("ix_user_location_points_user_recorded_at", "user_location_points", ["user_id", "recorded_at"])
+    _ensure_index("ix_user_last_locations_point_id", "user_last_locations", ["point_id"])
 
 
 def downgrade() -> None:

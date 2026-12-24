@@ -266,7 +266,7 @@ class UserLastLocationModel(Base):
     """Latest known user location for fast map reads."""
     __tablename__ = "user_last_locations"
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    point_id = Column(String, ForeignKey("user_location_points.id", ondelete="SET NULL"), nullable=True)
+    point_id = Column(String, ForeignKey("user_location_points.id", ondelete="SET NULL"), nullable=True, index=True)
     lat = Column(Float, nullable=False)
     lng = Column(Float, nullable=False)
     accuracy_m = Column(Float, nullable=True)
