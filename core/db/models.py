@@ -124,7 +124,7 @@ class TripRouteVersionModel(Base):
     labeled_count = Column(Integer, nullable=False, default=0)
     distance_km = Column(Float, nullable=True)
     route_json = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
 
 class TripRouteSegmentModel(Base):
     """User-defined route segment with comment/metadata (extensible)."""
@@ -227,7 +227,7 @@ class TripMapMarkerMediaModel(Base):
     )
     id = Column(String, primary_key=True)
     marker_id = Column(String, ForeignKey("trip_map_markers.id", ondelete="CASCADE"), nullable=False, index=True)
-    media_id = Column(String, ForeignKey("media.id", ondelete="CASCADE"), nullable=False, index=True)
+    media_id = Column(String, ForeignKey("media.id", ondelete="CASCADE"), nullable=False)
     sort_order = Column(Float, nullable=False, default=0.0, server_default="0")
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 

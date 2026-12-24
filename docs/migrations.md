@@ -65,5 +65,6 @@ TRAVEL_DATABASE_URL=sqlite:////path/to/travel.db alembic -c alembic.ini stamp he
 `init_db()` (dev/test bootstrap) больше не глотает ошибки: если `create_all` падает, старт завершается ошибкой. Maintenance-скрипты (`scripts/cleanup_orphan_uploads.py`, `scripts/backfill_route_distance.py`) вызывают `init_engine(..., preflight=False)`, чтобы работать на старой БД без preflight.
 
 ## Ограничения / примечания
-- `0001_baseline` создаёт таблицы из ORM metadata (`create_all`) как безопасный baseline для чистой БД. Следующие ревизии — инкрементальные.
+- `0001_baseline` создаёт таблицы из **замороженного снапшота** `alembic/baseline_schema.py` (не из живых ORM-моделей). Следующие ревизии (`0002+`) — инкрементальные и реально выполняются на чистой БД.
+- Тест `tests/unit/test_alembic_schema.py` поднимает чистую БД через `alembic upgrade head`, сверяет таблицы/колонки/индексы/unique с ORM-моделями и проверяет data-fix `0008` на реальных данных.
 - Legacy SQL-миграции в `migrations/` и `scripts/run_migrations.py` остаются как исторический артефакт pre-MVP; канон для схемы — Alembic.

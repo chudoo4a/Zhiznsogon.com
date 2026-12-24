@@ -60,6 +60,9 @@ def upgrade() -> None:
         )
 
     # Indexes are ensured independently so partially-created schemas still get them.
+    # Re-inspect after DDL (inspector may have cached pre-creation table state).
+    insp = sa.inspect(bind)
+
     def _ensure_index(name: str, table: str, columns: list[str]) -> None:
         if not insp.has_table(table):
             return
