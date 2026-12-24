@@ -29,9 +29,9 @@ def upgrade() -> None:
         sa.text(
             """
             UPDATE users
-            SET location_hidden = 1
+            SET location_hidden = TRUE
             WHERE (home_lat IS NOT NULL OR home_lng IS NOT NULL)
-              AND (location_hidden IS NULL OR location_hidden = 0)
+              AND (location_hidden IS NULL OR location_hidden = FALSE)
             """
         )
     )
