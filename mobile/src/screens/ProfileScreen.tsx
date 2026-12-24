@@ -108,7 +108,7 @@ export function ProfileScreen() {
             <Text style={styles.smallBtnText}>Public</Text>
           </Pressable>
         </View>
-        <Text style={styles.hint}>По умолчанию OFF. Постоянный трекинг не используется.</Text>
+        <Text style={styles.hint}>По умолчанию OFF. Постоянный трекинг не используется. Режим Periodic сохраняется, но авто-отправка по таймеру появится позже — сейчас отправка вручную.</Text>
       </View>
 
       <Pressable style={styles.logoutBtn} onPress={() => { void logout().catch((e: any) => Alert.alert("Ошибка", e.message || "Не удалось выйти")); }}>

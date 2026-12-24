@@ -165,9 +165,13 @@ POST /auth/login
 Правила (MVP):
 - `POST /location/batch` идемпотентен по `(user_id, device_id, client_point_id)`.
 - Точки сохраняются store-and-forward; `last location` обновляется только если точка новее (`recorded_at`).
+- Некорректные точки (например `recorded_at` более чем на 10 минут в будущем) отклоняются поштучно: ответ содержит `rejected` и `rejected_ids`, валидные точки батча принимаются.
+- Размер batch <= 100; клиент режет очередь на чанки <= 100.
 - `GET /location/me/latest` возвращает последнюю точку владельца (и `sharing_enabled`).
-- `GET /location/live` возвращает только self или пользователей с `sharing_enabled=true` и `visibility=public`.
-- Валидация: диапазоны lat/lng, размер batch <= 100, `recorded_at` не должен быть далеко в будущем.
+- `GET /location/live` возвращает только self или пользователей с `sharing_enabled=true` и `visibility=public`; точки старше `TRAVEL_LIVE_MAX_AGE_SECONDS` (по умолчанию 24 ч) не отдаются, ответ ограничен `TRAVEL_LIVE_MAX_ITEMS` (по умолчанию 500).
+- `POST /location/batch` имеет per-user rate limit (`TRAVEL_LOCATION_RATE_LIMIT_PER_MINUTE`, по умолчанию 60; 0 — выключить), при превышении — 429.
+- Даты в location-ответах сериализуются в UTC с суффиксом `Z`.
+- Retention: `scripts/cleanup_location_history.py` (dry-run по умолчанию; `--apply --yes`, `--days`, env `TRAVEL_LOCATION_RETENTION_DAYS` по умолчанию 30) чистит старые точки и `user_last_locations`.
 
 ### 5.3 Контракт Location API (фактический)
 
@@ -305,7 +309,9 @@ MVP можно без history table, но с `client_point_id` для идемп
 - По умолчанию **OFF**.
 - Режимы MVP:
   - `Manual` — только по кнопке.
-  - `Periodic` — раз в 15 минут (только при включённом sharing и разрешении).
+  - `Periodic` — целевой режим «раз в 15 минут» (настройка сохраняется на сервере); автоматический планировщик в MVP-клиенте пока не реализован — отправка выполняется вручную.
+- Если `sharing_enabled=false`, клиент не снимает и не отправляет точки (кнопки «Отметиться сейчас»/«Отправить очередь» вернут ошибку с просьбой включить передачу в Профиле).
+- Локальная очередь привязана к `user_id`; при logout/401 очередь пользователя очищается; лимит очереди 500 точек (старые вытесняются).
 - Не отправлять точку, если:
   - нет разрешения,
   - sharing выключен,
