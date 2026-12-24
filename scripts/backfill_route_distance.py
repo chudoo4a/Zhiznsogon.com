@@ -29,7 +29,7 @@ def main() -> int:
         print(f"Refusing to run: SQLite DB does not exist: {db_path}")
         return 2
 
-    init_engine(args.db)
+    init_engine(args.db, preflight=False)
     session = SessionLocal()
     try:
         trips = session.query(TripModel).all()

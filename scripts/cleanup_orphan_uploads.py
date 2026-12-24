@@ -60,7 +60,7 @@ def main() -> int:
         return 2
 
     # Connect to existing DB without creating schema.
-    init_engine(args.db)
+    init_engine(args.db, preflight=False)
     session = SessionLocal()
     try:
         referenced = _collect_referenced(session)

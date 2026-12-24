@@ -14,6 +14,7 @@ Foreign-key enforcement is enabled on every SQLAlchemy SQLite connection via a
 from __future__ import annotations
 
 import json
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
@@ -75,6 +76,7 @@ _engine = None
 _session_factory = None
 _session = None
 
+logger = logging.getLogger(__name__)
 SUPPORTED_ROUTE_FORMATS = ("gpx", "tcx", "kml", "ktm")
 
 
@@ -112,6 +114,9 @@ def _preflight_schema(engine) -> None:
         "trip_calculator_points": set(),
         "trip_map_markers": set(),
         "trip_map_marker_media": set(),
+        "user_location_settings": set(),
+        "user_location_points": set(),
+        "user_last_locations": set(),
     }
     missing_tables = [t for t in required if not insp.has_table(t)]
     missing_cols: list[str] = []
@@ -132,10 +137,20 @@ def _preflight_schema(engine) -> None:
             "Database schema is not up to date (" + "; ".join(problems) + "). "
             "Run `alembic upgrade head` before starting the API (TRAVEL_AUTO_INIT_DB=0)."
         )
+    if not insp.has_table("alembic_version"):
+        raise RuntimeError(
+            "Database schema is not managed by Alembic (missing alembic_version). "
+            "Run `alembic upgrade head` (or `alembic stamp head` for a legacy DB) before starting the API (TRAVEL_AUTO_INIT_DB=0)."
+        )
 
 
-def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
-    """Initialize engine/session without schema migrations."""
+def init_engine(database_url: str = "sqlite:///travel_website.db", *, preflight: bool = True) -> None:
+    """Initialize engine/session without schema migrations.
+
+    Args:
+        preflight: when True (default), verify the DB schema is present and
+            Alembic-managed before returning (production path).
+    """
     global _engine, _session_factory
     engine_kwargs: dict[str, Any] = {"echo": False}
     if database_url.startswith("sqlite"):
@@ -146,12 +161,18 @@ def init_engine(database_url: str = "sqlite:///travel_website.db") -> None:
         engine_kwargs["pool_size"] = 5
         engine_kwargs["max_overflow"] = 10
         engine_kwargs["pool_pre_ping"] = True
-    _engine = create_engine(database_url, **engine_kwargs)
+    engine = create_engine(database_url, **engine_kwargs)
     if database_url.startswith("sqlite"):
-        event.listen(_engine, "connect", _enable_sqlite_foreign_keys)
+        event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+    if preflight:
+        try:
+            _preflight_schema(engine)
+        except Exception:
+            engine.dispose()
+            raise
+    _engine = engine
     _session_factory = sessionmaker(bind=_engine)
     set_session_factory(_engine, _session_factory)
-    _preflight_schema(_engine)
 
 
 def init_db(
@@ -200,6 +221,11 @@ def init_db(
     if database_url.startswith("sqlite"):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
         engine_kwargs["poolclass"] = NullPool
+    else:
+        engine_kwargs["poolclass"] = QueuePool
+        engine_kwargs["pool_size"] = 5
+        engine_kwargs["max_overflow"] = 10
+        engine_kwargs["pool_pre_ping"] = True
 
     _engine = create_engine(database_url, **engine_kwargs)
     if database_url.startswith("sqlite"):
@@ -211,9 +237,10 @@ def init_db(
     # Dev/test bootstrap: create schema from ORM metadata (Alembic remains canonical).
     try:
         Base.metadata.create_all(bind=_engine)
-        print(f"Database initialized: {database_url}")
     except Exception as e:
-        print(f"Database initialization note: {e}")
+        logger.exception("Database initialization failed: %s", database_url)
+        raise RuntimeError(f"Database initialization failed: {e}") from e
+    print(f"Database initialized: {database_url}")
 
 
 # === Session helpers (moved to core.db.session) ===

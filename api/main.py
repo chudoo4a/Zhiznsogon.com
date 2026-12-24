@@ -137,6 +137,10 @@ async def lifespan(app: FastAPI):
     never touches the production database file.
     """
     auto_init = os.getenv("TRAVEL_AUTO_INIT_DB", "1").lower() in ("1", "true", "yes")
+    if auto_init and os.getenv("TRAVEL_ENV", "").lower() in ("prod", "production"):
+        raise RuntimeError(
+            "TRAVEL_ENV=production requires TRAVEL_AUTO_INIT_DB=0 and `alembic upgrade head` before startup."
+        )
     if auto_init:
         init_db(
             database_url=os.getenv("TRAVEL_DATABASE_URL", DEFAULT_DATABASE_URL),

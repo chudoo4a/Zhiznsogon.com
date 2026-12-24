@@ -58,7 +58,11 @@ TRAVEL_DATABASE_URL=sqlite:////path/to/travel.db alembic -c alembic.ini stamp he
 ## Production запуск (рекомендуемый порядок)
 1. Сделать backup БД.
 2. `TRAVEL_AUTO_INIT_DB=0 TRAVEL_DATABASE_URL=... alembic -c alembic.ini upgrade head`
-3. Запустить backend с `TRAVEL_AUTO_INIT_DB=0`.
+3. Запустить backend с `TRAVEL_AUTO_INIT_DB=0` (при `TRAVEL_ENV=production` авто-инициализация запрещена: старт с `TRAVEL_AUTO_INIT_DB=1` завершится ошибкой).
+
+При старте с `TRAVEL_AUTO_INIT_DB=0` выполняется preflight: проверяется наличие таблицы `alembic_version` и обязательных таблиц/колонок (включая location-таблицы `user_location_settings`, `user_location_points`, `user_last_locations`). При несоответствии приложение не стартует и просит выполнить `alembic upgrade head`.
+
+`init_db()` (dev/test bootstrap) больше не глотает ошибки: если `create_all` падает, старт завершается ошибкой. Maintenance-скрипты (`scripts/cleanup_orphan_uploads.py`, `scripts/backfill_route_distance.py`) вызывают `init_engine(..., preflight=False)`, чтобы работать на старой БД без preflight.
 
 ## Ограничения / примечания
 - `0001_baseline` создаёт таблицы из ORM metadata (`create_all`) как безопасный baseline для чистой БД. Следующие ревизии — инкрементальные.
