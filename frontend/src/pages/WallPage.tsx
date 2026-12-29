@@ -10,6 +10,7 @@ import ViewListIcon from "@mui/icons-material/ViewList";
 import GridViewIcon from "@mui/icons-material/GridView";
 import { apiFetch, getApiBase } from "../api/client";
 import { appLog } from "../utils/logger";
+import { authedImgUrl } from "../utils/mediaUrl";
 import type { CSSProperties } from "react";
 import { resolveEmojiToken } from "../components/wall/emojiPacks";
 import { computeWallLayout, useWallLayout } from "../components/wall/useWallLayout";
@@ -42,8 +43,7 @@ const BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
 
 function mediaThumbUrl(mediaId: string | null | undefined): string | null {
   if (!mediaId) return null;
-  const base = getApiBase();
-  return `${base}/media/${encodeURIComponent(mediaId)}/thumb`;
+  return authedImgUrl(getApiBase(), `/media/${encodeURIComponent(mediaId)}/thumb`);
 }
 
 function defaultSize(t: Trip) {

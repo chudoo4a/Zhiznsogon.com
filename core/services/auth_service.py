@@ -52,6 +52,9 @@ def resolve_user_from_request(request, db):
         raw = auth.split(" ", 1)[1].strip()
     if not raw:
         raw = request.cookies.get("access_token")
+    if not raw:
+        # <img> requests cannot send headers; frontend appends ?token= for them.
+        raw = (request.query_params.get("token") or "").strip() or None
     return resolve_user_from_token(token=raw, db=db)
 
 
@@ -62,6 +65,8 @@ def resolve_optional_user_from_request(request, db):
         raw = auth.split(" ", 1)[1].strip()
     if not raw:
         raw = request.cookies.get("access_token")
+    if not raw:
+        raw = (request.query_params.get("token") or "").strip() or None
     if not raw:
         return None
     return resolve_user_from_token(token=raw, db=db)

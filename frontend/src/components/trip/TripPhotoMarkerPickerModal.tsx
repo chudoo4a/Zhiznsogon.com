@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../ui";
 import type { MapMarkerItem } from "../../utils/tripMapMarkers";
+import { authedImgUrl } from "../../utils/mediaUrl";
 
 type MediaItem = { id: string; thumb_url?: string | null; file_url?: string | null; file_name?: string | null };
 
@@ -39,7 +40,7 @@ export function TripPhotoMarkerPickerModal(props: {
         <>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 1 }}>
             {media.map((m) => {
-              const thumb = m.thumb_url ? (m.thumb_url.startsWith("http") ? m.thumb_url : `${base}${m.thumb_url.startsWith("/") ? "" : "/"}${m.thumb_url}`) : null;
+              const thumb = authedImgUrl(base, m.thumb_url, { allowAbsoluteHttp: true });
               const selected = pickerSelectedIds.includes(m.id);
               return (
                 <Box

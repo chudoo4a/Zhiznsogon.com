@@ -477,7 +477,8 @@ def test_get_media_thumb_success(client, register_user):
     assert r2.headers.get("X-Content-Type-Options") == "nosniff"
 
 
-def test_get_media_file_rejects_token_query(client, register_user):
+def test_get_media_file_accepts_token_query(client, register_user):
+    """<img>/direct requests cannot send headers; JWT via ?token= is allowed (policy decided by owner)."""
     _, headers = register_user()
     jpeg = _jpeg_with_exif()
     resp = client.post(
@@ -490,10 +491,14 @@ def test_get_media_file_rejects_token_query(client, register_user):
     token = headers.get("Authorization", "").replace("Bearer ", "")
     client.cookies.clear()
     r2 = client.get(f"/media/{media_id}/file?token={token}")
-    assert r2.status_code == 401
+    assert r2.status_code == 200
+
+    # Garbage/expired token in query is still rejected.
+    r3 = client.get(f"/media/{media_id}/file?token=not-a-jwt")
+    assert r3.status_code == 401
 
 
-def test_get_media_thumb_rejects_token_query(client, register_user):
+def test_get_media_thumb_accepts_token_query(client, register_user):
     _, headers = register_user()
     jpeg = _jpeg_with_exif()
     resp = client.post(
@@ -506,7 +511,8 @@ def test_get_media_thumb_rejects_token_query(client, register_user):
     token = headers.get("Authorization", "").replace("Bearer ", "")
     client.cookies.clear()
     r2 = client.get(f"/media/{media_id}/thumb?token={token}")
-    assert r2.status_code == 401
+    assert r2.status_code == 200
+    assert r2.headers.get("content-type", "").startswith("image/jpeg")
 
 
 def test_get_media_thumb_requires_auth(client, register_user):

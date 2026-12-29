@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Marker, Popup, Polyline, CircleMarker, useMap } from "react-leaflet";
 import L from "leaflet";
-import { apiFetch } from "../../api/client";
+import { apiFetch, getAuthToken } from "../../api/client";
 import { snapToRoute } from "../../utils/geo";
 import { MapClickHandler, MapController, safeMediaUrl } from "./TripMapHelpers";
 import { AppButton } from "../ui";
@@ -186,7 +186,7 @@ export function TripRouteMapView(props: MapViewProps) {
           </CircleMarker>
         ))}
       {mediaWithCoords.map((m) => {
-        const thumbSrc = safeMediaUrl(base, m.thumb_url);
+        const thumbSrc = safeMediaUrl(base, m.thumb_url, { token: getAuthToken() });
         const original = { lat: Number(m.coordinate_lat), lng: Number(m.coordinate_lng) };
         const display = snapToRoute(original, routePoints, 0.05);
         const icon =
@@ -318,8 +318,8 @@ export function TripRouteMapView(props: MapViewProps) {
         }
         if (m.kind === "photo") {
           const isFocused = focusedToolMarkerId === m.id;
-          const thumb = safeMediaUrl(base, m.mediaThumbUrl, { token: null });
-          const full = safeMediaUrl(base, m.mediaUrl, { token: null });
+          const thumb = safeMediaUrl(base, m.mediaThumbUrl, { token: getAuthToken() });
+          const full = safeMediaUrl(base, m.mediaUrl, { token: getAuthToken() });
           const photoIcon = L.divIcon({
             className: "",
             html: thumb
@@ -404,7 +404,7 @@ export function TripRouteMapView(props: MapViewProps) {
                     <div style={{ marginTop: 8 }}>
                       <div onClick={() => onOpenAlbumMarker?.(m.id)} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4, cursor: "pointer" }} title="Открыть альбом">
                         {items.slice(0, 6).map((it) => {
-                          const src = safeMediaUrl(base, it.thumbUrl || it.url, { token: null });
+                          const src = safeMediaUrl(base, it.thumbUrl || it.url, { token: getAuthToken() });
                           return src ? <img key={it.id} src={src} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 4, display: "block" }} /> : <div key={it.id} style={{ width: "100%", aspectRatio: "1", background: "#eee", borderRadius: 4 }} />;
                         })}
                       </div>

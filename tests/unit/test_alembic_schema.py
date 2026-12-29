@@ -9,7 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _alembic_config(monkeypatch, db_path: Path):
-    pytest.importorskip("alembic")
+    pytest.importorskip("alembic.command")
     from alembic.config import Config
 
     monkeypatch.setenv("TRAVEL_DATABASE_URL", f"sqlite:///{db_path}")

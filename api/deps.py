@@ -36,6 +36,9 @@ async def get_current_user(
     if not token:
         token = request.cookies.get(COOKIE_NAME)
     if not token:
+        # <img> requests cannot send headers; frontend appends ?token= for them.
+        token = (request.query_params.get("token") or "").strip() or None
+    if not token:
         raise UnauthorizedError("Требуется авторизация")
     user = _resolve_user_from_token(token, db)
     request.state.user_id = str(user.id)
@@ -57,6 +60,8 @@ async def get_optional_current_user(
         token = credentials.credentials
     if not token:
         token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        token = (request.query_params.get("token") or "").strip() or None
     if not token:
         return None
     user = _resolve_user_from_token(token, db)

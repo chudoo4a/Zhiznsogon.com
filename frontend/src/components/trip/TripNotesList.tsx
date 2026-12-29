@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { AppButton } from "../ui";
 import type { MapMarkerItem } from "../../utils/tripMapMarkers";
+import { authedImgUrl } from "../../utils/mediaUrl";
 
 type MediaItem = { id: string; thumb_url?: string | null; file_url?: string | null; file_name?: string | null };
 
@@ -83,11 +84,11 @@ export function TripNotesList(props: {
               {(isPhoto || isAlbum) && (
                 <Box sx={{ width: 44, height: 44, flex: "0 0 44px", borderRadius: 1, overflow: "hidden", border: "1px solid #9bbad1", bgcolor: "#F7FBFF", display: "grid", gridTemplateColumns: isAlbum ? "1fr 1fr" : "1fr", gridTemplateRows: isAlbum ? "1fr 1fr" : "1fr", gap: "1px" }}>
                   {isPhoto ? (
-                    photoThumb ? <Box component="img" src={(photoThumb.startsWith("http") ? photoThumb : `${base}${photoThumb.startsWith("/") ? "" : "/"}${photoThumb}`)} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "#5b6a75" }}>Фото</Box>
+                    photoThumb ? <Box component="img" src={authedImgUrl(base, photoThumb, { allowAbsoluteHttp: true }) || ""} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "#5b6a75" }}>Фото</Box>
                   ) : (
                     (albumItems.length ? albumItems : [null, null, null, null]).slice(0, 4).map((it: any, idx: number) => {
                       const src = it ? (it.thumb_url || it.file_url) : null;
-                      return src ? <Box key={idx} component="img" src={(src.startsWith("http") ? src : `${base}${src.startsWith("/") ? "" : "/"}${src}`)} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box key={idx} sx={{ bgcolor: "#eef5fb" }} />;
+                      return src ? <Box key={idx} component="img" src={authedImgUrl(base, src, { allowAbsoluteHttp: true }) || ""} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Box key={idx} sx={{ bgcolor: "#eef5fb" }} />;
                     })
                   )}
                 </Box>

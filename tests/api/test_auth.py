@@ -369,3 +369,17 @@ def test_jwt_secret_env_has_priority(tmp_path, monkeypatch):
 
     assert auth_module._load_or_create_secret() == "env-secret-value"
     assert not secret_file.exists()
+
+
+def test_avatar_accepts_token_query(client, register_user):
+    """Image tags cannot send headers: avatar must accept JWT via ?token=."""
+    user, headers = register_user()
+    token = headers.get("Authorization", "").replace("Bearer ", "")
+    client.cookies.clear()
+    r = client.get(f"/auth/avatar?uid={user['id']}&token={token}")
+    # User has no avatar yet -> 404 means auth passed; 401 would mean token rejected.
+    assert r.status_code in (200, 404)
+    assert r.status_code != 401
+
+    r_bad = client.get(f"/auth/avatar?uid={user['id']}&token=not-a-jwt")
+    assert r_bad.status_code == 401

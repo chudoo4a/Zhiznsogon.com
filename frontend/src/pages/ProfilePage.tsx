@@ -15,6 +15,7 @@ import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { apiFetch, getApiBase } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
+import { authedImgUrl } from "../utils/mediaUrl";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -60,7 +61,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const avatarSrc = user.avatar_url
-    ? getApiBase() + user.avatar_url
+    ? authedImgUrl(getApiBase(), user.avatar_url)
     : null;
 
   async function onSave(e: FormEvent) {

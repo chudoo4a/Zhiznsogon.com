@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../ui";
 import type { MapMarkerItem } from "../../utils/tripMapMarkers";
+import { authedImgUrl, withAuthToken } from "../../utils/mediaUrl";
 
 type MediaItem = { id: string; thumb_url?: string | null; file_url?: string | null; file_name?: string | null };
 
@@ -71,8 +72,8 @@ export function TripMapMarkerModals(props: {
         if (!marker) return null;
         const items = (Array.isArray(marker.mediaIds) ? marker.mediaIds : []).map((mid: string) => {
           const mm = media.find((x: any) => x.id === mid);
-          const full = mm?.file_url ? (mm.file_url.startsWith("http") ? mm.file_url : `${base}${mm.file_url.startsWith("/") ? "" : "/"}${mm.file_url}`) : null;
-          const thumb = mm?.thumb_url ? (mm.thumb_url.startsWith("http") ? mm.thumb_url : `${base}${mm.thumb_url.startsWith("/") ? "" : "/"}${mm.thumb_url}`) : full;
+          const full = authedImgUrl(base, mm?.file_url, { allowAbsoluteHttp: true });
+          const thumb = authedImgUrl(base, mm?.thumb_url, { allowAbsoluteHttp: true }) || full;
           return { id: mid, full, thumb, name: mm?.file_name || null };
         }).filter((x: any) => x.full || x.thumb);
         return (
@@ -104,7 +105,7 @@ export function TripMapMarkerModals(props: {
             </Box>
             <Box sx={{ p: 1, display: "flex", justifyContent: "center" }}>
               <img
-                src={photoViewer.url}
+                src={(photoViewer.url.startsWith("/") ? authedImgUrl(base, photoViewer.url) : withAuthToken(photoViewer.url)) || ""}
                 alt={photoViewer.name || "Фото"}
                 onWheel={(e) => { e.preventDefault(); props.setPhotoZoom((z) => Math.max(0.25, Math.min(4, +(z + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)))); }}
                 style={{ display: "block", maxWidth: "92vw", maxHeight: "82vh", width: "auto", height: "auto", objectFit: "contain", transform: `scale(${photoZoom})`, transformOrigin: "center center", transition: "transform 80ms linear" }}

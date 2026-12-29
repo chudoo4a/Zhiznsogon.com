@@ -21,7 +21,7 @@ import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/ro
 import { useAuth } from "../contexts/AuthContext";
 import { WallCreateTripForm } from "../components/wall/WallCreateTripForm";
 import { TripChatPanel } from "../components/trip/TripChatPanel";
-import { safeMediaUrl } from "../utils/mediaUrl";
+import { authedImgUrl, safeMediaUrl } from "../utils/mediaUrl";
 import type { CSSProperties } from "react";
 
 const WALL_BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }> = [
@@ -35,7 +35,7 @@ const WALL_BACKGROUNDS: Array<{ id: string; name: string; style: CSSProperties }
 
 function mediaThumbUrl(mediaId: string | null | undefined): string | null {
   if (!mediaId) return null;
-  return `${getApiBase()}/media/${encodeURIComponent(mediaId)}/thumb`;
+  return authedImgUrl(getApiBase(), `/media/${encodeURIComponent(mediaId)}/thumb`);
 }
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
@@ -305,7 +305,7 @@ export default function HomePage() {
   let userIcon: L.DivIcon | undefined;
   if (hasUserPos) {
     const avatarUrl = user?.avatar_url;
-    const fullAvatarUrl = avatarUrl ? getApiBase() + avatarUrl : null;
+    const fullAvatarUrl = avatarUrl ? authedImgUrl(getApiBase(), avatarUrl) : null;
     const label = (user?.display_name || user?.username || "?").slice(0, 1).toUpperCase();
     const html = fullAvatarUrl
       ? `<div style="width:40px;height:40px;border-radius:50%;overflow:hidden;border:3px solid #6a1b9a;box-shadow:0 2px 6px rgba(0,0,0,0.35);background:#fff;"><img src="${fullAvatarUrl.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`
@@ -421,7 +421,7 @@ export default function HomePage() {
           )}
           {selectedTripMedia.map((m) => {
             const base = getApiBase();
-            const thumbSrc = safeMediaUrl(base, m.thumb_url || m.file_url, { allowAbsoluteHttp: true });
+            const thumbSrc = safeMediaUrl(base, m.thumb_url || m.file_url, { allowAbsoluteHttp: true, token: getAuthToken() });
             const icon =
               thumbSrc && m.media_type === "photo"
                 ? L.divIcon({

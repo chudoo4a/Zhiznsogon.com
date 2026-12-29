@@ -11,6 +11,7 @@ import { assignRouteColors, getRouteColor, offsetRoutePoints } from "../utils/ro
 import { BaseMapLayers } from "../components/map/BaseMapLayers";
 import { CompassOverlay } from "../components/map/CompassOverlay";
 import { useAuth } from "../contexts/AuthContext";
+import { authedImgUrl } from "../utils/mediaUrl";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -236,7 +237,7 @@ export default function StartPage() {
   }) : null;
 
   const userMarkers = locations.map((u) => {
-    const avatarSrc = u.avatar_url ? base + u.avatar_url : null;
+    const avatarSrc = u.avatar_url ? authedImgUrl(base, u.avatar_url) : null;
     const label = (u.display_name || u.username || "?").slice(0, 1).toUpperCase();
     const html = avatarSrc
       ? `<div style="width:36px;height:36px;border-radius:50%;overflow:hidden;border:2px solid ${u.is_me ? "#2e7d32" : "#6a1b9a"};box-shadow:0 2px 4px rgba(0,0,0,0.3);background:#fff;"><img src="${avatarSrc.replace(/"/g, "&quot;")}" style="width:100%;height:100%;object-fit:cover;display:block;" alt=""/></div>`

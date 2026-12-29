@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Box, Tab, Tabs, Typography } from "@mui/material";
 import { AppButton, AppModal } from "../components/ui";
 import L from "leaflet";
-import { apiFetch, getApiBase } from "../api/client";
+import { apiFetch, getApiBase, getAuthToken } from "../api/client";
 import { type MapMarkerItem } from "../utils/tripMapMarkers";
 import { useTripMapMarkers } from "../hooks/useTripMapMarkers";
 import { useTripCalculatorPoints } from "../hooks/useTripCalculatorPoints";
@@ -713,7 +713,7 @@ export default function TripDetailPage() {
             <TripMediaSection
               media={media}
               base={base}
-              token={null}
+              token={getAuthToken()}
               isOwner={isOwner}
               uploading={uploading}
               uploadError={uploadError}
